@@ -54,6 +54,14 @@ server or valid configuration alone does not establish complete instruction deli
   resolution (stamp digest, model, role, client, package versions, withheld
   skills) under `~/.agent-profiles/sessions/` only. `agent-profiles sessions`
   lists them. Off by default.
+- **Skills extension prototype (0.32.0):** with `--skills-extension` (off by
+  default; needs `--model` or `--role`), the server also serves the bound role's
+  packaged skills over the MCP Skills extension. Direct lookups are checked like
+  the list, and bytes come only from verified packages. Project-local skills are
+  not served. `resolve` is unchanged and stays the delivery path. The live Claude
+  Code probe is pending ([#127](https://github.com/guisam/Agent-Profiles/issues/127)).
+- **MCP 2026-07-28:** Claude Code 2.1.336 negotiates the 2026-07-28 revision with
+  the server (observed headless, 2026-12-07). No configuration change is needed.
 - **Optional:** removing the server changes nothing else.
 
 Setup per host, the tool reference and verified behavior are in

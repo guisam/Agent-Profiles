@@ -1,5 +1,22 @@
 # Versioning and upgrades
 
+## 0.32.0 — MCP 2026-07-28 readiness and Skills extension prototype (unreleased)
+
+No action is needed. The MCP service is unchanged unless you start it with the new
+`--skills-extension` flag, a prototype that also serves the bound role's packaged
+skills over the MCP Skills extension:
+
+```sh
+npx --no agent-profiles mcp --host claude --role reviewer --skills-extension
+```
+
+It needs `--model` or `--role`. Skills only load in interactive Claude Code
+(v2.1.331 or later), not in `claude -p`, the Agent SDK or T3 Code. Keep relying on
+`resolve`. Two small fixes apply to every server: session records now name the
+client on 2026-07-28 connections, and reading an absent library resource returns
+"not found" instead of an internal error. No YAML, lock, store or bootstrap
+migration is needed.
+
 ## 0.31.0 — serve the installed visualizer app (unreleased)
 
 `visualize` serves `@guisam/agent-profiles-visualizer` instead of the built-in

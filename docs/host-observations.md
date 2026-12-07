@@ -436,3 +436,60 @@ Zero failures in five runs per cell does not bound the failure rate tightly.
 Headless runs used `--allowedTools` because Claude Code ignores a new folder's
 project allow rules until the folder is trusted; T3 loaded the user-scope graft
 server. Two cells are deferred for host reasons, not run.
+
+## MCP 2026-07-28 and Skills extension (#127)
+
+### Observed
+
+Claude Code 2.1.336, headless (`claude -p`, Haiku 5.5), Windows 11, Agent Profiles
+from source on the #127 branch (before its bump to 0.32.0), 2026-12-07. The server ran behind a logging wrapper that
+recorded each client request's method and protocol `_meta`, not tool arguments or
+results.
+
+| Check | Observation |
+| --- | --- |
+| Negotiated revision | 2026-07-28. Claude Code's first request was `server/discover`, with no `initialize`. Every request carried `io.modelcontextprotocol/protocolVersion: 2026-07-28` and `clientInfo` `claude-code` 2.1.336 |
+| Declared client capabilities | `roots: {listChanged: true}` and `elicitation: {form: {}, url: {}}` on every request. No `extensions`, so no Skills extension in `-p`, as documented |
+| Request sequence | `server/discover`, `subscriptions/listen`, `server/discover`, `resources/list`, `tools/list`, then `tools/call` |
+| `resolve` | Bound `--role reviewer --skills-extension`; the agent called `resolve` and returned `End of Agent Profiles context: 3 section(s): constrained, reviewer, code-review.` No `skills/*` request was sent |
+
+Not observed: an interactive session, workspace-root discovery (the run used
+`--root`), and any Skills extension behavior. One run each, no repetition.
+
+### Live probe procedure (pending — maintainer to run)
+
+The Skills extension needs an interactive Claude Code session, v2.1.331 or later.
+`claude -p`, the Agent SDK (and so T3 Code), cloud sessions, GitHub Actions and
+`remote-control` server mode do not load MCP skills. Record the Claude Code
+version, OS, model, Agent Profiles version and date with each result.
+
+**Setup.** A throwaway project with two packaged skills that meet the extension's
+rules (SKILL.md frontmatter `name` in lowercase, equal to the binding ID), for
+example `review` required by `reviewer` and `build` required by `implementer`, both
+installed (`agent-profiles install`). Copy `test/mcp-skills.test.js`'s fixture for
+the layout. Wrap the server so requests are logged, as above (a wrapper that
+appends each stdin line's `method` and `params._meta` to a file and forwards it).
+Install the #127 build in the project (`npm pack` from the branch, then install the
+tarball), and add two project servers to `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "ap-reviewer": { "command": "npx", "args": ["--no", "agent-profiles", "mcp", "--host", "claude", "--role", "reviewer", "--skills-extension"] },
+    "ap-implementer": { "command": "npx", "args": ["--no", "agent-profiles", "mcp", "--host", "claude", "--role", "implementer", "--skills-extension"] }
+  }
+}
+```
+
+| # | Check | Steps | Record | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Negotiated revision and client capabilities | Start `claude` interactively; approve both servers | From the wrapper log: the first method, `protocolVersion`, and the declared `clientCapabilities`, especially `extensions["io.modelcontextprotocol/skills"]` | pending — maintainer to run |
+| 2 | `resolve` and root discovery | Remove `--root`; start `claude` from the project; ask "What Agent Profiles profile and role are you using?" | The agent calls `resolve`, and the output ends with `End of Agent Profiles context:`; the log shows the roots input request answered | pending — maintainer to run |
+| 3 | Discovery | Type `/` and look for the servers' skills | `/ap-reviewer:review` and `/ap-implementer:build` listed; the log shows `skills/list` | pending — maintainer to run |
+| 4 | Retrieval by URI | Invoke `/ap-reviewer:review`; ask the agent to quote the skill's first body line | The log shows `skills/get` and `resources/read` of `skill://example/review/1.0.0/review/SKILL.md`; the quoted line matches the package | pending — maintainer to run |
+| 5 | Coexistence with a local skill | Add `.claude/skills/review/SKILL.md` with different text; restart | Whether both `/review` and `/ap-reviewer:review` appear, and which one runs for each name | pending — maintainer to run |
+| 6 | Isolation between roles | Same session | `ap-reviewer` lists only `review`, `ap-implementer` only `build`; ask the agent to read `skill://example/build/1.0.0/build/SKILL.md` through `ap-reviewer` and record the refusal | pending — maintainer to run |
+| 7 | Tampered file | Wrap the server with a proxy that changes one byte in a `resources/read` result (the store itself refuses tampered objects, so tamper in transit) | Whether Claude Code refuses the file for a digest or size mismatch, warns, or uses it | pending — maintainer to run |
+| 8 | Approval after a version change | Publish `review` 1.0.1, `agent-profiles update` the pin and apply, restart | Whether Claude Code asks to approve the new version before use | pending — maintainer to run |
+
+After the probe, record the go / no-go for building on the extension in #75.

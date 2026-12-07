@@ -737,6 +737,51 @@ export type LibraryFile = {
 );
 
 /**
+ * Every file of a library version, read only after the version's object verifies
+ * against its digest. `readLibraryFile` and the MCP skills extension (#127) both
+ * read package bytes through here, never from the store folder directly.
+ */
+function readLibraryVersionOperation({
+	storeRoot,
+	name,
+	version,
+}: {
+	storeRoot?: string;
+	name: string;
+	version: string;
+}): {
+	name: string;
+	version: string;
+	sha256: string;
+	entrypoint: string;
+	type: "skill" | "instruction";
+	files: { path: string; bytes: Buffer }[];
+} {
+	const [entry] = libraryInfoOperation({ storeRoot, name, version }).versions;
+	if (!entry) throw new Error(`${name}@${version} is not in the library`);
+	if ("error" in entry)
+		throw new Error(`${name}@${version} is not verified: ${entry.error}`);
+	const found =
+		entry.source === "promoted"
+			? releasedPackage({
+					storeRoot,
+					name,
+					version,
+					revisionDigest: entry.revisionDigest,
+				})
+			: lookupPackage({ storeRoot, name, version });
+	if (!found) throw new Error(`${name}@${version} is not in the library`);
+	return {
+		name,
+		version,
+		sha256: entry.sha256,
+		entrypoint: entry.entrypoint,
+		type: entry.type,
+		files: found.files,
+	};
+}
+
+/**
  * One file of a library version, read only after the version's object verifies
  * (#55 follow-up). This is the way agents should read package files: the store
  * folder itself holds the same bytes, but nothing checks them there.
@@ -752,25 +797,13 @@ function readLibraryFileOperation({
 	version: string;
 	path: string;
 }): LibraryFile {
-	const [entry] = libraryInfoOperation({ storeRoot, name, version }).versions;
-	if (!entry) throw new Error(`${name}@${version} is not in the library`);
-	if ("error" in entry)
-		throw new Error(`${name}@${version} is not verified: ${entry.error}`);
-	const found =
-		entry.source === "promoted"
-			? releasedPackage({
-					storeRoot,
-					name,
-					version,
-					revisionDigest: entry.revisionDigest,
-				})
-			: lookupPackage({ storeRoot, name, version });
-	const member = found?.files.find((item) => item.path === file);
+	const found = readLibraryVersionOperation({ storeRoot, name, version });
+	const member = found.files.find((item) => item.path === file);
 	if (!member) throw new Error(`${name}@${version} has no file ${file}`);
 	const head = {
 		name,
 		version,
-		sha256: entry.sha256,
+		sha256: found.sha256,
 		path: file,
 		bytes: member.bytes.length,
 	};
@@ -791,6 +824,7 @@ function readLibraryFileOperation({
 }
 
 export const readLibraryFile = inStoreSession(readLibraryFileOperation);
+export const readLibraryVersion = inStoreSession(readLibraryVersionOperation);
 export const listLibrary = inStoreSession(listLibraryOperation);
 export const searchLibrary = inStoreSession(searchLibraryOperation);
 export const libraryInfo = inStoreSession(libraryInfoOperation);

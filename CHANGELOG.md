@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.32.0 — unreleased — MCP 2026-07-28 readiness and Skills extension prototype (#127)
+
+- `mcp --skills-extension` (prototype, off by default; needs `--model` or
+  `--role`) serves the bound role's packaged skills over the MCP Skills extension
+  (`io.modelcontextprotocol/skills`). `skills/get` and `resources/read` enforce the
+  same selection and trust policy as `skills/list`. Bytes come only from verified
+  package objects; digests and sizes are computed from them. Project-local skills
+  are not served. `resolve` is unchanged. See docs/mcp.md.
+- Without the flag the server is unchanged: no skills capability, no `skill://`
+  resources.
+- Session records name the client on 2026-07-28 connections, which carry
+  `clientInfo` per request instead of in `initialize`. They recorded `client: null`
+  before.
+- Reading an absent `agent-profiles://library` file returns resource not found
+  (-32602) instead of an internal error, and the message no longer names the store
+  path.
+- New `readLibraryVersion` in `src/library.ts`: every file of a verified version,
+  shared by `library_read` and the extension.
+- docs/host-observations.md records Claude Code 2.1.336 headless negotiating
+  2026-07-28 and the pending interactive Skills probe procedure.
+- No migration.
+
 ## 0.31.0 — unreleased — serve the installed visualizer app (#125)
 
 - `visualize` serves `@guisam/agent-profiles-visualizer` when the project has it
