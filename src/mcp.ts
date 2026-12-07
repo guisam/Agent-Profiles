@@ -764,12 +764,12 @@ export function createServer(options: McpOptions = {}): McpServer {
 				});
 			} catch (error) {
 				// 2026-07-28: an absent resource is -32602, not an internal error. The
-				// message names the package, never the store path.
+				// message keeps its wording but never names the store path.
 				const message = errorMessage(error);
 				if (/not in the library| has no file /.test(message))
 					throw new ResourceNotFoundError(
 						uri.href,
-						`${name}@${version} has no library file ${file}`,
+						message.replace(/(not in the library) at .*/, "$1"),
 					);
 				throw error;
 			}
