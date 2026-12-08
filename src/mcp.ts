@@ -6,9 +6,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	CLIENT_CAPABILITIES_META_KEY,
+	CLIENT_INFO_META_KEY,
 	type InputRequiredResult,
 	inputRequired,
 	McpServer,
+	ResourceNotFoundError,
 	ResourceTemplate,
 	type ServerContext,
 } from "@modelcontextprotocol/server";
@@ -32,6 +34,7 @@ import {
 	readLibraryFile,
 	searchLibrary,
 } from "./library.ts";
+import { skillsExtension } from "./mcp-skills.ts";
 import { migrationEvaluationReport } from "./migrations.ts";
 import {
 	formatOutdated,
@@ -59,6 +62,11 @@ export type McpOptions = {
 	cwd?: string;
 	/** #38 phase 7: write a machine-local session record of each resolution. */
 	recordSessions?: boolean;
+	/**
+	 * #127 prototype, off by default: serve the bound session's packaged skills over
+	 * the MCP Skills extension. Needs a bound model or role.
+	 */
+	skillsExtension?: boolean;
 };
 
 type ToolResult = {
@@ -310,16 +318,24 @@ export function createServer(options: McpOptions = {}): McpServer {
 	const recorder = options.recordSessions
 		? createSessionRecorder({ source: "mcp", agentProfiles: ownVersion })
 		: null;
-	const client = () => {
-		const info = server.server.getClientVersion();
-		return info ? { name: info.name, version: info.version } : null;
+	// 2026-07-28 has no initialize: the client names itself in each request's _meta.
+	const client = (ctx?: ServerContext) => {
+		const envelope = ctx?.mcpReq.envelope as
+			| Record<string, { name?: unknown; version?: unknown } | undefined>
+			| undefined;
+		const info =
+			envelope?.[CLIENT_INFO_META_KEY] ?? server.server.getClientVersion();
+		return typeof info?.name === "string" && typeof info.version === "string"
+			? { name: info.name, version: info.version }
+			: null;
 	};
 	const resolved = (
 		via: "resolve" | "explain",
 		selected: ResolveOptions & { root: string },
+		ctx?: ServerContext,
 	) => {
 		const result = resolveInstructions(selected);
-		recorder?.record(via, selected, result, client());
+		recorder?.record(via, selected, result, client(ctx));
 		return result;
 	};
 	if (recorder && (options.model !== undefined || options.role !== undefined))
@@ -335,7 +351,7 @@ export function createServer(options: McpOptions = {}): McpServer {
 	// The SDK carries the request in-band (2026-07-28) or as roots/list (2025 eras).
 	const withProject =
 		<A extends { root?: string }>(
-			run: (args: A, workspace?: string) => ToolResult,
+			run: (args: A, workspace?: string, ctx?: ServerContext) => ToolResult,
 			onFailure?: string,
 		) =>
 		async (
@@ -348,13 +364,13 @@ export function createServer(options: McpOptions = {}): McpServer {
 					options.root !== undefined ||
 					!clientOffersRoots(server, ctx)
 				)
-					return run(args);
+					return run(args, undefined, ctx);
 				const listing = ctx.mcpReq.inputResponses?.roots;
 				if (listing === undefined)
 					return inputRequired({
 						inputRequests: { roots: inputRequired.listRoots() },
 					});
-				return run(args, workspaceRoot(listing));
+				return run(args, workspaceRoot(listing), ctx);
 			} catch (error) {
 				return failure(error, onFailure);
 			}
@@ -370,10 +386,10 @@ export function createServer(options: McpOptions = {}): McpServer {
 			annotations: READ_ONLY,
 		},
 		withProject(
-			(args, workspace) =>
+			(args, workspace, ctx) =>
 				text(
 					formatContext(
-						resolved("resolve", selectors(options, args, workspace)),
+						resolved("resolve", selectors(options, args, workspace), ctx),
 						{ invocation: "mcp" },
 					),
 				),
@@ -390,10 +406,10 @@ export function createServer(options: McpOptions = {}): McpServer {
 			inputSchema: selection,
 			annotations: READ_ONLY,
 		},
-		withProject((args, workspace) =>
+		withProject((args, workspace, ctx) =>
 			json(
 				resolutionOutput(
-					resolved("explain", selectors(options, args, workspace)),
+					resolved("explain", selectors(options, args, workspace), ctx),
 				),
 			),
 		),
@@ -738,12 +754,25 @@ export function createServer(options: McpOptions = {}): McpServer {
 			const name = `${one(variables.scope)}/${one(variables.name)}`;
 			const version = one(variables.version);
 			const file = decodeURIComponent(one(variables.path));
-			const read = readLibraryFile({
-				storeRoot: options.storeRoot,
-				name,
-				version,
-				path: file,
-			});
+			let read: ReturnType<typeof readLibraryFile>;
+			try {
+				read = readLibraryFile({
+					storeRoot: options.storeRoot,
+					name,
+					version,
+					path: file,
+				});
+			} catch (error) {
+				// 2026-07-28: an absent resource is -32602, not an internal error. The
+				// message keeps its wording but never names the store path.
+				const message = errorMessage(error);
+				if (/not in the library| has no file /.test(message))
+					throw new ResourceNotFoundError(
+						uri.href,
+						message.replace(/(not in the library) at .*/, "$1"),
+					);
+				throw error;
+			}
 			return {
 				contents: [
 					read.encoding === "base64"
@@ -757,6 +786,16 @@ export function createServer(options: McpOptions = {}): McpServer {
 			};
 		},
 	);
+
+	if (options.skillsExtension) {
+		if (options.model === undefined && options.role === undefined)
+			throw new Error(
+				"--skills-extension needs a bound session: pass --model or --role",
+			);
+		skillsExtension(() => selectors(options, {}), options.storeRoot).attach(
+			server,
+		);
+	}
 
 	return server;
 }

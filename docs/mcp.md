@@ -27,7 +27,7 @@ The server uses the official MCP TypeScript SDK v2
 agent-profiles mcp [--root <directory>] [--store <directory>] [--host <id>]
                    [--model <id>] [--family <id>]
                    [--identity-source host|host-stated|user] [--role <id>]
-                   [--record-sessions]
+                   [--record-sessions] [--skills-extension]
 ```
 
 - stdout carries the protocol; diagnostics go to stderr.
@@ -40,6 +40,9 @@ agent-profiles mcp [--root <directory>] [--store <directory>] [--host <id>]
   are refused. Change the server binding when changing a bound model or role.
 - `--record-sessions`: write a machine-local [session record](sessions.md) of
   each resolution. Off by default.
+- `--skills-extension`: prototype, off by default. Also serve the session's
+  packaged skills over the MCP Skills extension. Needs `--model` or `--role`. See
+  [Skills extension (prototype)](#skills-extension-prototype).
 
 ## Choosing the project
 
@@ -110,6 +113,53 @@ agent-profiles://library/@example/security-review/2.0.0/SKILL.md
 - **Same as `library_read`:** both read through the same verified path. Hosts
   surface tools more consistently than resources, so the server instructions name
   both, and tell agents not to open files in the store folder directly.
+
+## Skills extension (prototype)
+
+`--skills-extension` (#127) serves the bound session's skills through the MCP
+Skills extension (SEP-2640, `io.modelcontextprotocol/skills`): `skills/list`,
+`skills/get`, and `resources/read` on `skill://` URIs. It is off by default and
+does not change `resolve`; `resolve` stays the delivery path (#75). Without the
+flag the server declares no skills capability and has no `skill://` resources.
+
+```
+agent-profiles mcp --root . --host claude --role reviewer --skills-extension
+```
+
+- **Catalog.** Only the bound role's required and available skills, for the bound
+  host, model and role. Every request resolves again, so the list follows the
+  configuration and lock.
+- **Access control.** `skills/get` and `resources/read` apply the same selection as
+  `skills/list`. A URI for another role's skill, a skill the trust policy withholds
+  (#71), a file not in a served skill's manifest, or `package.yaml` is refused
+  (`No skill is served at …`, or resource not found).
+- **Bytes.** Files come only from the verified package object, through the same
+  path as `library_read` (#67). Manifest digests and sizes are computed from those
+  bytes. If a pinned object fails verification, the resolution fails, and the list
+  and every lookup return that error instead of content.
+- **URIs.** `skill://<namespace>/<name>/<version>/<skill>/SKILL.md`, for example
+  `skill://example/review/1.0.0/review/SKILL.md`. `<skill>` is the SKILL.md
+  frontmatter `name`. Files are served under the same folder; `package.yaml` is not
+  served.
+- **Not served, with a stderr warning:** a package whose SKILL.md lacks a
+  frontmatter `name` of lowercase letters, digits and hyphens, or whose `name`
+  differs from the binding's skill name; an entrypoint other than `SKILL.md`; a
+  library object that differs from the pinned one; more than 512 files or 16 MiB.
+  `resolve` still delivers these skills.
+- **Project-local skills are not served.** Skills that are files in the repository
+  have no verified package digest, and the host can read them from the checkout.
+- **Cache hints.** `ttlMs: 0`, `cacheScope: private` on 2026-07-28 connections: the
+  list depends on the session's binding.
+- **Project root.** `--root`, or the repository around the working directory. The
+  extension does not use host workspace roots.
+- **Host limits.** Claude Code (public beta from v2.1.331) accepts up to 100 skills
+  per server, 100 KB per text file and 400 KB per skill. The server does not enforce
+  these; a larger package may be refused by the host. Claude Code does not support
+  MCP skills in `claude -p`, the Agent SDK (so not in T3 Code), cloud sessions,
+  GitHub Actions or `remote-control` server mode.
+
+Status: automated tests with the SDK client only. The live Claude Code probe is
+pending; see [Live probe procedure](host-observations.md#mcp-2026-07-28-and-skills-extension-127).
 
 ## Instructions
 
@@ -289,6 +339,9 @@ scope changes every project for that user; choose that explicitly.
 | Claude Code: the agent follows the handoff instead of the shell command | verified (live, Opus); other models unverified |
 | Codex, OpenCode, Hermes: live use | unverified |
 | Workspace roots select the project (2025 and 2026-07-28 protocol) | verified (automated tests) |
+| Claude Code 2.1.336 headless (`claude -p`) negotiates 2026-07-28 through `server/discover`; `resolve` works | verified (live, logging wrapper, 2026-12-07, #127) |
+| Skills extension: filtered list, refused direct lookups, digests (SDK client) | verified (automated tests, #127) |
+| Claude Code interactive: skills extension discovery, retrieval, coexistence, isolation, tampered file, approval | pending: maintainer to run ([procedure](host-observations.md#mcp-2026-07-28-and-skills-extension-127)) |
 | Bound stamp digest equals the CLI `stamp` digest; nothing is written | verified (automated tests) |
 | Librarian tools equal their CLI JSON; resources verified; nothing written | verified (automated tests) |
 | Claude Code: an agent uses `update_preview` instead of the denied `update` | verified (live, Opus, 0.13.0 and 0.13.1) |
@@ -314,8 +367,8 @@ scope changes every project for that user; choose that explicitly.
   The one opt-in exception is `--record-sessions` (#38 phase 7). It writes
   [session records](sessions.md), and only under `~/.agent-profiles/sessions/`;
   a test checks the repository, store and home stay unchanged with it on.
-- Workspace roots are read only by `resolve` and `explain`, once per call; bound
-  instructions do not use them.
+- Workspace roots are read only by tools that select a project, once per call;
+  bound instructions and the skills extension do not use them.
 - The bound stamp digest is not retained: the server never writes, so `verify`
   and `diff` can read that stamp only after `agent-profiles stamp` records it.
 - The server selects instructions; it does not hide native host skills,

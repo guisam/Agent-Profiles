@@ -242,6 +242,7 @@ try {
 			reason: { type: "string" },
 			key: { type: "string" },
 			"record-sessions": { type: "boolean" },
+			"skills-extension": { type: "boolean" },
 			"record-session": { type: "boolean" },
 			limit: { type: "string" },
 			all: { type: "boolean" },
@@ -405,10 +406,12 @@ Library (the local store; read-only except publish):
 MCP service (stdio; stdout carries the protocol):
   mcp [--root <directory>] [--store <directory>] [--host <id>] [--model <id>] [--family <id>]
       [--identity-source host|host-stated|user] [--role <id>]
-      [--record-sessions]
+      [--record-sessions] [--skills-extension]
       Tools: resolve, explain, verify, diff, report (all read-only). With --model or --role,
       the server's instructions carry the resolved profile for that session. With
       --record-sessions, each resolution is recorded under ~/.agent-profiles/sessions/.
+      --skills-extension (prototype, off by default; needs --model or --role) also serves
+      the session's packaged skills over the MCP Skills extension (docs/mcp.md).
 
 Session records (machine-local; see docs/sessions.md):
   sessions [--root <directory>] [--all] [--limit <n>] [--json]
@@ -464,10 +467,19 @@ Examples:
 			"identity-source",
 			"role",
 			"record-sessions",
+			"skills-extension",
 		];
 		for (const option of seen)
 			if (!allowed.includes(option))
 				throw new Error(`--${option} is not supported by mcp`);
+		if (
+			values["skills-extension"] &&
+			values.model === undefined &&
+			values.role === undefined
+		)
+			throw new Error(
+				"--skills-extension needs a bound session: pass --model or --role",
+			);
 		if ((values.role?.length ?? 0) > 1)
 			throw new Error("mcp accepts one --role");
 		for (const option of ["root", "store"] as const)
@@ -488,6 +500,7 @@ Examples:
 				| undefined,
 			role: values.role?.[0],
 			recordSessions: values["record-sessions"] === true,
+			skillsExtension: values["skills-extension"] === true,
 		});
 	} else if (command === "notice") {
 		// Session-start notice. With --hook claude it never fails and prints only a
