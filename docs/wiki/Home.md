@@ -4,6 +4,8 @@ Agent Profiles selects additional instructions by model and role, so an agent re
 
 Repository guides are the source of truth. This wiki provides navigation and maintained copies of workflow guides. Links to `main` follow committed source; the versioning page distinguishes unpublished working-source additions.
 
+Read the [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) and [project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap) for the proposed Claude Code and Codex pilot.
+
 ## Start here
 
 New to Agent Profiles? Start with [agent-assisted setup](https://github.com/guisam/Agent-Profiles/blob/main/docs/setup.md). It explains how your coding agent can inspect a project, propose a configuration, and apply changes after your approval.

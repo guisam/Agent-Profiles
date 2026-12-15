@@ -1,5 +1,7 @@
 [Agent Profiles home](https://github.com/guisam/Agent-Profiles/wiki)
 
+- [Market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment)
+- [Project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap)
 - [Start here](https://github.com/guisam/Agent-Profiles/wiki#start-here)
 - [Configure your agent](https://github.com/guisam/Agent-Profiles/wiki#configure-your-agent)
 - [Evaluate and improve](https://github.com/guisam/Agent-Profiles/wiki#evaluate-and-improve)

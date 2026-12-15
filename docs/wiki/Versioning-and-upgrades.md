@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.32.1 — project direction (unreleased)
+
+The [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) and [project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap)
+describe the proposed skill discovery pilot. This documentation patch adds
+no runtime behavior over 0.32.0. Keep your current installation. No upgrade,
+configuration migration, skill installation or bootstrap refresh is needed.
+
 ## 0.32.0 — MCP 2026-07-28 readiness and Skills extension prototype (unreleased)
 
 No action is needed. The MCP service is unchanged unless you start it with the new
