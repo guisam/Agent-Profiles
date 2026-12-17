@@ -1,5 +1,11 @@
 # Versioning and upgrades
 
+## 0.32.3 — Windows bootstrap test fix (unreleased)
+
+The Windows regression tests now resolve the simulated npm launcher from
+its installation directory with npm 11.21.3 on Node 24. The shipped CLI and
+bootstrap are unchanged. No upgrade or configuration changes are needed.
+
 ## 0.32.2 — feature proposals and product measures (unreleased)
 
 Use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards) and the
