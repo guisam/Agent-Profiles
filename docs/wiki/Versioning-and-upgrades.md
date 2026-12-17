@@ -1,5 +1,25 @@
 # Versioning and upgrades
 
+## 0.32.3 — Windows bootstrap test fix (unreleased)
+
+The Windows regression tests now resolve the simulated npm launcher from
+its installation directory with npm 11.21.3 on Node 24. The shipped CLI and
+bootstrap are unchanged. No upgrade or configuration changes are needed.
+
+## 0.32.2 — feature proposals and product measures (unreleased)
+
+Use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards) and the
+[product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard) for significant feature proposals.
+The GitHub form appears once merged into the default branch. This update
+adds no telemetry or runtime changes. No upgrade or migration is required.
+
+## 0.32.1 — project direction (unreleased)
+
+The [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) and [project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap)
+describe the proposed skill discovery pilot. This documentation patch adds
+no runtime behavior over 0.32.0. Keep your current installation. No upgrade,
+configuration migration, skill installation or bootstrap refresh is needed.
+
 ## 0.32.0 — MCP 2026-07-28 readiness and Skills extension prototype (unreleased)
 
 No action is needed. The MCP service is unchanged unless you start it with the new

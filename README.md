@@ -3,6 +3,11 @@
 Different models need different instructions. Different roles need different
 skills. Agent Profiles resolves only the additional context each agent needs.
 
+See the [market assessment](docs/wiki/Market-assessment.md) and [project roadmap](docs/wiki/Project-roadmap.md) for the cross-provider skill discovery pilot and its success criteria.
+
+For new features, start with [Working Backwards](docs/wiki/Working-backwards.md)
+and choose a measure from the [product scorecard](docs/wiki/Product-scorecard.md).
+
 ## Check an agent's status
 
 In the agent session you want to inspect, use **ap-status** to see its last

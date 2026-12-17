@@ -110,10 +110,14 @@ function executable(root, installedVersion = version, realCLI = false) {
 			"node_modules/.bin/agent-profiles",
 			'#!/bin/sh\nexec node "$basedir/../@guisam/agent-profiles/bin/agent-profiles.js" "$@"\n',
 		);
+		// Match npm's cmd-shim. A quoted command found via PATH can make
+		// top-level %~dp0 resolve against the caller's working directory.
 		write(
 			root,
 			"node_modules/.bin/agent-profiles.cmd",
-			'@echo off\r\nnode "%~dp0..\\@guisam\\agent-profiles\\bin\\agent-profiles.js" %*\r\n',
+			"@echo off\r\ngoto start\r\n:find_dp0\r\nset dp0=%~dp0\r\nexit /b\r\n" +
+				":start\r\nsetlocal\r\ncall :find_dp0\r\n" +
+				'node "%dp0%\\..\\@guisam\\agent-profiles\\bin\\agent-profiles.js" %*\r\n',
 		);
 	} else {
 		fs.chmodSync(path.join(target, "bin/agent-profiles.js"), 0o755);
