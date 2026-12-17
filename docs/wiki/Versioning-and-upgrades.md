@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.32.2 — feature proposals and product measures (unreleased)
+
+Use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards) and the
+[product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard) for significant feature proposals.
+The GitHub form appears once merged into the default branch. This update
+adds no telemetry or runtime changes. No upgrade or migration is required.
+
 ## 0.32.1 — project direction (unreleased)
 
 The [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) and [project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap)

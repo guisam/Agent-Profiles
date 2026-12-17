@@ -1,0 +1,49 @@
+name: Feature proposal
+description: Describe a developer problem, the proposed improvement and how to test it.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start with one real task. A few sentences are enough. See [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards) for an example.
+        Mark unknowns explicitly. Leave out private prompts, code, paths and credentials.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who is stuck, and what happens today?
+      description: Walk through the current task, how often it happens and where it costs time or causes mistakes.
+      placeholder: When I switch from Claude Code to Codex for a review, I have to check two directories to find out why my review skill is missing.
+    validations:
+      required: true
+  - type: textarea
+    id: announcement
+    attributes:
+      label: Write the future announcement
+      description: Imagine this shipped today. Give it a headline and describe what the developer can now do, what steps disappear and why that matters.
+      placeholder: Developers can ask why a skill is missing and get a verified next step without editing configuration.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and alternatives
+      description: What have you observed? What happens with native tools, an existing AP command or a simpler workaround? Link a redacted example if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: How would we know it helped?
+      description: Pick one outcome from the [scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard) or suggest another. Include a baseline, target and repeatable comparison. If the baseline is unknown, explain how to measure it.
+      placeholder: Time the same switch with native tools and AP, ending at verified invocation. Aim to halve the median time without changing another session.
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: What could make this a bad investment?
+      description: Consider maintenance, permissions, compatibility and possible regressions. What result would convince us to stop?
+  - type: markdown
+    attributes:
+      value: |
+        Maintainers record the decision in a comment with the evidence, smallest next test and review date. A proposal does not commit the project to delivery.

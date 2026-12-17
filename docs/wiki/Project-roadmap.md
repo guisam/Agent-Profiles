@@ -104,6 +104,10 @@ evidence links, decision and next review date here.
 
 ## Backlog filter
 
+Use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards)
+to describe the proposed improvement. Record a baseline and target in the
+issue and review outcomes with the [product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard).
+
 Prioritize a change when it removes a measured obstacle above, protects
 existing users or fixes a correctness or security issue. For each proposal,
 name the failing task, the simpler alternative tried and the test that will

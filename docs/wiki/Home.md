@@ -6,6 +6,9 @@ Repository guides are the source of truth. This wiki provides navigation and mai
 
 Read the [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) and [project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap) for the proposed Claude Code and Codex pilot.
 
+For feature proposals, use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards)
+and the [product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard).
+
 ## Start here
 
 New to Agent Profiles? Start with [agent-assisted setup](https://github.com/guisam/Agent-Profiles/blob/main/docs/setup.md). It explains how your coding agent can inspect a project, propose a configuration, and apply changes after your approval.

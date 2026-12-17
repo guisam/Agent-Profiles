@@ -1,5 +1,14 @@
 # Contributing
 
+## Propose a feature
+
+Open a [feature proposal](https://github.com/guisam/Agent-Profiles/issues/new?template=feature.yml) on GitHub. Start with a real task, write a short future announcement
+and describe how to measure the improvement. See [Working Backwards](docs/wiki/Working-backwards.md)
+and the [product scorecard](docs/wiki/Product-scorecard.md). Bug reports and
+routine maintenance can use a blank issue.
+
+## Development
+
 Use Node.js 24 or newer and npm. From a checkout:
 
 ```sh
