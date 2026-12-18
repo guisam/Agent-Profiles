@@ -49,6 +49,38 @@ installer, wizard, resolver, doctor, and uninstall. It may need registry access
 for `yaml`; it never publishes. Temporary repositories are removed afterward.
 The CI matrix runs these checks on Windows, macOS, and Linux with Node 24.
 
+## Focused verification
+
+Start with the closest existing check. Before adding a case, ask which plausible
+defect would pass the current checks and which assertion would catch it.
+
+1. **RED.** Reproduce the bug or the smallest missing behavior. An existing
+   failing case counts. Confirm the failure comes from the intended assertion.
+   If you cannot reproduce it, report the gap. For a behavior-preserving
+   refactor, start from a passing baseline. For prose, check examples and links.
+2. **GREEN.** Make the smallest fix and rerun the same check. For a refusal,
+   check the reason and any promised absence of writes. Include a valid control
+   when rejecting every input would otherwise pass.
+3. **Broaden verification.** Run `npm run test:affected` for local feedback.
+   Use `npm test` for uncertain impact and `npm run test:package` for installation
+   or distribution changes. Keep all CI checks. Report what failed, what passed
+   and what remains unverified.
+
+Stop when each distinct risk has a check. Combine equivalent parser inputs
+without repeating process startup. Preserve separate checks for trust, path
+containment, rollback, integrity, concurrency and user data when they can fail
+independently. Keep the integration coverage described below.
+
+For a costly new case, include one sentence in the change summary naming the
+failure, why a cheaper check misses it and its measured time or added launches.
+For example, one quoted Windows launch catches a shim lookup error that direct
+Node execution bypasses (#131). For a missing package identity (#90), strengthen
+the output assertion because even the broken command exits successfully.
+
+During the [five-change pilot](https://github.com/guisam/Agent-Profiles/issues/132#issuecomment-7823807186),
+record time to the first relevant local result, extra launches or fixture builds,
+and defects caught only by wider checks in the PR summary.
+
 ## Where things live
 
 - `src/resolve.ts`: YAML validation and deterministic instruction composition.

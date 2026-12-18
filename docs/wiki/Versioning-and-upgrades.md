@@ -1,5 +1,14 @@
 # Versioning and upgrades
 
+## 0.32.4 — Focused verification pilot (unreleased)
+
+Contributors now have guidance for choosing focused regression checks.
+Package tests run repeated output checks directly against the installed CLI
+and retain npm bootstrap checks. Windows coverage includes quoted launcher
+lookup. Promotion refusal cases reuse a prepared history in separate temporary
+directories. CI requirements and runtime behavior are unchanged. No package
+upgrade, configuration migration or reinstall is required.
+
 ## 0.32.3 — Windows bootstrap test fix (unreleased)
 
 The Windows regression tests now resolve the simulated npm launcher from

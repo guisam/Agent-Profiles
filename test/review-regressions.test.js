@@ -186,6 +186,28 @@ test("review #2: availability follows the ancestor executable instead of unrelat
 	);
 	assert.equal(actual.status, 0, actual.stderr);
 	assert.equal(actual.stdout.trim(), "9.9.9");
+	if (process.platform === "win32") {
+		// #131: npm versions differ in whether they quote the executable.
+		// Exercise quoted PATH lookup even when local npm uses an unquoted name.
+		const quoted = spawnSync(
+			"cmd.exe",
+			["/d", "/s", "/c", '""agent-profiles" --version"'],
+			{
+				cwd: root,
+				env: {
+					...process.env,
+					PATH:
+						path.join(parent, "node_modules/.bin") +
+						path.delimiter +
+						process.env.PATH,
+				},
+				windowsVerbatimArguments: true,
+				encoding: "utf8",
+			},
+		);
+		assert.equal(quoted.status, 0, quoted.stderr);
+		assert.equal(quoted.stdout.trim(), "9.9.9");
+	}
 	assert.equal(bootstrapAvailability(root).version, "9.9.9");
 	assert.equal(bootstrapAvailability(root).runnable, false);
 	fs.rmSync(path.join(root, "node_modules"), { recursive: true });
