@@ -1,6 +1,6 @@
 {
 	"name": "@guisam/agent-profiles",
-	"version": "0.32.6",
+	"version": "0.32.7",
 	"description": "Repository-local instruction routing for coding agents",
 	"license": "Apache-2.0",
 	"repository": {
@@ -49,6 +49,7 @@
 		"build": "node scripts/build.ts",
 		"prepack": "npm run build",
 		"test": "node --test",
+		"test:fast": "node scripts/fast-feedback.ts",
 		"test:affected": "node scripts/affected-tests.ts",
 		"test:package": "npm run build && node scripts/package-smoke.ts",
 		"resolve": "node bin/agent-profiles.ts resolve --json"
