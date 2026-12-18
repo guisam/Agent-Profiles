@@ -245,7 +245,7 @@ function sortFiles<T extends { path: string }>(files: Iterable<T>): T[] {
 	);
 }
 
-export function readPackage({
+export function readSkillTree({
 	root,
 	approvedRoot = undefined,
 }: {
@@ -305,6 +305,11 @@ export function readPackage({
 				bytes: readFileSync(path.join(canonicalRoot, member.path)),
 			})),
 	);
+	return files;
+}
+
+export function readPackage(options: { root: string; approvedRoot?: string }) {
+	const files = readSkillTree(options);
 	const manifestFile = files.find((file) => file.path === "package.yaml");
 	if (!manifestFile) fail("package.yaml", "required manifest file is missing");
 	const manifest = parseManifest(manifestFile.bytes);

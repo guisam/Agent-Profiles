@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0 — Skill drift pilot (unreleased)
+
+The read-only `drift` command flags changes to the canonical skill, optional
+North Star, client or model target and adapted skill. The GitHub Actions
+summary is advisory. Matching fingerprints do not verify behavior.
+
 ## 0.32.8 — Independent fast checks (unreleased)
 
 Pull requests now report `Fast / Linux` and `Fast / Windows` independently
