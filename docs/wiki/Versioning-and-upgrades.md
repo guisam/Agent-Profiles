@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.32.5 — CI triggers (unreleased)
+
+The full CI matrix runs on pull requests, pushes to `main` and all tag pushes.
+Other branch pushes no longer start a separate run. Before opening a PR,
+select the branch under **Actions → CI → Run workflow** to check it manually.
+All seven checks remain in place. No package upgrade or configuration change
+is required.
+
 ## 0.32.4 — Focused verification pilot (unreleased)
 
 Contributors now have guidance for choosing focused regression checks.
