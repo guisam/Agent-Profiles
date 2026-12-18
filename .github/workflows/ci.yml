@@ -12,13 +12,12 @@ permissions:
 
 jobs:
   check:
-    # Windows is the slowest platform (#53): its tests run in three shards and its
-    # package check in a fourth job, all in parallel. Other platforms run unsharded.
+    # Linux runs the full sequence. Windows uses three test shards and a package job.
     name: check (${{ matrix.os }}, ${{ matrix.node }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26]
+        os: [ubuntu-latest]
         node: [24]
         part: [all]
         include:
@@ -44,6 +43,45 @@ jobs:
         if: matrix.shard
       - run: npm run test:package
         if: matrix.part == 'all' || matrix.part == 'package'
+
+  # Both commands build dist/, so run them in independent checkouts.
+  macos-tests:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+
+  macos-package:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:package
+
+  # Preserve the existing check name and fail closed if either job did not pass.
+  macos:
+    name: check (macos-26, 24)
+    needs: [macos-tests, macos-package]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both macOS results
+        env:
+          TESTS: ${{ needs.macos-tests.result }}
+          PACKAGE: ${{ needs.macos-package.result }}
+        run: |
+          echo "macOS tests=$TESTS package=$PACKAGE"
+          test "$TESTS" = success && test "$PACKAGE" = success
 
   # The default jobs run with store read caching on; keep the strict path working too.
   store-cache-off:

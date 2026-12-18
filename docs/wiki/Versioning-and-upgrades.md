@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.32.6 — Parallel macOS validation (unreleased)
+
+CI runs macOS tests and package validation in parallel on separate runners.
+The existing `check (macos-26, 24)` check requires both jobs to pass. Its name
+is unchanged, so branch protection needs no update. No package upgrade or
+configuration migration is required.
+
 ## 0.32.5 — CI triggers (unreleased)
 
 The full CI matrix runs on pull requests, pushes to `main` and all tag pushes.
