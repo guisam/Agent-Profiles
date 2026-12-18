@@ -64,7 +64,7 @@ console.log(result);
 if (process.env.GITHUB_STEP_SUMMARY) {
 	appendFileSync(
 		process.env.GITHUB_STEP_SUMMARY,
-		`### ${result}\n\nFull verification runs separately in this job.\n`,
+		`### ${result}\n\nFull verification runs in separate jobs.\n`,
 	);
 	console.log(`::${ok ? "notice" : "error"}::${result}`);
 }

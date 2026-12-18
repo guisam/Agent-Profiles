@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.32.8 — Independent fast checks (unreleased)
+
+Pull requests now report `Fast / Linux` and `Fast / Windows` independently
+of the seven full verification jobs. Neither fast job blocks the other jobs
+from running. Branch protection is unchanged. No package upgrade or
+configuration migration is needed.
+
 ## 0.32.7 — Fast PR feedback (unreleased)
 
 The Linux and Windows package jobs report six focused regression checks
