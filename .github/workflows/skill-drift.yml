@@ -19,6 +19,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .review-base
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -28,5 +34,9 @@ jobs:
         shell: bash
         run: |
           echo '### Skill drift' >> "$GITHUB_STEP_SUMMARY"
-          node bin/agent-profiles.ts drift --root examples/skill-drift | tee "$RUNNER_TEMP/drift.txt"
+          args=()
+          if [[ -d .review-base/examples/skill-drift ]]; then
+            args=(--baseline .review-base/examples/skill-drift)
+          fi
+          node bin/agent-profiles.ts drift --root examples/skill-drift "${args[@]}" > "$RUNNER_TEMP/drift.txt"
           sed 's/^/    /' "$RUNNER_TEMP/drift.txt" >> "$GITHUB_STEP_SUMMARY"

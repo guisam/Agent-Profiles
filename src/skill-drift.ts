@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { text, unifiedDiff } from "./content-diff.ts";
+import type { PackageFile } from "./packages.ts";
 import { hashRecord, hashTree, readSkillTree } from "./packages.ts";
 
 const fields = ["canonical", "northStar", "adaptation", "target"] as const;
@@ -10,7 +13,123 @@ type Target = {
 	model?: string;
 	adaptation: string;
 };
-type Row = Target & { current: Fingerprints | null; reasons: string[] };
+
+type Rationale = { why: string; preserve: string; evidence?: string };
+type Index = Record<string, string>;
+type Review = Fingerprints & { files?: Index; rationale?: Rationale | null };
+type Change = {
+	path: string;
+	status: "added" | "removed" | "changed";
+	diff?: string;
+	note?: string;
+};
+type Row = Target & {
+	current: Review | null;
+	reasons: string[];
+	rationale?: Rationale;
+	previousRationale?: Rationale;
+	changes: Change[];
+	unavailable?: string;
+};
+
+function readRationale(value: unknown): Rationale | undefined {
+	if (value === undefined) return;
+	const { why, preserve, evidence } = (value ?? {}) as Rationale;
+	const valid = (v: unknown) =>
+		typeof v === "string" &&
+		v.trim() &&
+		v.length <= 1000 &&
+		!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(v);
+	if (
+		!valid(why) ||
+		!valid(preserve) ||
+		(evidence !== undefined && !valid(evidence))
+	)
+		throw new Error(
+			"Expected single-line rationale.why and rationale.preserve, with optional evidence (1–1000 characters each)",
+		);
+	return { why, preserve, ...(evidence === undefined ? {} : { evidence }) };
+}
+
+function index(files: Map<string, Buffer>): Index {
+	return Object.fromEntries(
+		[...files].map(([name, bytes]) => [
+			name,
+			createHash("sha256").update(bytes).digest("hex"),
+		]),
+	);
+}
+
+function excerpt(
+	before: Buffer | undefined,
+	after: Buffer | undefined,
+): Pick<Change, "diff" | "note"> {
+	const a = text(before ?? Buffer.alloc(0)),
+		b = text(after ?? Buffer.alloc(0));
+	if (a === null || b === null) return { note: "binary or non-UTF-8" };
+	if (
+		a.length + b.length > 128000 ||
+		a.split("\n").length * b.split("\n").length > 2000000
+	)
+		return { note: "too large for inline diff" };
+	const delta = unifiedDiff(a, b, { context: 1 }).split("\n").slice(2);
+	if (!delta.length)
+		return {
+			note:
+				a !== b && a.replaceAll("\r\n", "\n") === b.replaceAll("\r\n", "\n")
+					? "line endings only"
+					: "byte-only change",
+		};
+	const diff = delta.slice(0, 20).join("\n").slice(0, 1600);
+	return {
+		diff,
+		...(diff.length < delta.join("\n").length
+			? { note: "excerpt truncated" }
+			: {}),
+	};
+}
+
+function details(
+	root: string | undefined,
+	target: Target,
+	reviewed: Review,
+	files: Map<string, Buffer>,
+): Pick<Row, "changes" | "unavailable"> {
+	let previous: Map<string, Buffer> | undefined;
+	let unavailable: string | undefined;
+	if (root) {
+		try {
+			const baseline = snapshot(root, target);
+			if (fields.every((k) => baseline.current[k] === reviewed[k]))
+				previous = baseline.files;
+			else unavailable = "baseline does not match reviewed fingerprints";
+		} catch (error) {
+			if (!(error instanceof InvalidInput)) throw error;
+			unavailable = "baseline missing or unreadable";
+		}
+	} else
+		unavailable = "pass --baseline with the reviewed directory for excerpts";
+	const old = previous ? index(previous) : reviewed.files;
+	if (!old) return { changes: [], unavailable };
+	const next = index(files);
+	const changes: Change[] = [];
+	for (const name of [
+		...new Set([...Object.keys(old), ...Object.keys(next)]),
+	].sort()) {
+		if (old[name] === next[name]) continue;
+		const status = !Object.hasOwn(next, name)
+			? "removed"
+			: !Object.hasOwn(old, name)
+				? "added"
+				: "changed";
+		changes.push({
+			path: name,
+			status,
+			...(previous ? excerpt(previous.get(name), files.get(name)) : {}),
+		});
+	}
+	return { changes, unavailable };
+}
 
 function directory(value: unknown): asserts value is string {
 	if (
@@ -27,7 +146,7 @@ function directory(value: unknown): asserts value is string {
 
 class InvalidInput extends Error {}
 
-function snapshot(root: string, target: Target): Fingerprints {
+function snapshot(root: string, target: Target) {
 	function tree(dir: string) {
 		let files: ReturnType<typeof readSkillTree>;
 		try {
@@ -49,20 +168,30 @@ function snapshot(root: string, target: Target): Fingerprints {
 	const star = source.find((f) => f.path === "NORTH_STAR.md");
 	if (star && !star.bytes.toString().trim())
 		throw new InvalidInput("empty NORTH_STAR.md");
+	const adapted = tree(target.adaptation);
+	const files = new Map<string, Buffer>();
+	function add(dir: string, tree: PackageFile[]) {
+		for (const f of tree) files.set(`${dir}/${f.path}`, f.bytes);
+	}
+	add(target.skill, source);
+	add(target.adaptation, adapted);
 	return {
-		target: hashRecord("agent-profiles/drift-target/v1", [
-			target.skill,
-			target.client,
-			target.model ?? null,
-			target.adaptation,
-		]),
-		canonical: hashTree(source.filter((f) => f !== star)),
-		northStar: star ? hashTree([star]) : null,
-		adaptation: hashTree(tree(target.adaptation)),
+		files,
+		current: {
+			target: hashRecord("agent-profiles/drift-target/v1", [
+				target.skill,
+				target.client,
+				target.model ?? null,
+				target.adaptation,
+			]),
+			canonical: hashTree(source.filter((f) => f !== star)),
+			northStar: star ? hashTree([star]) : null,
+			adaptation: hashTree(adapted),
+		},
 	};
 }
 
-export function skillDrift(root: string): Row[] {
+export function skillDrift(root: string, baseline?: string): Row[] {
 	const file = path.join(root, "skill-drift.json");
 	if (!lstatSync(file).isFile())
 		throw new Error("Expected a regular skill-drift.json");
@@ -94,9 +223,33 @@ export function skillDrift(root: string): Row[] {
 			)
 		)
 			throw new Error(`Invalid reviewed fingerprints in row ${i + 1}`);
+		const rationale = readRationale(entry.rationale);
+		const approved = readRationale(reviewed?.rationale ?? undefined);
+		const changedRationale =
+			reviewed !== undefined &&
+			JSON.stringify(approved) !== JSON.stringify(rationale);
+		const previousRationale = changedRationale ? approved : undefined;
+		if (
+			reviewed?.files !== undefined &&
+			(!reviewed.files ||
+				typeof reviewed.files !== "object" ||
+				Array.isArray(reviewed.files) ||
+				Object.entries(reviewed.files).some(
+					([name, digest]) =>
+						!name.includes("/") ||
+						typeof digest !== "string" ||
+						!/^[0-9a-f]{64}$/.test(digest),
+				))
+		)
+			throw new Error("Invalid reviewed file index");
 		const target = { skill, client, model, adaptation };
 		try {
-			const current = snapshot(root, target);
+			const snap = snapshot(root, target);
+			const current = {
+				...snap.current,
+				files: index(snap.files),
+				rationale: rationale ?? null,
+			};
 			const reasons =
 				reviewed === undefined
 					? ["unreviewed"]
@@ -105,18 +258,43 @@ export function skillDrift(root: string): Row[] {
 							.map((k) =>
 								k === "northStar" ? "North Star changed" : `${k} changed`,
 							);
-			return { ...target, current, reasons };
+			const changes =
+				reviewed &&
+				fields.some((k) => k !== "target" && current[k] !== reviewed[k])
+					? details(baseline, target, reviewed, snap.files)
+					: { changes: [] };
+			if (changedRationale) reasons.push("rationale changed");
+			return {
+				...target,
+				rationale,
+				previousRationale,
+				current,
+				reasons,
+				...changes,
+			};
 		} catch (error) {
 			if (!(error instanceof InvalidInput)) throw error;
-			return { ...target, current: null, reasons: [error.message] };
+			return {
+				...target,
+				rationale,
+				previousRationale,
+				changes: [],
+				current: null,
+				reasons: [
+					error.message,
+					...(changedRationale ? ["rationale changed"] : []),
+				],
+			};
 		}
 	});
 }
 
 export function formatDrift(rows: Row[]) {
-	return [
+	const lines = [
 		"Skill drift • matching fingerprints do not establish behavior",
-		...rows.map((r) =>
+	];
+	for (const r of rows) {
+		lines.push(
 			[
 				r.client,
 				r.model,
@@ -127,6 +305,35 @@ export function formatDrift(rows: Row[]) {
 			]
 				.filter(Boolean)
 				.join(" "),
-		),
-	].join("\n");
+		);
+		if (r.previousRationale) {
+			lines.push(
+				"  Previously reviewed:",
+				`    Why: ${r.previousRationale.why}`,
+				`    Preserve: ${r.previousRationale.preserve}`,
+			);
+			if (r.previousRationale.evidence)
+				lines.push(`    Evidence: ${r.previousRationale.evidence}`);
+		}
+		if (r.rationale) {
+			lines.push(
+				`  Why: ${r.rationale.why}`,
+				`  Preserve: ${r.rationale.preserve}`,
+			);
+			if (r.rationale.evidence)
+				lines.push(`  Evidence: ${r.rationale.evidence}`);
+		} else if (r.reasons.length) lines.push("  Rationale not recorded");
+		if (r.unavailable) lines.push(`  Diff unavailable: ${r.unavailable}`);
+		for (const c of r.changes) {
+			lines.push(
+				`  ${c.status} ${safe(c.path)}${c.note ? ` (${c.note})` : ""}`,
+			);
+			if (c.diff)
+				for (const line of c.diff.split("\n")) lines.push(`    ${safe(line)}`);
+		}
+	}
+	return lines.join("\n");
+}
+function safe(line: string) {
+	return line.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "�");
 }

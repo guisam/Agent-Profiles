@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0 — Review adaptation decisions (unreleased)
+
+The drift report lists changed files and shows bounded text excerpts with
+a verified `--baseline <directory>`. Each target can record why it differs,
+what to preserve and supporting evidence. Editing or deleting that explanation
+prompts review and displays the earlier decision.
+
 ## 0.33.0 — Skill drift pilot (unreleased)
 
 The read-only `drift` command flags changes to the canonical skill, optional

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { skillDrift } from "../src/skill-drift.ts";
+import { formatDrift, skillDrift } from "../src/skill-drift.ts";
 
 function pilot(t) {
 	const root = mkdtempSync(join(tmpdir(), "ap-drift-"));
@@ -53,4 +53,65 @@ test("a new target needs review, missing files stay visible and paths cannot esc
 	entries[1].adaptation = "../outside";
 	save();
 	assert.throws(() => skillDrift(root), /relative skill directory/);
+});
+
+test("show the review reason with file changes, only diffing verified bytes", (t) => {
+	const root = pilot(t),
+		baseline = pilot(t);
+	appendFileSync(join(root, "clients/codex/SKILL.md"), "Always ask again.\n");
+	writeFileSync(join(root, "canonical/logo.bin"), Buffer.from([0, 255]));
+	rmSync(join(root, "canonical/NORTH_STAR.md"));
+	const [row] = skillDrift(root);
+	assert.deepEqual(
+		row.changes.map((c) => [c.path, c.status]),
+		[
+			["canonical/NORTH_STAR.md", "removed"],
+			["canonical/logo.bin", "added"],
+			["clients/codex/SKILL.md", "changed"],
+		],
+	);
+	assert.ok(row.changes.every((c) => c.diff === undefined));
+	const verified = skillDrift(root, baseline);
+	const output = formatDrift(verified);
+	assert.match(output, /Preserve: Keep separate checklist/);
+	assert.match(output, /\+Always ask again/);
+	assert.match(output, /binary or non-UTF-8/);
+	assert.equal(verified[1].changes.length, 2);
+	appendFileSync(join(baseline, "canonical/SKILL.md"), "Unreviewed text");
+	const stale = skillDrift(root, baseline)[0];
+	assert.match(stale.unavailable, /does not match/);
+	assert.deepEqual(stale.changes, row.changes);
+});
+
+test("retain approved reasoning if removed and support old fingerprint-only rows", (t) => {
+	const root = pilot(t),
+		baseline = pilot(t);
+	const f = join(root, "skill-drift.json");
+	const rows = JSON.parse(readFileSync(f, "utf8"));
+	delete rows[0].rationale;
+	delete rows[1].rationale;
+	delete rows[1].reviewed.rationale;
+	delete rows[1].reviewed.files;
+	writeFileSync(f, JSON.stringify(rows));
+	const [removed, legacy] = skillDrift(root);
+	assert.deepEqual(removed.reasons, ["rationale changed"]);
+	assert.match(
+		formatDrift([removed]),
+		/Previously reviewed:[\s\S]+Keep separate checklist/,
+	);
+	assert.deepEqual(legacy.reasons, []);
+	appendFileSync(join(root, "canonical/SKILL.md"), "Change\n");
+	assert.equal(
+		skillDrift(root, baseline)[1].changes[0].path,
+		"canonical/SKILL.md",
+	);
+});
+
+test("attribute a Windows checkout conversion without inventing a text edit", (t) => {
+	const root = pilot(t),
+		baseline = pilot(t);
+	const file = join(root, "clients/codex/SKILL.md");
+	writeFileSync(file, readFileSync(file, "utf8").replaceAll("\n", "\r\n"));
+	const [row] = skillDrift(root, baseline);
+	assert.equal(row.changes[0].note, "line endings only");
 });

@@ -230,6 +230,7 @@ try {
 			ui: { type: "string" },
 			external: { type: "boolean", default: false },
 			sources: { type: "string" },
+			baseline: { type: "string" },
 			store: { type: "string" },
 			source: { type: "string", multiple: true },
 			offline: { type: "boolean", default: false },
@@ -255,6 +256,11 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (
+		values.baseline !== undefined &&
+		(command !== "drift" || !values.baseline.trim())
+	)
+		throw new Error("--baseline requires a directory and the drift command");
 	await loadCommandModules(command);
 	// #85: while an adapter is configured, commands that don't compose it refuse
 	// rather than read or write only the committed layer.
@@ -349,7 +355,7 @@ Commands:
               Harness² requires --surface codex|opencode; the harness root is <destination>/content
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   library     Browse, search, inspect and publish packages in the local store (list, search, info, evidence, publish)
-  drift [--root <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
+  drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
   update      Preview, then with --apply write, a move of one exact role × model × host pin
               to another version, or (configuration v3) to @namespace/name@version
@@ -559,10 +565,10 @@ Examples:
 	} else if (command === "drift") {
 		if (positionals.length !== 1)
 			throw new Error(
-				"Usage: agent-profiles drift [--root <directory>] [--json]",
+				"Usage: agent-profiles drift [--root <directory>] [--baseline <directory>] [--json]",
 			);
 		const { skillDrift, formatDrift } = await import("../src/skill-drift.ts");
-		const rows = skillDrift(values.root ?? process.cwd());
+		const rows = skillDrift(values.root ?? process.cwd(), values.baseline);
 		console.log(
 			values.json ? JSON.stringify(rows, null, 2) : formatDrift(rows),
 		);

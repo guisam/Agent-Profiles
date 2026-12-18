@@ -7,7 +7,22 @@
       "target": "bcb5d1178553f1165ce6f7d98520cc29e4cec9e462a0636a91e3284ee00e36fd",
       "canonical": "95a41abcdee8c73a7e36b90198d7e90951d7d7a881ff43ee20b6ba3031eccb0c",
       "northStar": "1128dd7c7f347943ef9e8a33e250f5ff057c6a5a33fe6377ec0c00f53f4be3f3",
-      "adaptation": "cfd340ac8fac55a7912fd8a540526147b9dfaae0c477328f3deb2645b3f32cd4"
+      "adaptation": "cfd340ac8fac55a7912fd8a540526147b9dfaae0c477328f3deb2645b3f32cd4",
+      "files": {
+        "canonical/NORTH_STAR.md": "4eb487b35f59e11a8d8e19dfd8572fe967bfb9bdfe7c801bec7a19045945b6d0",
+        "canonical/SKILL.md": "1032fe3a016c69d317bd4a620d039a44db7607bcd6522a138ddf285045839997",
+        "clients/codex/SKILL.md": "0a86f6159dbe977cc55e3fc8cc0cca53145d28d07552842ccc6b95961b1a196c"
+      },
+      "rationale": {
+        "why": "In this example, free-form reports omitted the expected result.",
+        "preserve": "Keep separate checklist items for expected and observed behavior.",
+        "evidence": "Illustrative case for the review walkthrough."
+      }
+    },
+    "rationale": {
+      "why": "In this example, free-form reports omitted the expected result.",
+      "preserve": "Keep separate checklist items for expected and observed behavior.",
+      "evidence": "Illustrative case for the review walkthrough."
     }
   },
   {
@@ -18,7 +33,20 @@
       "target": "ecbd057abc7bbe5074fd7db01c9e513c021a013abcddc905efcf3774bea36c69",
       "canonical": "95a41abcdee8c73a7e36b90198d7e90951d7d7a881ff43ee20b6ba3031eccb0c",
       "northStar": "1128dd7c7f347943ef9e8a33e250f5ff057c6a5a33fe6377ec0c00f53f4be3f3",
-      "adaptation": "7701968275e36a0d187ab3d18ecc631798a0b7f1df965aa4daa4301d404c7297"
+      "adaptation": "7701968275e36a0d187ab3d18ecc631798a0b7f1df965aa4daa4301d404c7297",
+      "files": {
+        "canonical/NORTH_STAR.md": "4eb487b35f59e11a8d8e19dfd8572fe967bfb9bdfe7c801bec7a19045945b6d0",
+        "canonical/SKILL.md": "1032fe3a016c69d317bd4a620d039a44db7607bcd6522a138ddf285045839997",
+        "clients/claude-code/SKILL.md": "9762204fe181fc2ea9f0c90703babec2a7fcd07998156f0c9277c0fec39dd00f"
+      },
+      "rationale": {
+        "why": "In this example, bundled questions left reproduction steps unanswered.",
+        "preserve": "Ask one question at a time and exclude private paths."
+      }
+    },
+    "rationale": {
+      "why": "In this example, bundled questions left reproduction steps unanswered.",
+      "preserve": "Ask one question at a time and exclude private paths."
     }
   }
 ]
