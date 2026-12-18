@@ -11,6 +11,30 @@ permissions:
   contents: read
 
 jobs:
+  # Give each fast result its own status without gating the full matrix.
+  fast:
+    name: Fast / ${{ matrix.platform }}
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: Linux, os: ubuntu-latest, group: core }
+          - { platform: Windows, os: windows-latest, group: launcher }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+        if: matrix.group == 'core'
+      - run: npx biome ci
+        if: matrix.group == 'core'
+      - run: npm run test:fast -- ${{ matrix.group }}
+
   check:
     # Linux runs the full sequence. Windows uses three test shards and a package job.
     name: check (${{ matrix.os }}, ${{ matrix.node }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
@@ -37,22 +61,12 @@ jobs:
         if: matrix.part == 'all' || matrix.part == 'package'
       - run: npx biome ci
         if: matrix.os == 'ubuntu-latest'
-      # Report the focused result immediately, then let the existing checks run.
-      - name: Fast feedback
-        id: fast
-        if: github.event_name == 'pull_request' && (matrix.part == 'all' || matrix.part == 'package')
-        continue-on-error: true
-        run: npm run test:fast -- ${{ matrix.part == 'package' && 'launcher' || 'core' }}
       - run: npm test
         if: matrix.part == 'all'
       - run: npm test -- --test-shard=${{ matrix.shard }}
         if: matrix.shard
       - run: npm run test:package
         if: matrix.part == 'all' || matrix.part == 'package'
-
-      - name: Propagate fast feedback failure
-        if: ${{ !cancelled() && steps.fast.outcome == 'failure' }}
-        run: exit 1
 
   macos:
     name: check (macos-26, 24)

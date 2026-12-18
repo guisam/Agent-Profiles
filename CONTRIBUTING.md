@@ -59,16 +59,18 @@ select the branch and choose **Run workflow**. You can also run
 
 ## Fast PR feedback
 
-Open the **Fast feedback** step in the Linux and Windows package jobs for an
-early result. Linux checks the package file list, local data exclusion, managed
-instruction updates and skill identity. Windows checks executable discovery
-and the installed bootstrap. Both steps report counts, duration and UTC finish
-time in the log and job summary. The duration excludes runner setup.
+On pull requests, **Fast / Linux** and **Fast / Windows** report separately
+while the seven full verification jobs run in parallel. Linux runs typecheck,
+Biome and four cases covering the package file list, local data exclusion,
+managed instruction updates and skill identity. Windows checks executable
+discovery and the installed bootstrap. The focused test summaries report
+case counts, test duration and UTC finish time. Use the job timings to include
+setup and static checks.
 
 Run `npm run test:fast` locally for all six cases, or append `-- core` or
 `-- launcher` for one group. The quoted Windows launcher check needs Windows.
 If you rename or move a selected test, update `scripts/fast-feedback.ts` too.
-A missing, skipped or failing case fails its job after broader validation runs.
+A missing, skipped or failing case fails its fast job without cancelling the others.
 An early pass does not replace the full CI result.
 
 ## Focused verification
