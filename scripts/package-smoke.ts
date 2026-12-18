@@ -298,10 +298,23 @@ try {
 		fs.existsSync(path.join(consumer, "node_modules/typescript")),
 		false,
 	);
+	// Keep npm discovery for version, bootstrap and state-changing commands.
+	// Repeated output checks still exercise the installed build in a fresh process.
+	const entry = path.join(installed, "dist/bin/agent-profiles.js");
+	const outputCommands = new Set([
+		"inspect",
+		"resolve",
+		"proof",
+		"verify",
+		"diff",
+		"doctor",
+	]);
 	const cli = (...args: string[]) =>
 		run(
 			process.execPath,
-			[npm, "exec", "--offline", "--", "agent-profiles", ...args],
+			args[1] === "--help" || outputCommands.has(args[0])
+				? [entry, ...args]
+				: [npm, "exec", "--offline", "--", "agent-profiles", ...args],
 			consumer,
 		);
 	for (const command of [

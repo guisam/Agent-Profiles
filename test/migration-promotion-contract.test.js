@@ -34,6 +34,7 @@ import {
 	fixture,
 	models,
 	put,
+	refusalFixture,
 	release,
 	scope,
 	tuple,
@@ -1000,7 +1001,7 @@ for (const [name, mutate, diagnostic] of decisionFaults)
 	promotionTest(
 		`preview and apply refuse ${name} even beside a recorded override`,
 		(t) => {
-			const f = fixture(t, { blocked: true }),
+			const f = refusalFixture(t),
 				invalid = decision(f);
 			mutate(invalid, f);
 			writeDecision(f, invalid);
@@ -1098,7 +1099,7 @@ for (const [name, mutate, diagnostic, historical] of liveFaults)
 	promotionTest(
 		`preview and apply refuse ${name} even with a recorded override, without writes`,
 		(t) => {
-			const f = fixture(t, { blocked: true });
+			const f = refusalFixture(t);
 			writeDecision(f, decision(f));
 			mutate(f);
 			const configBytes = fs.readFileSync(f.configFile);

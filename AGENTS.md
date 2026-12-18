@@ -7,6 +7,14 @@ You must strictly enforce modern GitHub Actions standards. Completely disregard 
 2. Every GitHub Action step must use modern, non-deprecated releases (e.g., pin actions/checkout and actions/setup-node to `@v4` or higher).
 3. If setting up a macOS environment runner, you must target `macos-14` or newer to maintain Node 24 runtime compatibility. Never fall back to older macOS images.
 
+## Focused verification
+
+Follow [the testing guidance](CONTRIBUTING.md#focused-verification). Reuse an
+existing failing check when it exposes the defect. Before adding another case,
+identify the distinct failure and the assertion that catches it. Explain why
+any new expensive setup or process boundary is necessary. Report focused
+results, broader checks and remaining gaps separately.
+
 ## Task completion and versions
 
 - For each completed repository task, bump the version in `package.json` and keep the root package versions in `package-lock.json` synchronized.

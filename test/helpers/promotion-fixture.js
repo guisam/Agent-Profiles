@@ -46,10 +46,7 @@ export function files(root) {
 	visit();
 	return rows;
 }
-export function fixture(
-	t,
-	{ blocked = false, exactRule = true, ruleWhen = tuple } = {},
-) {
+function fixturePaths(t) {
 	const dir = fs.realpathSync(
 		fs.mkdtempSync(path.join(os.tmpdir(), "ap-promotion-")),
 	);
@@ -63,6 +60,71 @@ export function fixture(
 		sources = path.join(dir, "sources");
 	const ambient = path.join(dir, "ambient"),
 		home = path.join(dir, "home");
+	return { dir, root, storeRoot, sources, ambient, home };
+}
+
+// Only refusal cases consume this snapshot. Build the real history on the
+// first selected case, before it mutates anything. Never retain its paths,
+// open files or store caches. Each subsequent case owns all its bytes.
+let blockedHistory;
+export function refusalFixture(t) {
+	if (!blockedHistory) {
+		const f = fixture(t, { blocked: true });
+		const tree = files(f.dir);
+		const marker = Buffer.from(path.basename(f.dir)).toString("hex");
+		// Rebuild normally if a future fixture needs links or absolute paths.
+		if (
+			tree.some(
+				([, kind, bytes]) =>
+					kind !== "directory" && (kind !== 1 || bytes.includes(marker)),
+			)
+		)
+			return f;
+		const metadata = {
+			config: f.config,
+			config2Bytes: f.config2Bytes,
+			records: new Map(
+				[...f.records].map(([key, r]) => [
+					key,
+					{ recordDigest: r.recordDigest },
+				]),
+			),
+			candidate: {
+				id: f.candidate.id,
+				revisionDigest: f.candidate.revisionDigest,
+				content: { sha256: f.candidate.content.sha256 },
+			},
+			planned: { planDigest: f.planned.planDigest },
+			results: { id: f.results.id },
+			imported: { resultDigest: f.imported.resultDigest },
+			report: f.report,
+		};
+		blockedHistory = { tree, metadata: structuredClone(metadata) };
+		return f;
+	}
+	const { dir, root, storeRoot, ambient } = fixturePaths(t);
+	for (const [relative, kind, bytes] of blockedHistory.tree) {
+		const file = path.join(dir, relative);
+		if (kind === "directory") fs.mkdirSync(file);
+		else fs.writeFileSync(file, bytes, "hex");
+	}
+	process.env.AGENT_PROFILES_STORE = ambient;
+	return {
+		...structuredClone(blockedHistory.metadata),
+		dir,
+		root,
+		storeRoot,
+		ambient,
+		configFile: path.join(root, ".agent-profiles/agents.yaml"),
+		decisionFile: path.join(dir, "decision.json"),
+	};
+}
+
+export function fixture(
+	t,
+	{ blocked = false, exactRule = true, ruleWhen = tuple } = {},
+) {
+	const { dir, root, storeRoot, sources, ambient, home } = fixturePaths(t);
 	fs.mkdirSync(home);
 	const packages = new Map();
 	function add(key, name, version, store = storeRoot, extra = "") {
