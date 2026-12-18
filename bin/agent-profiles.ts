@@ -46,6 +46,7 @@ const ADAPTER_COMMANDS = [
 	"stamp",
 	"inspect",
 	"sessions",
+	"drift",
 ];
 
 let detectAgents!: typeof import("../src/install.ts").detectAgents;
@@ -348,6 +349,7 @@ Commands:
               Harness² requires --surface codex|opencode; the harness root is <destination>/content
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   library     Browse, search, inspect and publish packages in the local store (list, search, info, evidence, publish)
+  drift [--root <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
   update      Preview, then with --apply write, a move of one exact role × model × host pin
               to another version, or (configuration v3) to @namespace/name@version
@@ -553,6 +555,16 @@ Examples:
 		});
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatSessions(result),
+		);
+	} else if (command === "drift") {
+		if (positionals.length !== 1)
+			throw new Error(
+				"Usage: agent-profiles drift [--root <directory>] [--json]",
+			);
+		const { skillDrift, formatDrift } = await import("../src/skill-drift.ts");
+		const rows = skillDrift(values.root ?? process.cwd());
+		console.log(
+			values.json ? JSON.stringify(rows, null, 2) : formatDrift(rows),
 		);
 	} else if (command === "outdated" || command === "update") {
 		const update = command === "update";
@@ -851,7 +863,7 @@ Examples:
 			].includes(command)
 		)
 			throw new Error(
-				"Choose one command: inspect, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, outdated, update, notice, mcp, sessions",
+				"Choose one command: inspect, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, mcp, sessions",
 			);
 		if (values.package !== undefined && command !== "init")
 			throw new Error("--package is only supported by init");

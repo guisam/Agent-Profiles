@@ -1,5 +1,18 @@
 # Versioning and upgrades
 
+## 0.33.0 — Skill drift pilot (unreleased)
+
+The read-only `drift` command flags changes to the canonical skill, optional
+North Star, client or model target and adapted skill. The GitHub Actions
+summary is advisory. Matching fingerprints do not verify behavior.
+
+Existing configurations need no migration. To try the pilot, check out the
+[pilot source](https://github.com/guisam/Agent-Profiles/tree/feat/138-skill-drift), use Node 24, run `npm ci --ignore-scripts`, then
+`node bin/agent-profiles.ts drift --root examples/skill-drift`. Review the
+actual instructions before copying JSON fingerprints into `reviewed`.
+After publication, upgrade the project dependency to `@guisam/agent-profiles@0.33.0`
+to use `npx --no agent-profiles drift`. Existing skill resolution is unaffected.
+
 ## 0.32.8 — Independent fast checks (unreleased)
 
 Pull requests now report `Fast / Linux` and `Fast / Windows` independently

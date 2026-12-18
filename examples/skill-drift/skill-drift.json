@@ -1,0 +1,24 @@
+[
+  {
+    "skill": "canonical",
+    "client": "codex",
+    "adaptation": "clients/codex",
+    "reviewed": {
+      "target": "bcb5d1178553f1165ce6f7d98520cc29e4cec9e462a0636a91e3284ee00e36fd",
+      "canonical": "95a41abcdee8c73a7e36b90198d7e90951d7d7a881ff43ee20b6ba3031eccb0c",
+      "northStar": "1128dd7c7f347943ef9e8a33e250f5ff057c6a5a33fe6377ec0c00f53f4be3f3",
+      "adaptation": "cfd340ac8fac55a7912fd8a540526147b9dfaae0c477328f3deb2645b3f32cd4"
+    }
+  },
+  {
+    "skill": "canonical",
+    "client": "claude-code",
+    "adaptation": "clients/claude-code",
+    "reviewed": {
+      "target": "ecbd057abc7bbe5074fd7db01c9e513c021a013abcddc905efcf3774bea36c69",
+      "canonical": "95a41abcdee8c73a7e36b90198d7e90951d7d7a881ff43ee20b6ba3031eccb0c",
+      "northStar": "1128dd7c7f347943ef9e8a33e250f5ff057c6a5a33fe6377ec0c00f53f4be3f3",
+      "adaptation": "7701968275e36a0d187ab3d18ecc631798a0b7f1df965aa4daa4301d404c7297"
+    }
+  }
+]
