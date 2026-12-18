@@ -1,5 +1,20 @@
 # Versioning and upgrades
 
+## 0.34.0 — Review adaptation decisions (unreleased)
+
+The drift report lists changed files and shows bounded text excerpts with
+a verified `--baseline <directory>`. Each target can record why it differs,
+what to preserve and supporting evidence. Editing or deleting that explanation
+prompts review and displays the earlier decision.
+
+Existing manifests keep working. After publication, upgrade the project
+dependency to `@guisam/agent-profiles@0.34.0`. Add a rationale to each target
+and run `npx --no agent-profiles drift --json`. After review, copy each
+approved `current` object into `reviewed` to retain filenames and rationale.
+Old hashes alone cannot reconstruct prior text. Use a trusted checkout of
+the reviewed directories for excerpts. Reports can include private text.
+See the [walkthrough](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-drift).
+
 ## 0.33.0 — Skill drift pilot (unreleased)
 
 The read-only `drift` command flags changes to the canonical skill, optional

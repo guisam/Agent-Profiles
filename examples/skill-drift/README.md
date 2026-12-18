@@ -11,6 +11,47 @@ Edit the Codex copy of `SKILL.md` to see one review request. Edit the
 canonical `NORTH_STAR.md` to see both clients flagged. The sample uses
 fictional adaptations and makes no claim about actual client behavior.
 
+## Keep the reason for a change
+
+Add a `rationale` beside `skill` and `adaptation` for each target. Describe the
+observed problem or hypothesis in `why` and the behavior to protect in
+`preserve`. Optionally cite a redacted issue, test or observation in
+`evidence`. Each field takes one line of up to 1,000 characters. The report
+shows these notes without inserting them into the skill.
+
+For example, this hypothetical Opus 5.5 adaptation still needs measurement.
+
+```json
+{
+  "why": "We suspect Opus 5.5 already follows the one-test rule and repeating it adds input tokens.",
+  "preserve": "Keep one failing test per cycle. Before restoring the reminder, compare adherence and input tokens on the same tasks.",
+  "evidence": "Hypothesis only. No paired measurements yet."
+}
+```
+
+The reviewed copy preserves the previous explanation when someone edits
+or removes a rationale. Read both before accepting a replacement. Git review
+still protects edits to the baseline itself.
+
+## See the changed lines
+
+```sh
+node bin/agent-profiles.ts drift --root examples/skill-drift --baseline ../reviewed/examples/skill-drift
+```
+
+Point `--baseline` at a trusted local copy of the reviewed trees with the same
+relative paths. The pull request workflow uses the base commit. The CLI
+verifies all four original fingerprints per target before showing excerpts.
+It displays up to 20 lines and 1,600 characters per file and marks truncation,
+binary files and oversized comparisons. Check the full diff before approval.
+Excerpts and rationale may contain private text. Only share reports intended
+for the audience.
+
+Without a matching baseline, the reviewed file index still identifies added,
+removed and changed files. Older rows lack that index. Supply a matching
+baseline or record the new `current` object at the next review. A missing
+skill directory or entry point requires repair before comparison.
+
 ## Track your own skills
 
 Put `skill-drift.json` in the directory you pass to `--root` (defaulting
@@ -51,4 +92,4 @@ manifest fails the command.
 The [Actions workflow](../../.github/workflows/skill-drift.yml) runs on
 pilot changes or manual dispatch and writes the report to the run summary.
 For another repository, adjust the path filters and root and use the installed
-Agent Profiles CLI once 0.33.0 is available. No hosted app or model call is needed.
+Agent Profiles CLI once 0.34.0 is available. No hosted app or model call is needed.
