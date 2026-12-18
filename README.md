@@ -180,6 +180,7 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 | `preset inspect/import/export` | Review and share local configurations with explicit conflict handling |
 | `add` | Import one exact local package revision into an explicit store |
 | `install` | Lock/import all declared v2 package pins; frozen/offline reproduction |
+| [`drift feedback` and `drift review`](examples/skill-drift/README.md#review-one-report) | Tie a redacted observation to local skill files and prepare a focused review |
 | [`drift`](examples/skill-drift/README.md) | Review changed files, verified excerpts and the reason for each adaptation |
 | `stamp` | Capture immutable selected managed bytes and provenance |
 | `verify` | Verify a full stamp digest and all backing, without repair |

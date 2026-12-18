@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.0 — Local skill feedback and review (unreleased)
+
+Use `drift feedback` to associate a redacted observation with one local
+adaptation. Use `drift review` to prepare evidence for a maintainer or
+trusted agent. Changed files or rationale require a fresh reproduction.
+Both commands are read-only and run without a model provider.
+
 ## 0.34.0 — Review adaptation decisions (unreleased)
 
 The drift report lists changed files and shows bounded text excerpts with

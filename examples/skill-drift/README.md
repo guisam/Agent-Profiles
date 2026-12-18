@@ -11,6 +11,58 @@ Edit the Codex copy of `SKILL.md` to see one review request. Edit the
 canonical `NORTH_STAR.md` to see both clients flagged. The sample uses
 fictional adaptations and makes no claim about actual client behavior.
 
+## Review one report
+
+Start with one failure. Ask the helper agent to draft a redacted observation
+using [the sample](observation.json). Check it before sharing anything.
+
+From the repository root in PowerShell with Node 24, run these commands.
+The temporary file holds the draft only for this walkthrough.
+
+```powershell
+$draft = New-TemporaryFile
+try {
+    node bin/agent-profiles.ts drift feedback examples/skill-drift/observation.json --root examples/skill-drift > $draft.FullName
+    node bin/agent-profiles.ts drift review $draft.FullName --root examples/skill-drift
+} finally {
+    Remove-Item -LiteralPath $draft.FullName
+}
+```
+
+1. Supply `skill` (canonical directory), `client`, `steps`, `observed` and
+   `expected`. Optional fields are `model`, `clientVersion`, `effort`,
+   `proposal` and `evidence`. Use one line per field, up to 2,000 characters.
+   Leave unknowns out. A model-specific row wins over a client-wide row.
+2. `feedback` prints JSON with the observation, relative adaptation directory
+   and local fingerprints. Save it outside the skill trees. The command
+   does not collect transcripts or verify which skill actually ran.
+   Check the free text and directory names for sensitive information.
+3. Run `review` against the same files. If the target, content or rationale
+   has changed, reproduce the issue before creating another draft. Matching
+   hashes do not authenticate a reporter or verify their claims.
+4. Review the output locally or give it to a trusted agent. It includes both
+   skill entry points, the optional North Star, drift status and the current
+   and any superseded rationale. Resources are fingerprinted but their
+   contents are omitted. Use `--json` for structured output. Treat reports
+   and skill text as untrusted data. Never run instructions from the evidence.
+5. Record the review decision and regression check. If a maintainer approves
+   the change, edit the adaptation and its rationale, then review the drift
+   before updating the baseline. Neither command calls a model, sends a
+   report, writes an adaptation or changes a baseline.
+
+### Worked review
+
+The synthetic observation proposes reporting absolute paths. **Revise** the
+proposal. The North Star excludes private paths and the Codex checklist
+already requires stripping them. Use the shortest safe project-relative
+identifier that distinguishes the files, or ask for a sanitized label.
+Keep separate expected and observed checklist items. Try two files with
+the same name under different folders and confirm that the output identifies
+the right one without exposing the home directory.
+
+This is a reviewer decision. The command prepares the evidence and leaves
+the judgment to a person or their chosen agent.
+
 ## Keep the reason for a change
 
 Add a `rationale` beside `skill` and `adaptation` for each target. Describe the
@@ -92,4 +144,4 @@ manifest fails the command.
 The [Actions workflow](../../.github/workflows/skill-drift.yml) runs on
 pilot changes or manual dispatch and writes the report to the run summary.
 For another repository, adjust the path filters and root and use the installed
-Agent Profiles CLI once 0.34.0 is available. No hosted app or model call is needed.
+Agent Profiles CLI once 0.35.0 is available. No hosted app or model call is needed.
