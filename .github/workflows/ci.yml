@@ -44,8 +44,8 @@ jobs:
       - run: npm run test:package
         if: matrix.part == 'all' || matrix.part == 'package'
 
-  # Both commands build dist/, so run them in independent checkouts.
-  macos-tests:
+  macos:
+    name: check (macos-26, 24)
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
@@ -55,33 +55,28 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
-      - run: npm test
-
-  macos-package:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run test:package
-
-  # Preserve the existing check name and fail closed if either job did not pass.
-  macos:
-    name: check (macos-26, 24)
-    needs: [macos-tests, macos-package]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Require both macOS results
-        env:
-          TESTS: ${{ needs.macos-tests.result }}
-          PACKAGE: ${{ needs.macos-package.result }}
+      # Both commands build dist/. Isolate their files without queuing a second Mac.
+      - name: Run tests and package smoke in parallel
+        shell: bash
         run: |
-          echo "macOS tests=$TESTS package=$PACKAGE"
-          test "$TESTS" = success && test "$PACKAGE" = success
+          package_dir=$(mktemp -d "$RUNNER_TEMP/package.XXXXXX")
+          git archive HEAD | tar -x -C "$package_dir"
+          (
+            cd "$package_dir"
+            npm ci --ignore-scripts
+            npm run test:package
+            echo "Package validation completed in ${SECONDS}s"
+          ) > "$package_dir.log" 2>&1 &
+          package_pid=$!
+
+          tests=0
+          npm test || tests=$?
+          echo "Tests finished in ${SECONDS}s (exit $tests)"
+          package=0
+          wait "$package_pid" || package=$?
+          cat "$package_dir.log"
+          echo "Tests exit $tests, package exit $package"
+          test "$tests" -eq 0 && test "$package" -eq 0
 
   # The default jobs run with store read caching on; keep the strict path working too.
   store-cache-off:
