@@ -48,6 +48,9 @@ an isolated temporary project, invokes the npm executable, and exercises the
 installer, wizard, resolver, doctor, and uninstall. It may need registry access
 for `yaml`; it never publishes. Temporary repositories are removed afterward.
 The CI matrix runs these checks on Windows, macOS, and Linux with Node 24.
+On macOS, tests and package validation run concurrently in separate working
+directories on one runner. The `check (macos-26, 24)` log shows package output
+after the test output and reports both exit codes. Both must be zero.
 
 CI runs automatically on pull requests, pushes to `main` and all tag pushes.
 To check a branch before opening a PR, go to **Actions → CI → Run workflow**,

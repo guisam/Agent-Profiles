@@ -12,13 +12,12 @@ permissions:
 
 jobs:
   check:
-    # Windows is the slowest platform (#53): its tests run in three shards and its
-    # package check in a fourth job, all in parallel. Other platforms run unsharded.
+    # Linux runs the full sequence. Windows uses three test shards and a package job.
     name: check (${{ matrix.os }}, ${{ matrix.node }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-26]
+        os: [ubuntu-latest]
         node: [24]
         part: [all]
         include:
@@ -44,6 +43,40 @@ jobs:
         if: matrix.shard
       - run: npm run test:package
         if: matrix.part == 'all' || matrix.part == 'package'
+
+  macos:
+    name: check (macos-26, 24)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      # Both commands build dist/. Isolate their files without queuing a second Mac.
+      - name: Run tests and package smoke in parallel
+        shell: bash
+        run: |
+          package_dir=$(mktemp -d "$RUNNER_TEMP/package.XXXXXX")
+          git archive HEAD | tar -x -C "$package_dir"
+          (
+            cd "$package_dir"
+            npm ci --ignore-scripts
+            npm run test:package
+            echo "Package validation completed in ${SECONDS}s"
+          ) > "$package_dir.log" 2>&1 &
+          package_pid=$!
+
+          tests=0
+          npm test || tests=$?
+          echo "Tests finished in ${SECONDS}s (exit $tests)"
+          package=0
+          wait "$package_pid" || package=$?
+          cat "$package_dir.log"
+          echo "Tests exit $tests, package exit $package"
+          test "$tests" -eq 0 && test "$package" -eq 0
 
   # The default jobs run with store read caching on; keep the strict path working too.
   store-cache-off:
