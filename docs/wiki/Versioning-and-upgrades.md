@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.32.7 — Fast PR feedback (unreleased)
+
+The Linux and Windows package jobs report six focused regression checks
+before broader PR verification. All seven jobs remain in place. Contributors
+can run `npm run test:fast` locally with Node 24. No package upgrade or
+configuration migration is required.
+
 ## 0.32.6 — Parallel macOS validation (unreleased)
 
 CI runs tests and package validation concurrently on one macOS runner.

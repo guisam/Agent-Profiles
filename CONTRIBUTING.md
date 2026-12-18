@@ -57,6 +57,20 @@ To check a branch before opening a PR, go to **Actions → CI → Run workflow**
 select the branch and choose **Run workflow**. You can also run
 `gh workflow run ci.yml --ref <branch>` with the branch name substituted.
 
+## Fast PR feedback
+
+Open the **Fast feedback** step in the Linux and Windows package jobs for an
+early result. Linux checks the package file list, local data exclusion, managed
+instruction updates and skill identity. Windows checks executable discovery
+and the installed bootstrap. Both steps report counts, duration and UTC finish
+time in the log and job summary. The duration excludes runner setup.
+
+Run `npm run test:fast` locally for all six cases, or append `-- core` or
+`-- launcher` for one group. The quoted Windows launcher check needs Windows.
+If you rename or move a selected test, update `scripts/fast-feedback.ts` too.
+A missing, skipped or failing case fails its job after broader validation runs.
+An early pass does not replace the full CI result.
+
 ## Focused verification
 
 Start with the closest existing check. Before adding a case, ask which plausible
