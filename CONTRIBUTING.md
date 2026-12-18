@@ -49,6 +49,11 @@ installer, wizard, resolver, doctor, and uninstall. It may need registry access
 for `yaml`; it never publishes. Temporary repositories are removed afterward.
 The CI matrix runs these checks on Windows, macOS, and Linux with Node 24.
 
+CI runs automatically on pull requests, pushes to `main` and all tag pushes.
+To check a branch before opening a PR, go to **Actions → CI → Run workflow**,
+select the branch and choose **Run workflow**. You can also run
+`gh workflow run ci.yml --ref <branch>` with the branch name substituted.
+
 ## Focused verification
 
 Start with the closest existing check. Before adding a case, ask which plausible
