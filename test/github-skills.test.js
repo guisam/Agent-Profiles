@@ -94,7 +94,10 @@ test("pinned preview follows local references and retains the local tree digest"
 	);
 	assert.equal(dependency.match, false);
 	assert.deepEqual(dependency.requirements, ["subagents"]);
-	assert.match(formatGithub(result), /codex unverified · verify explicit-only behavior/);
+	assert.match(
+		formatGithub(result),
+		/codex unverified · verify explicit-only behavior/,
+	);
 });
 test("directory fallback preserves ambiguous names without choosing a winner", async () => {
 	const { request } = github({
