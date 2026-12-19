@@ -5,6 +5,59 @@ folder on your machine (`~/.agent-profiles/store` by default) holds every versio
 you have published, content-addressed by SHA-256. Projects pin exact versions in
 `agents.yaml` and lock them.
 
+## Manage GitHub sources
+
+From 0.40.0 (unreleased), give public repositories a local alias and search
+them together. No project setup or credentials are needed. For example:
+
+```sh
+agent-profiles source add matt mattpocock/skills
+agent-profiles source add upstream obra/superpowers
+agent-profiles source add companion guisam/agent-profiles-superpowers
+agent-profiles source refresh
+agent-profiles source list
+agent-profiles source search brainstorming
+agent-profiles source search interview matt
+agent-profiles source preview matt skills/productivity/grill-me
+```
+
+**Registration is offline.** Aliases start with a lowercase letter and contain
+up to 40 lowercase letters, digits, underscores or hyphens. Register
+`owner/repo@<full-lowercase-commit>` to follow a fixed revision. Otherwise each
+refresh resolves the latest default branch commit. Duplicate aliases and
+duplicate source specifications are refused.
+
+**Refresh is explicit.** Run `source refresh matt` for one source or omit the
+alias for all enabled sources. Each uses the discovery rules and network
+limits below. If one fails, the command exits nonzero, marks its previous
+results stale and still saves successful updates. Search and list show the
+last successful refresh time and flag entries older than 24 hours. This age
+is a reminder only. A fresh cache can still lag behind upstream.
+
+**Search is offline.** Use a substring of a name, path or description.
+Matches keep the alias, repository, revision and path. Identical names stay
+separate. Use `--json` on any source command for structured output.
+
+**Preview is online.** Select a directory listed under the intended alias.
+Preview uses the cached commit, even after an upstream change. For an exact
+handoff, use `source preview matt@<commit> <directory>` with the full SHA from
+search. A different cached commit stops the preview. A source grants no trust
+or activation rights. Installation and profile resolution stay separate.
+
+```sh
+agent-profiles source disable companion
+agent-profiles source enable companion
+agent-profiles source remove companion
+```
+
+Disable excludes a source from refresh, search and preview but keeps its cache.
+Remove deletes the registration and metadata only. Neither changes installed
+skills or project pins. The machine-local file `~/.agent-profiles/github-sources.json`
+holds up to 32 registrations and 16 MiB of metadata, including descriptions
+from untrusted authors. It stores no credentials or skill bodies. Keep it out
+of project configuration. The package store and native client directories
+are independent.
+
 ## Discover skills on public GitHub
 
 From 0.39.0 (unreleased), search one public repository without initialization,
@@ -51,7 +104,7 @@ skill documents into memory. Filtering happens locally. Preview also reads
 the selected directory and recognized skill dependencies in that same
 catalog. A root skill (`.`) includes the whole repository. Public requests
 go to api.github.com and raw.githubusercontent.com without credentials or
-redirects. No cache, registration, execution, client activation or import.
+redirects. The one-off `library github` command does not cache, register, execute, activate or import skills.
 An unpinned request resolves HEAD again each time.
 
 The command checks each fetched blob against the pinned Git tree. This

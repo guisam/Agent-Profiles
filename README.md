@@ -178,6 +178,7 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 | `proof` | Measure selected instruction bytes/characters and available context not injected |
 | `visualize` | Explore model/role composition, project skill requests, and compare context locally |
 | `preset inspect/import/export` | Review and share local configurations with explicit conflict handling |
+| [`source`](docs/wiki/Skill-library.md#manage-github-sources) | Register, refresh, search and preview multiple public GitHub sources |
 | [`library github <owner/repo>`](docs/wiki/Skill-library.md#discover-skills-on-public-github) | Search a public source or preview a skill at a pinned commit without installing it |
 | [`library preview <directory>`](docs/wiki/Skill-library.md#preview-local-skills-before-import) | Search a local source and check client requirements before installing |
 | `add` | Import one exact local package revision into an explicit store |
@@ -361,9 +362,9 @@ repository path. Claude Code skills in `.claude/skills/` can be assigned as
 host-native skills: Agent Profiles asks the agent to invoke them through Claude Code
 and never injects their files. The [wizard](docs/configure.md) discovers both kinds.
 Skill frontmatter supplies descriptions and optional names (the directory name is
-the fallback). Profile resolution never fetches or installs remote instructions. Only an explicit
-`library github` request fetches skill sources from public GitHub for inspection, and Agent Profiles never executes skill
-instructions. Treat local configuration as code-like repository content.
+the fallback). Profile resolution never fetches or installs remote instructions. Only explicit
+`library github`, `source refresh` and `source preview` requests fetch public GitHub
+skill content. Agent Profiles never executes skill instructions. Treat local configuration as code-like repository content.
 
 Agent Profiles guarantees the resolution: the same identity, role, and
 configuration always produce the same instructions. In bootstrap mode, running

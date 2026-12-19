@@ -38,6 +38,7 @@ const ADAPTER_COMMANDS = [
 	"doctor",
 	"notice",
 	"library",
+	"source",
 	"outdated",
 	"update",
 	"mcp",
@@ -379,6 +380,7 @@ Commands:
   materialize Export a stamp using --adapter filesystem-v1|harness2-tree --output-root <absolute-root>
               Harness² requires --surface codex|opencode; the harness root is <destination>/content
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
+  source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
@@ -416,6 +418,14 @@ Agent context:
 Context proof:
   proof [--host <id>] [--model <id>] [--family <id>] [--role <id>] [--skill <id> ...]
         [--json [--contents]]
+
+Sources (only refresh and preview contact GitHub; all support --json):
+  source add <alias> <owner/repo[@commit]>    Register a public source without fetching it
+  source list                                 Show enabled state and cache status
+  source enable|disable|remove <alias>         Manage a source without changing installed skills
+  source refresh [alias]                      Refresh one or all enabled sources
+  source search <text> [alias]                Search cached names, descriptions and paths offline
+  source preview <alias>[@commit] <directory>  Preview the exact cached revision online
 
 Library (local unless you explicitly use github):
   library github <owner/repo[@commit]> [--query <text> | --path <skill-directory>] [--json]
@@ -723,6 +733,17 @@ Examples:
 			const result = values.apply ? applyUpdate(input) : previewUpdate(input);
 			print(result, () => formatUpdate(result));
 		}
+	} else if (command === "source") {
+		for (const flag of seen)
+			if (flag !== "json")
+				throw new Error(`--${flag} is not supported by source`);
+		const { runSource, formatSources } = await import("../src/sources.ts");
+		const result = await runSource(positionals.slice(1));
+		console.log(
+			values.json ? JSON.stringify(result, null, 2) : formatSources(result),
+		);
+		if (result.action === "refresh" && result.sources.some((row) => row.failed))
+			process.exitCode = 1;
 	} else if (command === "library") {
 		const action = positionals[1];
 		const shapes: Record<string, { count: number; options: string[] }> = {

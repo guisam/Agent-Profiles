@@ -59,23 +59,28 @@ function curatedPaths(file: string, bytes: Buffer) {
 	return dirs;
 }
 
-export async function githubSkills(
-	source: string,
-	query?: string,
-	directory?: string,
-	request: typeof fetch = fetch,
-) {
+export function githubIdentity(source: string) {
 	const match =
 		/^([a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100})(?:@([a-f0-9]{40}))?$/.exec(
 			source,
 		);
 	if (!match || [".", ".."].includes(match[1].split("/")[1]))
 		throw new Error("Use owner/repo with an optional @full-lowercase-commit");
+	return { repo: match[1], pin: match[2] };
+}
+
+export async function githubSkills(
+	source: string,
+	query?: string,
+	directory?: string,
+	request: typeof fetch = fetch,
+) {
+	const { repo, pin } = githubIdentity(source);
 	if (directory !== undefined) {
 		if (query !== undefined) throw new Error("Choose --path or --query");
 		validatePath(directory);
 	}
-	const [, repo, pin] = match;
+
 	const api = `https://api.github.com/repos/${repo}`;
 	const controller = new AbortController();
 	const signal = AbortSignal.any([
