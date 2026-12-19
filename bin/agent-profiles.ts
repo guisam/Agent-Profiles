@@ -420,7 +420,7 @@ Context proof:
         [--json [--contents]]
 
 Sources (only refresh and preview contact GitHub; all support --json):
-  source add <alias> <owner/repo[@commit]>    Register a public source without fetching it
+  source add <alias> <owner/repo[#cursor:name|#claude:name][@commit]>    Register a public source without fetching it
   source list                                 Show enabled state and cache status
   source enable|disable|remove <alias>         Manage a source without changing installed skills
   source refresh [alias]                      Refresh one or all enabled sources
@@ -428,7 +428,7 @@ Sources (only refresh and preview contact GitHub; all support --json):
   source preview <alias>[@commit] <directory> [--root <project>]  Preview pinned content and optional project conflicts
 
 Library (local unless you explicitly use github):
-  library github <owner/repo[@commit]> [--query <text> | --path <skill-directory>] [--json]
+  library github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] [--json]
                                                Search public GitHub or preview one pinned skill
   library preview <directory> [--query <text>] [--source-revision <label>] [--json]
                                                Discover local skills and review compatibility before import
@@ -772,7 +772,7 @@ Examples:
 		const shape = Object.hasOwn(shapes, action) ? shapes[action] : undefined;
 		if (!shape || positionals.length !== shape.count)
 			throw new Error(
-				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[@commit]> [--query <text> | --path <skill-directory>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | publish <directory> [--store <directory>] [--json]",
+				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | publish <directory> [--store <directory>] [--json]",
 			);
 		for (const option of seen)
 			if (!shape.options.includes(option))

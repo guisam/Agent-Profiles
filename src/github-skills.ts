@@ -61,12 +61,143 @@ function curatedPaths(file: string, bytes: Buffer) {
 
 export function githubIdentity(source: string) {
 	const match =
-		/^([a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100})(?:@([a-f0-9]{40}))?$/.exec(
+		/^([a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100})(?:#(cursor|claude):([a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}))?(?:@([a-f0-9]{40}))?$/.exec(
 			source,
 		);
 	if (!match || [".", ".."].includes(match[1].split("/")[1]))
-		throw new Error("Use owner/repo with an optional @full-lowercase-commit");
-	return { repo: match[1], pin: match[2] };
+		throw new Error(
+			"Use owner/repo with optional #cursor:name or #claude:name and optional @full-lowercase-commit",
+		);
+	return {
+		repository: match[1],
+		repo: source.split("@")[0],
+		host: match[2],
+		name: match[3],
+		pin: match[4],
+	};
+}
+
+function localRoot(source: unknown) {
+	if (typeof source !== "string" || !source || source.startsWith("/"))
+		throw new Error("Expected a local plugin directory");
+	const root = source.replace(/^\.\//, "").replace(/\/$/, "");
+	if (!root) throw new Error("Empty plugin directory");
+	validatePath(root);
+	return root;
+}
+const prefix = (dir: string) => (dir === "." ? "" : `${dir}/`);
+const marketplaceSchema = z.object({
+	plugins: z
+		.array(z.object({ name: z.string(), source: z.unknown() }))
+		.max(2000),
+});
+async function marketplace(
+	files: Map<string, Item>,
+	blob: (item: Item) => Promise<Buffer>,
+	host: string,
+) {
+	const path = `.${host}-plugin/marketplace.json`;
+	const index = files.get(path);
+	if (!index) throw new Error(`Missing ${path}`);
+	const bytes = await blob(index);
+	try {
+		return marketplaceSchema.parse(
+			JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(bytes)),
+		).plugins;
+	} catch {
+		throw new Error(`Invalid ${path}`);
+	}
+}
+async function pluginSkills(
+	files: Map<string, Item>,
+	blob: (item: Item) => Promise<Buffer>,
+	host: string,
+	name: string,
+) {
+	const matches = (await marketplace(files, blob, host)).filter(
+		(p) => p.name === name,
+	);
+	if (matches.length !== 1)
+		throw new Error("Missing or ambiguous marketplace plugin");
+	const root = localRoot(matches[0].source);
+	const path = `${prefix(root)}.${host}-plugin/plugin.json`;
+	const manifest = files.get(path);
+	if (!manifest) throw new Error("Missing plugin manifest");
+	const bytes = await blob(manifest);
+	let roots: string[];
+	try {
+		const data = JSON.parse(
+			new TextDecoder("utf8", { fatal: true }).decode(bytes),
+		);
+		if (data.name !== name) throw new Error();
+		roots = curatedPaths(path, bytes) ?? ["skills"];
+	} catch {
+		throw new Error("Invalid or mismatched plugin manifest");
+	}
+	const dirs: string[] = [];
+	for (const relative of roots) {
+		const base = relative === "." ? root : prefix(root) + relative;
+		const start = prefix(base);
+		if (files.has(`${start}SKILL.md`)) dirs.push(base);
+		else {
+			const children = [...files.keys()].filter(
+				(p) =>
+					p.startsWith(start) &&
+					/^[^/]+\/SKILL\.md$/.test(p.slice(start.length)),
+			);
+			if (!children.length) throw new Error("Missing plugin skills");
+			dirs.push(...children.map((p) => p.slice(0, -9)));
+		}
+	}
+	if (new Set(dirs).size !== dirs.length)
+		throw new Error("Duplicate plugin skill");
+	return { dirs, method: `.${host}-plugin/marketplace.json → ${path}` };
+}
+
+async function listPlugins(
+	files: Map<string, Item>,
+	blob: (item: Item) => Promise<Buffer>,
+	hosts: string[],
+	repo: string,
+	revision: string,
+	query?: string,
+) {
+	const plugins = [];
+	let skipped = 0;
+	for (const client of hosts) {
+		const entries = await marketplace(files, blob, client);
+		const names = new Set<string>(),
+			duplicates = new Set<string>();
+		for (const p of entries) {
+			if (names.has(p.name)) duplicates.add(p.name);
+			names.add(p.name);
+		}
+		for (const entry of entries) {
+			const source = `${repo}#${client}:${entry.name}@${revision}`;
+			if (duplicates.has(entry.name)) {
+				skipped++;
+				continue;
+			}
+			try {
+				githubIdentity(source);
+				const root = localRoot(entry.source);
+				plugins.push({ source, root, name: entry.name, host: client });
+			} catch {
+				skipped++;
+			}
+		}
+	}
+	const needle = query?.trim().toLowerCase() ?? "";
+	return {
+		kind: "marketplace" as const,
+		repo,
+		revision,
+		method: "Plugin marketplaces",
+		skipped,
+		plugins: plugins.filter((p) =>
+			[p.name, p.root, p.host].some((v) => v.toLowerCase().includes(needle)),
+		),
+	};
 }
 
 export async function githubSkills(
@@ -75,13 +206,13 @@ export async function githubSkills(
 	directory?: string,
 	request: typeof fetch = fetch,
 ) {
-	const { repo, pin } = githubIdentity(source);
+	const { repository, repo, host, name, pin } = githubIdentity(source);
 	if (directory !== undefined) {
 		if (query !== undefined) throw new Error("Choose --path or --query");
 		validatePath(directory);
 	}
 
-	const api = `https://api.github.com/repos/${repo}`;
+	const api = `https://api.github.com/repos/${repository}`;
 	const controller = new AbortController();
 	const signal = AbortSignal.any([
 		controller.signal,
@@ -151,7 +282,7 @@ export async function githubSkills(
 					"Expected regular GitHub files up to 1 MiB. Links and submodules are unsupported.",
 				);
 			const bytes = await get(
-				`https://raw.githubusercontent.com/${repo}/${revision}/${item.path}`,
+				`https://raw.githubusercontent.com/${repository}/${revision}/${item.path}`,
 				item.size,
 				"application/octet-stream",
 			);
@@ -165,7 +296,7 @@ export async function githubSkills(
 		}
 		const index = files.get(catalog) ?? files.get(plugin);
 		let paths: string[] | undefined;
-		if (index) {
+		if (!host && index) {
 			const bytes = await blob(index);
 			try {
 				paths = curatedPaths(index.path, bytes);
@@ -173,8 +304,8 @@ export async function githubSkills(
 				throw new Error(`Invalid skill paths or metadata in ${index.path}`);
 			}
 		}
-		const method = paths && index ? index.path : "SKILL.md scan";
-		const dirs =
+		let method = paths && index ? index.path : "SKILL.md scan";
+		let dirs =
 			paths ??
 			[...files.keys()]
 				.filter(
@@ -182,9 +313,22 @@ export async function githubSkills(
 						p === "SKILL.md" || /^(skills|packages)\/.*\/SKILL\.md$/.test(p),
 				)
 				.map((p) => (p === "SKILL.md" ? "." : p.slice(0, -9)));
+
+		if (host && name) {
+			({ dirs, method } = await pluginSkills(files, blob, host, name));
+		} else if (!paths && !dirs.length) {
+			const hosts = ["cursor", "claude"].filter((h) =>
+				files.has(`.${h}-plugin/marketplace.json`),
+			);
+			if (hosts.length) {
+				if (directory !== undefined)
+					throw new Error("Select a marketplace plugin first");
+				return await listPlugins(files, blob, hosts, repo, revision, query);
+			}
+		}
 		if (dirs.length > 128)
 			throw new Error("More than 128 skills. Use a smaller catalog.");
-		const prefix = (dir: string) => (dir === "." ? "" : `${dir}/`);
+
 		const entries = dirs.map((dir) => {
 			validatePath(dir);
 			const item = files.get(`${prefix(dir)}SKILL.md`);
@@ -273,6 +417,13 @@ export async function githubSkills(
 
 export function formatGithub(result: Awaited<ReturnType<typeof githubSkills>>) {
 	const header = `GitHub ${result.repo}@${result.revision} · ${result.method}`;
+	if (result.kind === "marketplace")
+		return [
+			header,
+			"Choose a plugin with library github <source> or source add <alias> <source>. Unverified listings. Skipped: " +
+				result.skipped,
+			...result.plugins.map((p) => `${p.source}  [${safe(p.root)}]`),
+		].join("\n");
 	if (result.kind === "preview")
 		return `${header}\n${formatPreview(result.report)}`;
 	return [

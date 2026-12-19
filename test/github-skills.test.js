@@ -158,3 +158,94 @@ test("unsafe sources and untrusted or incomplete trees fail closed", async () =>
 		);
 	}
 });
+
+const cursorIndex = ".cursor-plugin/marketplace.json";
+const nested = {
+	[cursorIndex]: JSON.stringify({
+		plugins: [{ name: "pstack", source: "pstack" }],
+	}),
+	".claude-plugin/marketplace.json": JSON.stringify({
+		plugins: [{ name: "pstack", source: "./harness/pstack/claude-code" }],
+	}),
+	"pstack/.cursor-plugin/plugin.json": JSON.stringify({
+		name: "pstack",
+		skills: "./skills/",
+	}),
+	"pstack/skills/start/SKILL.md": wrapper,
+	"harness/pstack/claude-code/.claude-plugin/plugin.json": JSON.stringify({
+		name: "pstack",
+	}),
+	"harness/pstack/claude-code/skills/ask/SKILL.md": helper,
+};
+test("pstack marketplace choices pin both variants and scope preview dependencies", async () => {
+	const { request, calls } = github(nested);
+	const listing = await githubSkills(repo, "pstack", undefined, request);
+	assert.equal(listing.kind, "marketplace");
+	assert.deepEqual(
+		listing.plugins.map((p) => p.source),
+		["cursor", "claude"].map((host) => `${repo}#${host}:pstack@${revision}`),
+	);
+	assert.equal(calls.length, 4);
+	const result = await githubSkills(
+		listing.plugins[0].source,
+		undefined,
+		"pstack/skills/start",
+		request,
+	);
+	assert.equal(result.report.skills.length, 1);
+	assert.equal(result.discovered, 1);
+	assert.ok(!calls.some((url) => url.includes("/harness/")));
+	const other = await githubSkills(
+		listing.plugins[1].source,
+		undefined,
+		undefined,
+		request,
+	);
+	assert.deepEqual(
+		other.skills.map((s) => s.directory),
+		["harness/pstack/claude-code/skills/ask"],
+	);
+	await assert.rejects(
+		githubSkills(
+			listing.plugins[1].source,
+			undefined,
+			"pstack/skills/start",
+			request,
+		),
+		/absent/,
+	);
+});
+test("ambiguous or non-local marketplace entries never fetch a manifest", async () => {
+	for (const sources of [
+		["pstack", "pstack"],
+		["../pstack"],
+		["https://example.org/plugin"],
+		[{ source: "github", repo: "other/tools" }],
+	]) {
+		const { request, calls } = github({
+			...nested,
+			[cursorIndex]: JSON.stringify({
+				plugins: sources.map((source) => ({ name: "pstack", source })),
+			}),
+		});
+		await assert.rejects(
+			githubSkills(`${repo}#cursor:pstack`, undefined, undefined, request),
+		);
+		assert.equal(calls.length, 3);
+	}
+});
+test("selected marketplace refuses mismatched manifests and escaping skills", async () => {
+	for (const manifest of [
+		{ name: "other" },
+		{ name: "pstack", skills: "../skills" },
+	]) {
+		const { request } = github({
+			...nested,
+			"pstack/.cursor-plugin/plugin.json": JSON.stringify(manifest),
+		});
+		await assert.rejects(
+			githubSkills(`${repo}#cursor:pstack`, undefined, undefined, request),
+			/manifest/,
+		);
+	}
+});

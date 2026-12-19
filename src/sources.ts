@@ -35,7 +35,7 @@ const registry = z.strictObject({
 	sources: z.array(registration).max(32),
 });
 const usage =
-	"Usage: source list | add <alias> <owner/repo[@commit]> | enable|disable|remove <alias> | refresh [alias] | search <text> [alias] | preview <alias> <directory>";
+	"Usage: source list | add <alias> <owner/repo[#cursor:name|#claude:name][@commit]> | enable|disable|remove <alias> | refresh [alias] | search <text> [alias] | preview <alias> <directory>";
 
 function load(before: Buffer | null): Source[] {
 	if (!before) return [];
@@ -150,7 +150,10 @@ export async function runSource(
 					undefined,
 					request,
 				);
-				if (result.kind !== "search") throw new Error("Unexpected preview");
+				if (result.kind !== "search")
+					throw new Error(
+						"Choose a plugin source from library github before refreshing",
+					);
 				s.cache = cache.parse({
 					repo: result.repo,
 					revision: result.revision,
