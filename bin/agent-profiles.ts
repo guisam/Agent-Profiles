@@ -232,6 +232,8 @@ try {
 			sources: { type: "string" },
 			baseline: { type: "string" },
 			canonical: { type: "boolean" },
+			evidence: { type: "string" },
+			"contributor-opt-in": { type: "boolean" },
 			store: { type: "string" },
 			source: { type: "string", multiple: true },
 			offline: { type: "boolean", default: false },
@@ -257,6 +259,11 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (
+		(values.evidence !== undefined || values["contributor-opt-in"]) &&
+		(command !== "drift" || positionals[1] !== "review")
+	)
+		throw new Error("--evidence and --contributor-opt-in require drift review");
 	if (
 		values.canonical &&
 		(command !== "drift" || positionals[1] !== "feedback")
@@ -363,7 +370,7 @@ Commands:
   library     Browse, search, inspect and publish packages in the local store (list, search, info, evidence, publish)
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
-  drift review <feedback.json> [--root <directory>] [--json]  Prepare a targeted review
+  drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
   outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
   update      Preview, then with --apply write, a move of one exact role × model × host pin
               to another version, or (configuration v3) to @namespace/name@version
@@ -597,7 +604,21 @@ Examples:
 				JSON.stringify(draftFeedback(root, input, values.canonical), null, 2),
 			);
 		else {
-			const review = prepareReview(root, input);
+			let evidence: unknown;
+			if (values.evidence !== undefined) {
+				const rawEvidence = readFileSync(values.evidence, "utf8");
+				try {
+					evidence = JSON.parse(rawEvidence.replace(/^\uFEFF/, ""));
+				} catch {
+					throw new Error(
+						"Invalid contributor evidence JSON. Check the file syntax.",
+					);
+				}
+			}
+			const review = prepareReview(root, input, {
+				evidence,
+				optedIn: values["contributor-opt-in"],
+			});
 			console.log(
 				values.json ? JSON.stringify(review, null, 2) : formatReview(review),
 			);

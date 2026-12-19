@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { text, unifiedDiff } from "./content-diff.ts";
-
 import { hashRecord, hashTree, readSkillTree } from "./packages.ts";
+import { securitySignals } from "./skill-security.ts";
 
 const fields = ["canonical", "northStar", "adaptation", "target"] as const;
 type Fingerprints = Record<(typeof fields)[number], string | null>;
@@ -18,6 +18,7 @@ type Rationale = { why: string; preserve: string; evidence?: string };
 type Index = Record<string, string>;
 type Review = Fingerprints & { files?: Index; rationale?: Rationale | null };
 type Change = {
+	securitySignals: string[];
 	path: string;
 	status: "added" | "removed" | "changed";
 	diff?: string;
@@ -125,6 +126,7 @@ function details(
 		changes.push({
 			path: name,
 			status,
+			securitySignals: securitySignals(name, files.get(name)),
 			...(previous ? excerpt(previous.get(name), files.get(name)) : {}),
 		});
 	}
@@ -327,6 +329,10 @@ export function formatDrift(rows: Row[]) {
 				.filter(Boolean)
 				.join(" "),
 		);
+		if (r.reasons.length)
+			lines.push(
+				"  Security review required before adoption. Signals cover current changed files only. Inspect removals and external dependencies separately.",
+			);
 		if (r.previousRationale) {
 			lines.push(
 				"  Previously reviewed:",
@@ -349,6 +355,8 @@ export function formatDrift(rows: Row[]) {
 			lines.push(
 				`  ${c.status} ${safe(c.path)}${c.note ? ` (${c.note})` : ""}`,
 			);
+			if (c.securitySignals.length)
+				lines.push(`    Review: ${c.securitySignals.join(", ")}`);
 			if (c.diff)
 				for (const line of c.diff.split("\n")) lines.push(`    ${safe(line)}`);
 		}

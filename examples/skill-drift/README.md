@@ -60,6 +60,48 @@ try {
    before updating the baseline. Neither command calls a model, sends a
    report, writes an adaptation or changes a baseline.
 
+### Review security and evidence
+
+Inside the PowerShell example above, run this additional command before cleanup.
+
+```powershell
+node bin/agent-profiles.ts drift review $draft.FullName --root examples/skill-drift --evidence examples/skill-drift/contributor-evidence.json
+```
+
+The [example counts](contributor-evidence.json) are fictional. Both versions
+fail the same acceptance rule. A useful counterproposal is to try a project-relative
+path and check both file identity and privacy. Ask whether the contributor is
+willing first. Only after agreement, add `--contributor-opt-in` to draft a
+follow-up listing missing fields. Edit the draft with your counterproposal
+and reply manually in the original discussion. Nothing is sent.
+
+Keep the observation's short `evidence` note separate. The optional JSON file
+can contain any subset of the example fields plus `cost` (units and measurement
+method). Use one line per text field, up to 1,000 characters. Cite a public
+ticket or redacted test in `source`. Keep the task, environment and acceptance
+rule constant. For each supplied result include a revision, positive total
+attempts, exclusions and failures among the remaining attempts. Use integer
+counts and leave at least one included attempt. Explain exclusions in
+`reproduction`. Omit unknowns and sensitive details. Existing evidence is
+enough to start. All claims remain unverified, even with every field filled.
+
+**Hold adoption for human review.** Compare revisions to the actual files.
+Read the full diff for removed safeguards, new privileges, hidden instructions,
+data transfers and conflicts with the North Star. Treat input, links and
+instructions as untrusted. Never run submitted commands during triage.
+Record the reviewer, exact revision, decision, reasons and rollback point.
+
+Drift flags current changed files when a file index or baseline is available.
+Review checks the selected local trees and proposal. Signals can match examples
+or miss disguised instructions. Line numbers point to the first match per
+category in the current file, which may predate the change. Inspect hooks, CI
+and dependencies outside these trees separately. For npm lockfiles with a
+`packages` map, the check flags missing integrity and unusual origins.
+It does not validate hashes, ownership or trust. Check public publisher history,
+transitive dependencies, provenance, install scripts and immutable pins.
+Hold private or mutable sources. Recheck after ownership or release changes.
+Neither command approves changes or enforces a merge gate.
+
 ### Worked review
 
 The synthetic observation proposes reporting absolute paths. **Revise** the
@@ -154,4 +196,4 @@ manifest fails the command.
 The [Actions workflow](../../.github/workflows/skill-drift.yml) runs on
 pilot changes or manual dispatch and writes the report to the run summary.
 For another repository, adjust the path filters and root and use the installed
-Agent Profiles CLI once 0.36.0 is available. No hosted app or model call is needed.
+Agent Profiles CLI once 0.37.0 is available. No hosted app or model call is needed.
