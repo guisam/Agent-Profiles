@@ -6,6 +6,7 @@ on:
     paths:
       - 'examples/skill-drift/**'
       - 'src/skill-drift.ts'
+      - 'src/skill-feedback.ts'
       - 'src/packages.ts'
       - '.github/workflows/skill-drift.yml'
 
@@ -40,3 +41,8 @@ jobs:
           fi
           node bin/agent-profiles.ts drift --root examples/skill-drift "${args[@]}" > "$RUNNER_TEMP/drift.txt"
           sed 's/^/    /' "$RUNNER_TEMP/drift.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Exercise local feedback and review
+        shell: bash
+        run: |
+          node bin/agent-profiles.ts drift feedback examples/skill-drift/observation.json --root examples/skill-drift > "$RUNNER_TEMP/feedback.json"
+          node bin/agent-profiles.ts drift review "$RUNNER_TEMP/feedback.json" --root examples/skill-drift --json > /dev/null

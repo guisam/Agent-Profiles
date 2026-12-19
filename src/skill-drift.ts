@@ -99,7 +99,7 @@ function details(
 	let unavailable: string | undefined;
 	if (root) {
 		try {
-			const baseline = snapshot(root, target);
+			const baseline = snapshotSkill(root, target);
 			if (fields.every((k) => baseline.current[k] === reviewed[k]))
 				previous = baseline.files;
 			else unavailable = "baseline does not match reviewed fingerprints";
@@ -146,7 +146,7 @@ function directory(value: unknown): asserts value is string {
 
 class InvalidInput extends Error {}
 
-function snapshot(root: string, target: Target) {
+export function snapshotSkill(root: string, target: Target) {
 	function tree(dir: string) {
 		let files: ReturnType<typeof readSkillTree>;
 		try {
@@ -191,7 +191,11 @@ function snapshot(root: string, target: Target) {
 	};
 }
 
-export function skillDrift(root: string, baseline?: string): Row[] {
+export function skillDrift(
+	root: string,
+	baseline?: string,
+	focus?: Pick<Target, "skill" | "client" | "model">,
+): Row[] {
 	const file = path.join(root, "skill-drift.json");
 	if (!lstatSync(file).isFile())
 		throw new Error("Expected a regular skill-drift.json");
@@ -199,7 +203,17 @@ export function skillDrift(root: string, baseline?: string): Row[] {
 	if (!Array.isArray(entries) || !entries.length)
 		throw new Error("Expected a nonempty array in skill-drift.json");
 	const seen = new Set<string>();
-	return entries.map((entry, i) => {
+	let selected = entries;
+	if (focus) {
+		const candidates = entries.filter(
+			(e) => e?.skill === focus.skill && e.client === focus.client,
+		);
+		const exact = candidates.filter((e) => e.model === focus.model);
+		selected = exact.length
+			? exact
+			: candidates.filter((e) => e.model === undefined);
+	}
+	return selected.map((entry, i) => {
 		const { skill, client, model, adaptation, reviewed } = entry ?? {};
 		directory(skill);
 		directory(adaptation);
@@ -244,7 +258,7 @@ export function skillDrift(root: string, baseline?: string): Row[] {
 			throw new Error("Invalid reviewed file index");
 		const target = { skill, client, model, adaptation };
 		try {
-			const snap = snapshot(root, target);
+			const snap = snapshotSkill(root, target);
 			const current = {
 				...snap.current,
 				files: index(snap.files),

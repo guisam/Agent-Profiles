@@ -356,6 +356,8 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   library     Browse, search, inspect and publish packages in the local store (list, search, info, evidence, publish)
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
+  drift feedback <observation.json> [--root <directory>]  Draft local feedback as JSON
+  drift review <feedback.json> [--root <directory>] [--json]  Prepare a targeted review
   outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
   update      Preview, then with --apply write, a move of one exact role × model × host pin
               to another version, or (configuration v3) to @namespace/name@version
@@ -562,6 +564,36 @@ Examples:
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatSessions(result),
 		);
+	} else if (command === "drift" && positionals.length > 1) {
+		const [, action, file] = positionals;
+		if (
+			!file ||
+			positionals.length !== 3 ||
+			(action !== "feedback" && action !== "review") ||
+			values.baseline !== undefined
+		)
+			throw new Error(
+				"Usage: agent-profiles drift <feedback|review> <file.json> [--root <directory>] [--json]",
+			);
+		const { draftFeedback, prepareReview, formatReview } = await import(
+			"../src/skill-feedback.ts"
+		);
+		const root = values.root ?? process.cwd();
+		const raw = readFileSync(file, "utf8");
+		let input: unknown;
+		try {
+			input = JSON.parse(raw.replace(/^\uFEFF/, ""));
+		} catch {
+			throw new Error("Invalid feedback JSON. Check the file syntax.");
+		}
+		if (action === "feedback")
+			console.log(JSON.stringify(draftFeedback(root, input), null, 2));
+		else {
+			const review = prepareReview(root, input);
+			console.log(
+				values.json ? JSON.stringify(review, null, 2) : formatReview(review),
+			);
+		}
 	} else if (command === "drift") {
 		if (positionals.length !== 1)
 			throw new Error(

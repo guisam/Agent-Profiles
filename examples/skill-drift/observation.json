@@ -1,0 +1,9 @@
+{
+  "skill": "canonical",
+  "client": "codex",
+  "steps": "Example only. Ask for a bug report with a filename that occurs in two folders.",
+  "observed": "The report kept just the filename, so the maintainer opened the wrong file.",
+  "expected": "Identify the right file without exposing the reporter’s private directories.",
+  "proposal": "Always include the full absolute path in the checklist.",
+  "evidence": "Synthetic walkthrough. No live user report."
+}
