@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.41.0 — Installation conflicts and dependency provenance (unreleased)
+
+Registered source previews show recognized skill dependencies at the
+selected repository and commit. Add `--root <project>` to inspect project
+skill collisions, including shared Codex and Gemini names. No activation
+or installation occurs. JSON reports add an `installation` field.
+
 ## 0.40.0 — Manage public GitHub skill sources (unreleased)
 
 Register aliases with `source add`, explicitly refresh metadata and search
