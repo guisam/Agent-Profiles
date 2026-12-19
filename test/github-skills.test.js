@@ -249,3 +249,68 @@ test("selected marketplace refuses mismatched manifests and escaping skills", as
 		);
 	}
 });
+
+test("opt-in credentials reach only GitHub API metadata, without redirects", async (t) => {
+	const previous = process.env.AGENT_PROFILES_GITHUB_TOKEN;
+	t.after(() => {
+		if (previous === undefined) delete process.env.AGENT_PROFILES_GITHUB_TOKEN;
+		else process.env.AGENT_PROFILES_GITHUB_TOKEN = previous;
+	});
+	const { request } = github(files);
+	const seen = [];
+	t.mock.method(globalThis, "fetch", (url, options) => {
+		const headers = new Headers(options.headers);
+		seen.push(headers.get("authorization"));
+		assert.equal(options.redirect, "error");
+		headers.delete("authorization");
+		return request(url, { ...options, headers: Object.fromEntries(headers) });
+	});
+	delete process.env.AGENT_PROFILES_GITHUB_TOKEN;
+	await githubSkills(repo);
+	assert.deepEqual(seen, [null, null, null, null]);
+	seen.length = 0;
+	process.env.AGENT_PROFILES_GITHUB_TOKEN = "test-only";
+	const result = await githubSkills(repo);
+	assert.deepEqual(seen, ["Bearer test-only", "Bearer test-only", null, null]);
+	assert.doesNotMatch(JSON.stringify(result), /test-only/);
+});
+test("rate limit advice distinguishes retry delays from ordinary forbidden responses", async () => {
+	for (const [status, headers, expected] of [
+		[429, { "retry-after": "42" }, /Retry in 42 seconds/],
+		[403, {}, /Check public access/],
+	]) {
+		await assert.rejects(
+			githubSkills(
+				repo,
+				undefined,
+				undefined,
+				() => new Response(null, { status, headers }),
+			),
+			expected,
+		);
+	}
+});
+
+test("bulk refresh shares the pstack commit and tree only within one run", async (t) => {
+	const { runSource } = await import("../src/sources.ts");
+	const { mkdtempSync, rmSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const { join } = await import("node:path");
+	const home = mkdtempSync(join(tmpdir(), "ap-batch-"));
+	t.after(() => rmSync(home, { recursive: true, force: true }));
+	const { request, calls } = github(nested);
+	for (const host of ["cursor", "claude"])
+		await runSource(
+			["add", host, `${repo}#${host}:pstack@${revision}`],
+			home,
+			request,
+		);
+	for (const count of [2, 4]) {
+		const result = await runSource(["refresh"], home, request);
+		assert.deepEqual(
+			result.sources.map((s) => s.revision),
+			[revision, revision],
+		);
+		assert.equal(calls.filter((url) => url.startsWith(api)).length, count);
+	}
+});

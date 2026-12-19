@@ -127,3 +127,29 @@ test("pinned sources stay fixed and invalid or concurrently edited registries ar
 	await assert.rejects(run("remove", "fixed"), /Invalid source registry/);
 	assert.equal(fs.readFileSync(file, "utf8"), "invalid");
 });
+
+test("quota exhaustion stops bulk requests and keeps both cached sources searchable", async (t) => {
+	const { run, home } = setup(t);
+	await run("add", "first", "one/tools");
+	await run("add", "second", "two/tools");
+	await run("refresh");
+	let requests = 0;
+	const result = await runSource(["refresh"], home, () => {
+		requests++;
+		return new Response(null, {
+			status: 403,
+			headers: {
+				"x-ratelimit-remaining": "0",
+				"x-ratelimit-reset": "1800000000",
+			},
+		});
+	});
+	assert.equal(requests, 1);
+	assert.match(result.errors.first, /2027-01-15T08:00:00.000Z/);
+	assert.equal(result.errors.second, result.errors.first);
+	assert.deepEqual(
+		result.sources.map((s) => s.revision),
+		[rev, rev],
+	);
+	assert.match(formatSources(await run("search", "plan")), /2 matches/);
+});

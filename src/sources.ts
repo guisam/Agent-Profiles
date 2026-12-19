@@ -1,7 +1,13 @@
 import { homedir } from "node:os";
 import { z } from "zod";
 import { applyChanges, readLocal } from "./files.ts";
-import { formatGithub, githubIdentity, githubSkills } from "./github-skills.ts";
+import {
+	formatGithub,
+	GithubBatch,
+	githubIdentity,
+	githubRequest,
+	githubSkills,
+} from "./github-skills.ts";
 import { formatInstall, installPreview } from "./install-preview.ts";
 import { safe } from "./skill-preview.ts";
 
@@ -80,7 +86,7 @@ function summary(s: Source) {
 export async function runSource(
 	args: string[],
 	home = homedir(),
-	request: typeof fetch = fetch,
+	request: typeof fetch = githubRequest,
 	project?: string,
 ) {
 	const [action, first, second] = args;
@@ -142,6 +148,7 @@ export async function runSource(
 	if (action === "refresh" && args.length <= 2) {
 		const rows = enabled(first);
 		const errors: Record<string, string> = Object.create(null);
+		const batch = new GithubBatch();
 		for (const s of rows) {
 			try {
 				const result = await githubSkills(
@@ -149,6 +156,7 @@ export async function runSource(
 					undefined,
 					undefined,
 					request,
+					batch,
 				);
 				if (result.kind !== "search")
 					throw new Error(

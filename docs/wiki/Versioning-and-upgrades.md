@@ -1,5 +1,11 @@
 # Versioning and upgrades
 
+## 0.42.1 — GitHub rate limits (unreleased)
+
+Bulk refresh reuses GitHub metadata across matching sources. Rate-limit errors provide retry guidance and preserve cached results. Optional API authentication leaves raw skill downloads anonymous.
+
+After publication, update to `@guisam/agent-profiles@0.42.1`. No configuration or registry migration is required. See [GitHub rate limits](Skill-library#github-rate-limits).
+
 ## 0.42.0 — Nested plugin marketplaces (unreleased)
 
 Discover local Cursor and Claude marketplace entries on GitHub. Register each plugin variant separately and preview its skills and dependencies at a pinned commit.
