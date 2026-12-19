@@ -1,5 +1,17 @@
 # Versioning and upgrades
 
+## 0.36.0 — Direct feedback on original skills (unreleased)
+
+Add `--canonical` to `drift feedback` to review a skill without creating an
+adaptation or manifest. The draft records the original skill tree and optional
+North Star fingerprints. The existing `drift review` command reads the draft
+and rejects stale files. Existing adaptation drafts continue to work.
+
+No configuration migration is required. After publication, upgrade the project
+dependency to `@guisam/agent-profiles@0.36.0`. Set the observation's skill
+to a directory relative to the root. Keep drafts outside that directory.
+From source, follow the [Node 24 walkthrough](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-drift#review-one-report).
+
 ## 0.35.0 — Local skill feedback and review (unreleased)
 
 Use `drift feedback` to associate a redacted observation with one local

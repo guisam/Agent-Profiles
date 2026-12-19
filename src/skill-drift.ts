@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { text, unifiedDiff } from "./content-diff.ts";
-import type { PackageFile } from "./packages.ts";
+
 import { hashRecord, hashTree, readSkillTree } from "./packages.ts";
 
 const fields = ["canonical", "northStar", "adaptation", "target"] as const;
@@ -146,35 +146,42 @@ function directory(value: unknown): asserts value is string {
 
 class InvalidInput extends Error {}
 
-export function snapshotSkill(root: string, target: Target) {
-	function tree(dir: string) {
-		let files: ReturnType<typeof readSkillTree>;
-		try {
-			files = readSkillTree({
-				root: path.resolve(root, dir),
-				approvedRoot: root,
-			});
-		} catch (error) {
-			const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
-			throw new InvalidInput(
-				`${dir}: ${missing ? "missing input" : "invalid or unreadable tree"}`,
-			);
-		}
-		if (!files.some((f) => f.path === "SKILL.md" && f.bytes.toString().trim()))
-			throw new InvalidInput(`${dir}: missing or empty SKILL.md`);
-		return files;
+function tree(root: string, dir: string) {
+	directory(dir);
+	let files: ReturnType<typeof readSkillTree>;
+	try {
+		files = readSkillTree({
+			root: path.resolve(root, dir),
+			approvedRoot: root,
+		});
+	} catch (error) {
+		const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+		throw new InvalidInput(
+			`${dir}: ${missing ? "missing input" : "invalid or unreadable tree"}`,
+		);
 	}
-	const source = tree(target.skill);
+	if (!files.some((f) => f.path === "SKILL.md" && f.bytes.toString().trim()))
+		throw new InvalidInput(`${dir}: missing or empty SKILL.md`);
+	return files;
+}
+
+export function snapshotCanonical(root: string, skill: string) {
+	const source = tree(root, skill);
 	const star = source.find((f) => f.path === "NORTH_STAR.md");
 	if (star && !star.bytes.toString().trim())
 		throw new InvalidInput("empty NORTH_STAR.md");
-	const adapted = tree(target.adaptation);
-	const files = new Map<string, Buffer>();
-	function add(dir: string, tree: PackageFile[]) {
-		for (const f of tree) files.set(`${dir}/${f.path}`, f.bytes);
-	}
-	add(target.skill, source);
-	add(target.adaptation, adapted);
+	const files = new Map(source.map((f) => [`${skill}/${f.path}`, f.bytes]));
+	return {
+		files,
+		canonical: hashTree(source.filter((f) => f !== star)),
+		northStar: star ? hashTree([star]) : null,
+	};
+}
+
+export function snapshotSkill(root: string, target: Target) {
+	const { files, canonical, northStar } = snapshotCanonical(root, target.skill);
+	const adapted = tree(root, target.adaptation);
+	for (const f of adapted) files.set(`${target.adaptation}/${f.path}`, f.bytes);
 	return {
 		files,
 		current: {
@@ -184,8 +191,8 @@ export function snapshotSkill(root: string, target: Target) {
 				target.model ?? null,
 				target.adaptation,
 			]),
-			canonical: hashTree(source.filter((f) => f !== star)),
-			northStar: star ? hashTree([star]) : null,
+			canonical,
+			northStar,
 			adaptation: hashTree(adapted),
 		},
 	};

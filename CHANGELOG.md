@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.0 — Direct feedback on original skills (unreleased)
+
+Add `--canonical` to `drift feedback` to review a skill without creating an
+adaptation or manifest. The draft records the original skill tree and optional
+North Star fingerprints. The existing `drift review` command reads the draft
+and rejects stale files. Existing adaptation drafts continue to work.
+
 ## 0.35.0 — Local skill feedback and review (unreleased)
 
 Use `drift feedback` to associate a redacted observation with one local

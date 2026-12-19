@@ -231,6 +231,7 @@ try {
 			external: { type: "boolean", default: false },
 			sources: { type: "string" },
 			baseline: { type: "string" },
+			canonical: { type: "boolean" },
 			store: { type: "string" },
 			source: { type: "string", multiple: true },
 			offline: { type: "boolean", default: false },
@@ -256,6 +257,11 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (
+		values.canonical &&
+		(command !== "drift" || positionals[1] !== "feedback")
+	)
+		throw new Error("--canonical is only supported by drift feedback");
 	if (
 		values.baseline !== undefined &&
 		(command !== "drift" || !values.baseline.trim())
@@ -356,7 +362,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   library     Browse, search, inspect and publish packages in the local store (list, search, info, evidence, publish)
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
-  drift feedback <observation.json> [--root <directory>]  Draft local feedback as JSON
+  drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift review <feedback.json> [--root <directory>] [--json]  Prepare a targeted review
   outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
   update      Preview, then with --apply write, a move of one exact role × model × host pin
@@ -587,7 +593,9 @@ Examples:
 			throw new Error("Invalid feedback JSON. Check the file syntax.");
 		}
 		if (action === "feedback")
-			console.log(JSON.stringify(draftFeedback(root, input), null, 2));
+			console.log(
+				JSON.stringify(draftFeedback(root, input, values.canonical), null, 2),
+			);
 		else {
 			const review = prepareReview(root, input);
 			console.log(
