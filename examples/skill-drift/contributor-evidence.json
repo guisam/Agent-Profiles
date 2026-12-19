@@ -1,0 +1,10 @@
+{
+  "source": "Synthetic example only. No live report or measured benchmark.",
+  "environment": "Example Codex session in a disposable project with two index.ts files",
+  "reproduction": "Ask for a bug report about src/index.ts when tests/index.ts also exists.",
+  "acceptance": "Identify the correct file without disclosing the private parent path.",
+  "baseline": { "revision": "example-original", "attempts": 2, "failures": 2, "excluded": 0 },
+  "candidate": { "revision": "example-absolute-path", "attempts": 2, "failures": 2, "excluded": 0 },
+  "regressions": "Absolute paths distinguish the files but disclose the private parent path.",
+  "accessChanges": "No new tools. More local directory information appears in the report."
+}

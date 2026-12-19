@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.0 — Security review and contributor evidence (unreleased)
+
+Drift flags files for manual security review. For original and adapted skills,
+`drift review` accepts optional `--evidence <file.json>` and marks contributor
+claims unverified. Use `--contributor-opt-in` only after consent to draft a
+follow-up. Nothing is sent, executed or approved. Review dependencies outside
+the skill tree separately. A clean scan cannot establish trust.
+
 ## 0.36.0 — Direct feedback on original skills (unreleased)
 
 Add `--canonical` to `drift feedback` to review a skill without creating an

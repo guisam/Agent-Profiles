@@ -7,6 +7,8 @@ on:
       - 'examples/skill-drift/**'
       - 'src/skill-drift.ts'
       - 'src/skill-feedback.ts'
+      - 'src/skill-security.ts'
+      - 'src/contributor-evidence.ts'
       - 'src/packages.ts'
       - '.github/workflows/skill-drift.yml'
 
@@ -47,4 +49,4 @@ jobs:
           node bin/agent-profiles.ts drift feedback examples/skill-drift/observation.json --root examples/skill-drift > "$RUNNER_TEMP/feedback.json"
           node bin/agent-profiles.ts drift review "$RUNNER_TEMP/feedback.json" --root examples/skill-drift --json > /dev/null
           node bin/agent-profiles.ts drift feedback examples/skill-drift/observation.json --canonical --root examples/skill-drift > "$RUNNER_TEMP/original.json"
-          node bin/agent-profiles.ts drift review "$RUNNER_TEMP/original.json" --root examples/skill-drift --json > /dev/null
+          node bin/agent-profiles.ts drift review "$RUNNER_TEMP/original.json" --evidence examples/skill-drift/contributor-evidence.json --contributor-opt-in --root examples/skill-drift --json > /dev/null

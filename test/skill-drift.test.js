@@ -115,3 +115,19 @@ test("attribute a Windows checkout conversion without inventing a text edit", (t
 	const [row] = skillDrift(root, baseline);
 	assert.equal(row.changes[0].note, "line endings only");
 });
+
+test("drift inspects the full changed file without executing it", (t) => {
+	const root = pilot(t);
+	writeFileSync(
+		join(root, "clients/codex/new.js"),
+		"throw new Error('must never run');\n" +
+			"\n".repeat(100) +
+			"// bypass approval",
+	);
+	const rows = skillDrift(root);
+	assert.equal(rows[1].changes.length, 0);
+	assert.match(
+		formatDrift(rows),
+		/executable or active content, instruction override \(line 102\)/,
+	);
+});
