@@ -71,3 +71,40 @@ test("prefer the exact model, reject a changed rationale and leave missing inten
 		/No readable/,
 	);
 });
+
+test("direct feedback works without a manifest or copy and binds the original resources", (t) => {
+	const { root, input } = pilot(t);
+	rmSync(join(root, "skill-drift.json"));
+	rmSync(join(root, "clients"), { recursive: true });
+	rmSync(join(root, "canonical/NORTH_STAR.md"));
+	const report = { ...input, model: "reported-model" };
+	const draft = draftFeedback(root, report, true);
+	assert.equal(draft.binding.kind, "canonical");
+	const review = prepareReview(root, JSON.parse(JSON.stringify(draft)));
+	assert.equal(
+		review.evidence.canonical,
+		readFileSync(join(root, "canonical/SKILL.md"), "utf8"),
+	);
+	assert.equal(review.evidence.northStar, null);
+	assert.equal(review.evidence.adaptation, null);
+	assert.equal(review.evidence.drift, null);
+	assert.match(formatReview(review), /upstream defect/);
+	assert.throws(
+		() => draftFeedback(root, { ...input, skill: "../outside" }, true),
+		/relative skill directory/,
+	);
+	writeFileSync(join(root, "canonical/reference.md"), "New reference");
+	assert.throws(() => prepareReview(root, draft), /does not match/);
+});
+
+test("canonical drafts ignore client changes and detect North Star drift", (t) => {
+	const { root, input } = pilot(t);
+	const draft = draftFeedback(root, input, true);
+	appendFileSync(join(root, "clients/codex/SKILL.md"), "Client-only rule");
+	const { evidence } = prepareReview(root, draft);
+	assert.match(evidence.northStar, /Exclude secrets/);
+	assert.equal(evidence.rationale, null);
+	assert.doesNotMatch(JSON.stringify(evidence), /Client-only rule/);
+	appendFileSync(join(root, "canonical/NORTH_STAR.md"), "Changed purpose");
+	assert.throws(() => prepareReview(root, draft), /does not match/);
+});
