@@ -1,5 +1,14 @@
 # Versioning and upgrades
 
+## 0.38.0 — Preview local skills before import (unreleased)
+
+Use `library preview <directory> [--query <text>] [--source-revision <label>] [--json]`
+to inspect a local skill or collection before importing it. The preview reports
+possible dependencies, trigger restrictions and client checks without executing
+skills. Client support remains unverified until tested separately.
+
+After publication, upgrade the project dependency to `@guisam/agent-profiles@0.38.0`. No configuration, lock or store migration is required. See [Skill library](Skill-library#preview-local-skills-before-import).
+
 ## 0.37.0 — Security review and contributor evidence (unreleased)
 
 Drift flags files for manual security review. For original and adapted skills,

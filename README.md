@@ -178,6 +178,7 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 | `proof` | Measure selected instruction bytes/characters and available context not injected |
 | `visualize` | Explore model/role composition, project skill requests, and compare context locally |
 | `preset inspect/import/export` | Review and share local configurations with explicit conflict handling |
+| [`library preview <directory>`](docs/wiki/Skill-library.md#preview-local-skills-before-import) | Search a local source and check client requirements before installing |
 | `add` | Import one exact local package revision into an explicit store |
 | `install` | Lock/import all declared v2 package pins; frozen/offline reproduction |
 | [`drift feedback` and `drift review`](examples/skill-drift/README.md#review-one-report) | Review original or adapted skills, inspect security signals and [request contributor evidence](examples/skill-drift/README.md#review-security-and-evidence) |

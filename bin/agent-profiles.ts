@@ -236,6 +236,8 @@ try {
 			"contributor-opt-in": { type: "boolean" },
 			store: { type: "string" },
 			source: { type: "string", multiple: true },
+			query: { type: "string" },
+			"source-revision": { type: "string" },
 			offline: { type: "boolean", default: false },
 			"frozen-lockfile": { type: "boolean", default: false },
 			adapter: { type: "string" },
@@ -259,6 +261,11 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (
+		(values.query !== undefined || values["source-revision"] !== undefined) &&
+		(command !== "library" || positionals[1] !== "preview")
+	)
+		throw new Error("--query and --source-revision require library preview");
 	if (
 		(values.evidence !== undefined || values["contributor-opt-in"]) &&
 		(command !== "drift" || positionals[1] !== "review")
@@ -367,7 +374,7 @@ Commands:
   materialize Export a stamp using --adapter filesystem-v1|harness2-tree --output-root <absolute-root>
               Harness² requires --surface codex|opencode; the harness root is <destination>/content
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
-  library     Browse, search, inspect and publish packages in the local store (list, search, info, evidence, publish)
+  library     Browse, search, inspect and publish packages in the local store (preview, list, search, info, evidence, publish)
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
@@ -406,6 +413,8 @@ Context proof:
         [--json [--contents]]
 
 Library (the local store; read-only except publish):
+  library preview <directory> [--query <text>] [--source-revision <label>] [--json]
+                                               Discover local skills and review compatibility before import
   library list [--type skill|instruction]     Every package and its versions, newest first
   library search <text>                        Match package names and descriptions
   library info <@namespace/name>[@<version>] [--root <directory>]
@@ -710,6 +719,7 @@ Examples:
 	} else if (command === "library") {
 		const action = positionals[1];
 		const shapes: Record<string, { count: number; options: string[] }> = {
+			preview: { count: 3, options: ["json", "query", "source-revision"] },
 			list: { count: 2, options: ["store", "json", "type"] },
 			search: { count: 3, options: ["store", "json"] },
 			info: { count: 3, options: ["store", "json", "root"] },
@@ -728,7 +738,7 @@ Examples:
 		const shape = Object.hasOwn(shapes, action) ? shapes[action] : undefined;
 		if (!shape || positionals.length !== shape.count)
 			throw new Error(
-				"Usage: agent-profiles library list [--type skill|instruction] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | publish <directory> [--store <directory>] [--json]",
+				"Usage: agent-profiles library list [--type skill|instruction] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | publish <directory> [--store <directory>] [--json]",
 			);
 		for (const option of seen)
 			if (!shape.options.includes(option))
@@ -736,7 +746,17 @@ Examples:
 		const storeRoot = values.store;
 		const print = (result: unknown, text: () => string) =>
 			console.log(values.json ? JSON.stringify(result, null, 2) : text());
-		if (action === "list") {
+		if (action === "preview") {
+			const { previewSkills, formatPreview } = await import(
+				"../src/skill-preview.ts"
+			);
+			const result = previewSkills(
+				positionals[2],
+				values.query,
+				values["source-revision"],
+			);
+			print(result, () => formatPreview(result));
+		} else if (action === "list") {
 			const result = listLibrary({
 				storeRoot,
 				type: values.type as "skill" | "instruction" | undefined,

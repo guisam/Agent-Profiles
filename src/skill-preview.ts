@@ -1,0 +1,246 @@
+import { lstatSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { text } from "./content-diff.ts";
+import { hashTree, readSkillTree, validatePackageFiles } from "./packages.ts";
+import { mapping, parseYaml, skillMetadata } from "./resolve.ts";
+import { securitySignals } from "./skill-security.ts";
+
+function inspect(
+	root: string,
+	directory: string,
+	budget: { members: number; bytes: number },
+) {
+	const files = readSkillTree({ root: directory, approvedRoot: root, budget });
+	const entry = files.find((f) => f.path === "SKILL.md");
+	if (!entry) throw new Error("Missing SKILL.md");
+	const body = text(entry.bytes);
+	const header = body && /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(body);
+	if (!body || !header)
+		throw new Error("Expected UTF-8 SKILL.md with YAML frontmatter");
+	if (entry.bytes.length > 1024 * 1024) throw new Error("Large skill");
+	const metadata = skillMetadata(
+		"unused",
+		"preview",
+		entry.bytes,
+		path.join(directory, "SKILL.md"),
+	);
+	const fields = mapping(parseYaml(header[1]), "frontmatter");
+	const config = files.find((f) => f.path === "agents/openai.yaml");
+	const policy =
+		config &&
+		mapping(parseYaml(text(config.bytes) ?? ""), "agents/openai.yaml").get(
+			"policy",
+		);
+	const explicitOnly: string[] = [];
+	if (fields.get("disable-model-invocation") === true)
+		explicitOnly.push("disable-model-invocation");
+	if (
+		policy !== undefined &&
+		mapping(policy, "policy").get("allow_implicit_invocation") === false
+	)
+		explicitOnly.push("agents/openai.yaml");
+	const instructions = body.slice(header[0].length);
+	const references = [
+		...new Set(
+			[
+				...instructions.matchAll(
+					/\b(?:call|invoke|use)\s+(?:the\s+)?skill\s+tool\s+(?:with\s+)?["'`]?([\w-]+)/gi,
+				),
+			].map((m) => m[1]),
+		),
+	];
+	if (references.length > 128) throw new Error("Too many skill references");
+	const requirements: string[] = [];
+	if (/\bskill\s+tool\b/i.test(instructions)) requirements.push("Skill tool");
+	if (/\bsub[- ]?agents?\b/i.test(instructions)) requirements.push("subagents");
+	if (fields.has("allowed-tools"))
+		requirements.push("allowed-tools declaration");
+	let manifest = null;
+	if (files.some((f) => f.path === "package.yaml")) {
+		const checked = validatePackageFiles(files).manifest;
+		if (checked.package.type !== "skill" || checked.entrypoint !== "SKILL.md")
+			throw new Error("Expected a skill manifest targeting SKILL.md");
+		manifest = checked;
+	}
+	return {
+		...metadata,
+		compatibility: ["claude", "codex", "gemini"].map((client) => {
+			const hosts = manifest?.behavior.hosts ?? [];
+			const checks: string[] = [];
+			if (explicitOnly.length)
+				checks.push(
+					client === "claude" &&
+						explicitOnly.includes("disable-model-invocation")
+						? "check manual invocation"
+						: client === "codex" && explicitOnly.includes("agents/openai.yaml")
+							? "check explicit selection"
+							: "verify explicit-only behavior",
+				);
+			if (requirements.includes("Skill tool"))
+				checks.push("verify skill delegation");
+			if (requirements.includes("subagents"))
+				checks.push("verify subagent permission");
+			if (client === "gemini")
+				checks.push("verify native discovery separately");
+			return {
+				client,
+				status:
+					hosts.length && !hosts.includes(client)
+						? "outside declared hosts"
+						: "unverified",
+				checks,
+			};
+		}),
+		directory: path.relative(root, directory).split(path.sep).join("/") || ".",
+		sha256: hashTree(files),
+		manifest,
+		explicitOnly,
+		requirements,
+		references,
+		findings: files
+			.map((f) => ({ path: f.path, signals: securitySignals(f.path, f.bytes) }))
+			.filter((f) => f.signals.length),
+	};
+}
+
+export function previewSkills(input: string, query = "", revision?: string) {
+	if (!input.trim() || (revision !== undefined && !revision.trim()))
+		throw new Error("Expected a nonempty directory and revision label");
+	const root = path.resolve(input);
+	const budget = { members: 4096, bytes: 16 * 1024 * 1024 };
+	const skills: ReturnType<typeof inspect>[] = [];
+	function discover(dir: string, depth: number) {
+		if (depth > 12)
+			throw new Error("Preview depth exceeded. Select a smaller source");
+		const stat = lstatSync(dir);
+		if (stat.isSymbolicLink() || !stat.isDirectory())
+			throw new Error(
+				"Preview requires a directory without links or junctions",
+			);
+		const entries = readdirSync(dir, { withFileTypes: true });
+		if (entries.some((e) => e.name === "SKILL.md")) {
+			try {
+				skills.push(inspect(root, dir, budget));
+			} catch (error) {
+				if (budget.members < 0 || budget.bytes < 0) throw error;
+				throw new Error(
+					"Cannot preview " +
+						safe(path.relative(root, dir) || ".") +
+						". Check skill metadata, package manifest and file safety.",
+				);
+			}
+			return;
+		}
+		budget.members -= entries.length;
+		if (budget.members < 0)
+			throw new Error("Preview entry limit exceeded. Choose a smaller source");
+		for (const e of entries) {
+			if (e.name.startsWith(".") || e.name === "node_modules") continue;
+			if (e.isSymbolicLink())
+				throw new Error("Preview refuses links or junctions");
+			if (e.isDirectory()) discover(path.join(dir, e.name), depth + 1);
+		}
+	}
+	discover(root, 0);
+	const matches = skills.filter((s) =>
+		[s.name, s.description, s.directory].some((v) =>
+			v?.toLowerCase().includes(query.trim().toLowerCase()),
+		),
+	);
+	// Keep referenced skills in a filtered report so their own requirements stay visible.
+	const byName = new Map<string, typeof skills>();
+	for (const skill of skills) {
+		const group = byName.get(skill.name) ?? [];
+		group.push(skill);
+		byName.set(skill.name, group);
+	}
+	const selected = new Set(matches);
+	for (const s of selected)
+		for (const name of s.references)
+			for (const peer of byName.get(name) ?? []) selected.add(peer);
+	return {
+		root,
+		reportedRevision: revision ?? null,
+		discovered: skills.length,
+		matched: matches.length,
+		scope:
+			"Static local preview. Source labels and declarations are unverified. No installation, execution or client probes.",
+		skills: [...selected].map(({ references, ...s }) => ({
+			...s,
+			match: matches.some((m) => m.directory === s.directory),
+			dependencies: references.map((name) => ({
+				name,
+				locations: (byName.get(name) ?? []).map((other) => other.directory),
+			})),
+		})),
+	};
+}
+
+function safe(value: string) {
+	return value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "�");
+}
+export function formatPreview(result: ReturnType<typeof previewSkills>) {
+	const lines = [
+		result.scope,
+		`Source: ${safe(result.root)}`,
+		`Revision (reported): ${safe(result.reportedRevision ?? "unknown")}`,
+		`${result.matched} matched of ${result.discovered} discovered`,
+	];
+	for (const s of result.skills) {
+		lines.push(
+			"",
+			(s.match ? "Skill: " : "Referenced skill: ") +
+				safe(s.name) +
+				" (" +
+				safe(s.directory) +
+				")",
+			safe(s.description ?? ""),
+			`SHA-256: ${s.sha256}`,
+		);
+		if (s.manifest) {
+			const { package: pkg, behavior } = s.manifest;
+			lines.push(
+				"Declared: " +
+					safe(
+						pkg.name +
+							"@" +
+							pkg.version +
+							" · " +
+							behavior.delivery +
+							" · hosts " +
+							(behavior.hosts.join(", ") || "unspecified") +
+							" · effects " +
+							(behavior.effects.join(", ") || "unspecified"),
+					),
+			);
+		} else
+			lines.push(
+				"Missing package.yaml — local library import requires a manifest.",
+			);
+		if (s.explicitOnly.length)
+			lines.push(
+				`Explicit invocation requested by ${s.explicitOnly.join(", ")}`,
+			);
+		if (s.requirements.length)
+			lines.push(`Check support for: ${s.requirements.join(", ")}`);
+		for (const d of s.dependencies)
+			lines.push(
+				"Skill reference: " +
+					safe(d.name) +
+					" — " +
+					(d.locations.length === 0
+						? "missing from source"
+						: d.locations.length > 1
+							? "ambiguous in source"
+							: "present in source only"),
+			);
+		for (const c of s.compatibility)
+			lines.push([`${c.client} ${c.status}`, ...c.checks].join(" · "));
+		for (const f of s.findings)
+			lines.push(`Review ${safe(f.path)}: ${f.signals.join(", ")}`);
+	}
+	lines.push(
+		"Review before use. Heuristics may miss requirements. A local match does not establish availability or safety.",
+	);
+	return lines.join("\n");
+}

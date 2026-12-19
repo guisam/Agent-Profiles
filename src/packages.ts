@@ -247,10 +247,12 @@ function sortFiles<T extends { path: string }>(files: Iterable<T>): T[] {
 
 export function readSkillTree({
 	root,
+	budget,
 	approvedRoot = undefined,
 }: {
 	root: string;
 	approvedRoot?: string;
+	budget?: { members: number; bytes: number };
 }) {
 	let selected = path.resolve(root);
 	if (approvedRoot !== undefined) {
@@ -291,6 +293,15 @@ export function readSkillTree({
 						: "special";
 			const member = { path: memberPath, type, nlink: stat.nlink };
 			validateMembers([member]);
+			if (budget) {
+				budget.members--;
+				if (type === "file") budget.bytes -= stat.size;
+				if (budget.members < 0 || budget.bytes < 0)
+					fail(
+						"source",
+						"preview limit exceeded. Choose a smaller skill directory",
+					);
+			}
 			members.push(member);
 			if (type === "directory") scan(memberPath);
 		}
@@ -309,7 +320,10 @@ export function readSkillTree({
 }
 
 export function readPackage(options: { root: string; approvedRoot?: string }) {
-	const files = readSkillTree(options);
+	return validatePackageFiles(readSkillTree(options));
+}
+
+export function validatePackageFiles(files: PackageFile[]) {
 	const manifestFile = files.find((file) => file.path === "package.yaml");
 	if (!manifestFile) fail("package.yaml", "required manifest file is missing");
 	const manifest = parseManifest(manifestFile.bytes);
