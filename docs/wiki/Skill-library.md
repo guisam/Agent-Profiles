@@ -58,6 +58,44 @@ from untrusted authors. It stores no credentials or skill bodies. Keep it out
 of project configuration. The package store and native client directories
 are independent.
 
+## Check installation conflicts and dependency provenance
+
+From 0.41.0 (unreleased), include the project directory explicitly to check
+local names during a registered source preview. After refreshing the sources
+above, try this from the project root.
+
+```sh
+agent-profiles source preview matt skills/productivity/grill-me --root .
+```
+
+The command fetches the pinned remote preview first. Project paths and
+contents stay local. Omit `--root` to skip project inspection. The JSON
+`installation` field records the repository, commit, skill paths, SHA-256
+tree digests, dependency candidates and conflicts. Only recognized Skill
+tool calls are traced. References in prose, scripts, plugin agents, packages
+and external tools may require manual investigation.
+
+- **Same source** means one candidate in the pinned repository catalog.
+  Check its path and digest. Missing or ambiguous references need review.
+  Same-name entries from other enabled caches are labeled as excluded.
+  Local matches cannot establish publisher identity.
+- **Conflict** means a matching immediate folder or declared name in
+  `.claude/skills`, `.agents/skills` or `.gemini/skills`. Even identical
+  content does not grant permission to replace a file. A shared Codex
+  location can mask a Gemini variant. Check the actual client inventory
+  before choosing a distinct name or keeping the existing version.
+- **Unresolved** entries need inspection. Linked roots stop the scan.
+  The preview checks up to 512 immediate entries per root and hashes
+  matching trees within 4,096 members and 16 MiB. Personal directories,
+  nested collections, ancestor directories and plugin inventories remain
+  outside the scan.
+
+No files are installed, changed or approved. A clean report cannot establish
+client behavior. A repository containing a nested marketplace such as
+[Cursor's pstack](https://github.com/cursor/plugins/tree/main/pstack) can
+require manual inspection of the plugin's skill directory. Zero catalog
+matches do not establish that a repository contains no skills.
+
 ## Discover skills on public GitHub
 
 From 0.39.0 (unreleased), search one public repository without initialization,

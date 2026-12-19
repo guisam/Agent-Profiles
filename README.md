@@ -178,6 +178,7 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 | `proof` | Measure selected instruction bytes/characters and available context not injected |
 | `visualize` | Explore model/role composition, project skill requests, and compare context locally |
 | `preset inspect/import/export` | Review and share local configurations with explicit conflict handling |
+| [`source preview <alias> <directory> --root .`](docs/wiki/Skill-library.md#check-installation-conflicts-and-dependency-provenance) | Check project conflicts and pinned skill references before installation |
 | [`source`](docs/wiki/Skill-library.md#manage-github-sources) | Register, refresh, search and preview multiple public GitHub sources |
 | [`library github <owner/repo>`](docs/wiki/Skill-library.md#discover-skills-on-public-github) | Search a public source or preview a skill at a pinned commit without installing it |
 | [`library preview <directory>`](docs/wiki/Skill-library.md#preview-local-skills-before-import) | Search a local source and check client requirements before installing |

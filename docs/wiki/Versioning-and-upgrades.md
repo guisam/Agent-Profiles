@@ -1,5 +1,14 @@
 # Versioning and upgrades
 
+## 0.41.0 — Installation conflicts and dependency provenance (unreleased)
+
+Registered source previews show recognized skill dependencies at the
+selected repository and commit. Add `--root <project>` to inspect project
+skill collisions, including shared Codex and Gemini names. No activation
+or installation occurs. JSON reports add an `installation` field.
+
+After publication, update the project dependency to `@guisam/agent-profiles@0.41.0`. Existing sources, configuration and locks require no migration. See [Skill library](Skill-library#check-installation-conflicts-and-dependency-provenance).
+
 ## 0.40.0 — Manage public GitHub skill sources (unreleased)
 
 Register aliases with `source add`, explicitly refresh metadata and search

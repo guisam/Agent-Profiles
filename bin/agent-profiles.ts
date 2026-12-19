@@ -425,7 +425,7 @@ Sources (only refresh and preview contact GitHub; all support --json):
   source enable|disable|remove <alias>         Manage a source without changing installed skills
   source refresh [alias]                      Refresh one or all enabled sources
   source search <text> [alias]                Search cached names, descriptions and paths offline
-  source preview <alias>[@commit] <directory>  Preview the exact cached revision online
+  source preview <alias>[@commit] <directory> [--root <project>]  Preview pinned content and optional project conflicts
 
 Library (local unless you explicitly use github):
   library github <owner/repo[@commit]> [--query <text> | --path <skill-directory>] [--json]
@@ -735,10 +735,15 @@ Examples:
 		}
 	} else if (command === "source") {
 		for (const flag of seen)
-			if (flag !== "json")
+			if (flag !== "json" && !(flag === "root" && positionals[1] === "preview"))
 				throw new Error(`--${flag} is not supported by source`);
 		const { runSource, formatSources } = await import("../src/sources.ts");
-		const result = await runSource(positionals.slice(1));
+		const result = await runSource(
+			positionals.slice(1),
+			undefined,
+			undefined,
+			values.root,
+		);
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatSources(result),
 		);

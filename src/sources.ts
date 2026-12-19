@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { z } from "zod";
 import { applyChanges, readLocal } from "./files.ts";
 import { formatGithub, githubIdentity, githubSkills } from "./github-skills.ts";
+import { formatInstall, installPreview } from "./install-preview.ts";
 import { safe } from "./skill-preview.ts";
 
 const file = ".agent-profiles/github-sources.json";
@@ -80,6 +81,7 @@ export async function runSource(
 	args: string[],
 	home = homedir(),
 	request: typeof fetch = fetch,
+	project?: string,
 ) {
 	const [action, first, second] = args;
 	const before = readLocal(home, file);
@@ -209,7 +211,27 @@ export async function runSource(
 			);
 		const pinned = `${githubIdentity(s.source).repo}@${s.cache.revision}`;
 		const preview = await githubSkills(pinned, undefined, second, request);
-		return { action, sources: [summary(s)], preview };
+		if (preview.kind !== "preview") throw new Error("Expected pinned preview");
+		return {
+			action,
+			sources: [summary(s)],
+			preview,
+			installation: installPreview(
+				preview.report,
+				project,
+				enabled().flatMap((other) => {
+					const c = other.cache;
+					if (!c || other === s) return [];
+					return c.skills.map((skill) => ({
+						alias: other.alias,
+						repo: c.repo,
+						revision: c.revision,
+						name: skill.name,
+						directory: skill.directory,
+					}));
+				}),
+			),
+		};
 	}
 	throw new Error(usage);
 }
@@ -259,6 +281,10 @@ export function formatSources(result: Awaited<ReturnType<typeof runSource>>) {
 				"Preview online: agent-profiles source preview <alias>[@commit] <directory>",
 			);
 	}
-	if (result.preview) lines.push(formatGithub(result.preview));
+	if (result.preview)
+		lines.push(
+			formatGithub(result.preview),
+			formatInstall(result.installation),
+		);
 	return lines.join("\n");
 }
