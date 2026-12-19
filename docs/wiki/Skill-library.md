@@ -91,10 +91,7 @@ and external tools may require manual investigation.
   outside the scan.
 
 No files are installed, changed or approved. A clean report cannot establish
-client behavior. A repository containing a nested marketplace such as
-[Cursor's pstack](https://github.com/cursor/plugins/tree/main/pstack) can
-require manual inspection of the plugin's skill directory. Zero catalog
-matches do not establish that a repository contains no skills.
+client behavior. For repositories with multiple plugin variants, select the intended marketplace and plugin before checking conflicts.
 
 ## Discover skills on public GitHub
 
@@ -133,7 +130,40 @@ AP catalog, an explicit `skills` path or list in `.claude-plugin/plugin.json`
 is used. Otherwise discovery scans the repository root and descendants of
 `skills/` and `packages/` for `SKILL.md`. A broken list stops discovery.
 Use portable relative paths. External repositories, glob patterns and
-marketplace indirection are unsupported.
+remote plugin sources are unsupported.
+
+### Select a marketplace plugin
+
+When no catalog, explicit skill list or conventional skills are found, discovery
+lists local entries from the root `.cursor-plugin/marketplace.json` and
+`.claude-plugin/marketplace.json`. Search by plugin name first. The listing
+reads the indexes without fetching every plugin. Each result includes its
+repository-relative root and a source pinned to the inspected commit.
+
+```sh
+agent-profiles library github cursor/plugins --query pstack
+agent-profiles source add pc 'cursor/plugins#cursor:pstack@37a77f767cd0a409a746e00bff005f6a9166d218'
+agent-profiles source add cc 'cursor/plugins#claude:pstack@37a77f767cd0a409a746e00bff005f6a9166d218'
+agent-profiles source refresh pc
+agent-profiles source refresh cc
+agent-profiles source search poteto-mode
+agent-profiles source preview pc pstack/skills/poteto-mode --root .
+agent-profiles source preview cc harness/pstack/claude-code/skills/poteto-mode --root .
+```
+
+At [this revision](https://github.com/cursor/plugins/tree/37a77f767cd0a409a746e00bff005f6a9166d218)
+each variant has 60 skills. Omit the commit to follow HEAD on explicit refresh.
+You can also pass a selected source directly to `library github`, even if
+the repository has a conventional catalog. The selector identifies the
+publisher's layout. It makes no claim about compatibility with your client.
+
+A listing is unverified. Selection requires one matching local entry and a
+matching plugin name in the corresponding plugin.json. Skill paths are
+relative to that plugin and may name a skill or a directory of immediate
+skill children. The default is `skills/`. References resolve only within that
+selection. Duplicate names in one index and unsafe or external sources are
+skipped in listings and rejected on direct selection. No plugin is installed
+or executed.
 
 ### What crosses the network
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.0 — Nested plugin marketplaces (unreleased)
+
+Discover local Cursor and Claude marketplace entries on GitHub. Register each plugin variant separately and preview its skills and dependencies at a pinned commit.
+
 ## 0.41.0 — Installation conflicts and dependency provenance (unreleased)
 
 Registered source previews show recognized skill dependencies at the
