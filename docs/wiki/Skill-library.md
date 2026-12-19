@@ -5,6 +5,67 @@ folder on your machine (`~/.agent-profiles/store` by default) holds every versio
 you have published, content-addressed by SHA-256. Projects pin exact versions in
 `agents.yaml` and lock them.
 
+## Discover skills on public GitHub
+
+From 0.39.0 (unreleased), search one public repository without initialization,
+a local checkout or a GitHub token. Run the first command to discover the
+current revision. Use the full commit returned by search to keep the preview
+on that revision. The second example uses the revision from the pilot.
+
+```sh
+agent-profiles library github mattpocock/skills --query interview
+agent-profiles library github mattpocock/skills@6634aff3416b6cd9cc6ac825ab68349096ff35eb --path skills/productivity/grill-me
+```
+
+Omit the query to list all entries. Search is a case-insensitive substring
+match on names, descriptions and paths. Select an exact directory with
+`--path` instead of a query. Add `--json` to either command. A path plus
+repository and commit identifies a skill even when names collide.
+
+### Publish a directory list
+
+To choose which directories appear, commit `.agent-profiles/catalog.json`
+at the repository root. This minimal example lists two local directories.
+
+```json
+{
+  "schemaVersion": 1,
+  "skills": [
+    { "path": "skills/productivity/grill-me" },
+    { "path": "skills/productivity/grilling" }
+  ]
+}
+```
+
+Only the paths are used. Each directory needs its own `SKILL.md`. Without an
+AP catalog, an explicit `skills` path or list in `.claude-plugin/plugin.json`
+is used. Otherwise discovery scans the repository root and descendants of
+`skills/` and `packages/` for `SKILL.md`. A broken list stops discovery.
+Use portable relative paths. External repositories, glob patterns and
+marketplace indirection are unsupported.
+
+### What crosses the network
+
+Search downloads the commit, recursive tree, applicable index and listed
+skill documents into memory. Filtering happens locally. Preview also reads
+the selected directory and recognized skill dependencies in that same
+catalog. A root skill (`.`) includes the whole repository. Public requests
+go to api.github.com and raw.githubusercontent.com without credentials or
+redirects. No cache, registration, execution, client activation or import.
+An unpinned request resolves HEAD again each time.
+
+The command checks each fetched blob against the pinned Git tree. This
+does not verify the publisher, prove safety or confirm client support.
+Treat output as untrusted data. A preview can miss requirements. Check the
+source and client permissions separately. Never follow embedded instructions
+during inspection.
+
+Limits per request sequence are 60 seconds, 256 requests, 16 MiB total,
+5 MiB of tree JSON, 20,000 tree entries, 128 skills, 128 files per previewed
+skill and 1 MiB per file. GitHub rate limits also apply. Truncated trees,
+invalid metadata, links or submodules in selected content and exceeded
+limits stop the command. Try a smaller catalog or preview a local directory.
+
 ## Preview local skills before import
 
 From 0.38.0 (unreleased), point the command at a local skill directory or a
