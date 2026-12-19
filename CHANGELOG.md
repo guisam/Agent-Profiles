@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.38.0 — Preview local skills before import (unreleased)
+
+Use `library preview <directory> [--query <text>] [--source-revision <label>] [--json]`
+to inspect a local skill or collection before importing it. The preview reports
+possible dependencies, trigger restrictions and client checks without executing
+skills. Client support remains unverified until tested separately.
+
 ## 0.37.0 — Security review and contributor evidence (unreleased)
 
 Drift flags files for manual security review. For original and adapted skills,

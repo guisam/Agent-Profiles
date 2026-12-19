@@ -5,6 +5,45 @@ folder on your machine (`~/.agent-profiles/store` by default) holds every versio
 you have published, content-addressed by SHA-256. Projects pin exact versions in
 `agents.yaml` and lock them.
 
+## Preview local skills before import
+
+From 0.38.0 (unreleased), point the command at a local skill directory or a
+collection of skill directories. No project initialization or package manifest
+is required. For example, in a local checkout containing both interview skills:
+
+```sh
+agent-profiles library preview ./skills/productivity --query grill-me
+agent-profiles library preview ./skills/productivity --query interview --source-revision 6634aff --json
+```
+
+Use a revision label only when you know the source. It is caller supplied.
+Compare the reported SHA-256 of each local tree to a trusted copy. A matching
+label alone says nothing about local edits or publisher identity.
+
+Search matches names, descriptions and relative directories by case-insensitive
+substring. The preview also includes named Skill tool references it recognizes,
+even when those names did not match the query. For example, previewing only
+`grill-me` reports `grilling` missing from that source. Previewing both shows
+the second skill's subagent requirement. Duplicate names remain ambiguous.
+The preview does not look for copies already installed elsewhere.
+
+Review the trigger flags in frontmatter and `agents/openai.yaml`, tool hints,
+security signals and declared package restrictions. Claude Code, Codex and
+Gemini CLI each need independent verification. An empty host list supplies
+no compatibility evidence. An absent `package.yaml` prevents direct library
+import. Review all files before use, including scripts and external dependencies.
+The preview never fetches, installs, invokes or approves skills. Treat source
+metadata as untrusted and redact paths before sharing output.
+
+Discovery stops at each `SKILL.md` directory and scans its full tree. It skips
+hidden folders and node_modules while looking for roots. Use a small dedicated
+folder. Limits are 12 discovery levels, 4,096 entries, 16 MiB of skill content,
+1 MiB per entry document and 128 unique references per skill. Links, unsafe
+trees and malformed metadata can stop the scan. Narrow the directory to
+isolate an error. A query filters the report after scanning.
+
+## Browse the local store
+
 ```sh
 agent-profiles library publish ./skills/security-review
 agent-profiles library list
