@@ -1,5 +1,14 @@
 # Versioning and upgrades
 
+## 0.40.0 — Manage public GitHub skill sources (unreleased)
+
+Register aliases with `source add`, explicitly refresh metadata and search
+across enabled sources offline. Preview uses the cached commit online.
+Disable or remove a source without changing installed skills. A failed
+refresh retains earlier results and marks them stale.
+
+After publication, update the project dependency to `@guisam/agent-profiles@0.40.0`. No configuration, lock or store migration is required. The optional machine-local registry is created on first registration. See [Manage GitHub sources](Skill-library#manage-github-sources).
+
 ## 0.39.0 — Public GitHub skill discovery (unreleased)
 
 Use `library github owner/repo --query interview` to find skills before

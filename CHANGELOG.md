@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.0 — Manage public GitHub skill sources (unreleased)
+
+Register aliases with `source add`, explicitly refresh metadata and search
+across enabled sources offline. Preview uses the cached commit online.
+Disable or remove a source without changing installed skills. A failed
+refresh retains earlier results and marks them stale.
+
 ## 0.39.0 — Public GitHub skill discovery (unreleased)
 
 Use `library github owner/repo --query interview` to find skills before
