@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.39.0 — Public GitHub skill discovery (unreleased)
+
+Use `library github owner/repo --query interview` to find skills before
+installing anything. Use `owner/repo@<full-commit> --path <directory>` with
+the same command for a pinned compatibility preview. Only this explicit
+discovery command fetches remote skill files. Profile resolution stays local.
+
 ## 0.38.0 — Preview local skills before import (unreleased)
 
 Use `library preview <directory> [--query <text>] [--source-revision <label>] [--json]`

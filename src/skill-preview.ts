@@ -1,7 +1,12 @@
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { text } from "./content-diff.ts";
-import { hashTree, readSkillTree, validatePackageFiles } from "./packages.ts";
+import {
+	hashTree,
+	type PackageFile,
+	readSkillTree,
+	validatePackageFiles,
+} from "./packages.ts";
 import { mapping, parseYaml, skillMetadata } from "./resolve.ts";
 import { securitySignals } from "./skill-security.ts";
 
@@ -11,6 +16,17 @@ function inspect(
 	budget: { members: number; bytes: number },
 ) {
 	const files = readSkillTree({ root: directory, approvedRoot: root, budget });
+	return inspectSkillFiles(
+		path.relative(root, directory).split(path.sep).join("/") || ".",
+		files,
+		path.join(directory, "SKILL.md"),
+	);
+}
+export function inspectSkillFiles(
+	directory: string,
+	files: PackageFile[],
+	display = `${directory}/SKILL.md`,
+) {
 	const entry = files.find((f) => f.path === "SKILL.md");
 	if (!entry) throw new Error("Missing SKILL.md");
 	const body = text(entry.bytes);
@@ -18,12 +34,7 @@ function inspect(
 	if (!body || !header)
 		throw new Error("Expected UTF-8 SKILL.md with YAML frontmatter");
 	if (entry.bytes.length > 1024 * 1024) throw new Error("Large skill");
-	const metadata = skillMetadata(
-		"unused",
-		"preview",
-		entry.bytes,
-		path.join(directory, "SKILL.md"),
-	);
+	const metadata = skillMetadata("unused", "preview", entry.bytes, display);
 	const fields = mapping(parseYaml(header[1]), "frontmatter");
 	const config = files.find((f) => f.path === "agents/openai.yaml");
 	const policy =
@@ -91,7 +102,7 @@ function inspect(
 				checks,
 			};
 		}),
-		directory: path.relative(root, directory).split(path.sep).join("/") || ".",
+		directory,
 		sha256: hashTree(files),
 		manifest,
 		explicitOnly,
@@ -158,10 +169,28 @@ export function previewSkills(input: string, query = "", revision?: string) {
 	for (const s of selected)
 		for (const name of s.references)
 			for (const peer of byName.get(name) ?? []) selected.add(peer);
+	return previewReport(
+		root,
+		revision,
+		skills.length,
+		matches,
+		selected,
+		byName,
+	);
+}
+type Skill = ReturnType<typeof inspectSkillFiles>;
+export function previewReport(
+	root: string,
+	revision: string | undefined,
+	discovered: number,
+	matches: Skill[],
+	selected: Set<Skill>,
+	byName: Map<string, { directory: string }[]>,
+) {
 	return {
 		root,
 		reportedRevision: revision ?? null,
-		discovered: skills.length,
+		discovered,
 		matched: matches.length,
 		scope:
 			"Static local preview. Source labels and declarations are unverified. No installation, execution or client probes.",
@@ -176,7 +205,7 @@ export function previewSkills(input: string, query = "", revision?: string) {
 	};
 }
 
-function safe(value: string) {
+export function safe(value: string) {
 	return value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "�");
 }
 export function formatPreview(result: ReturnType<typeof previewSkills>) {

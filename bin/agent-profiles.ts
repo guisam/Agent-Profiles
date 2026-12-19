@@ -237,6 +237,7 @@ try {
 			store: { type: "string" },
 			source: { type: "string", multiple: true },
 			query: { type: "string" },
+			path: { type: "string" },
 			"source-revision": { type: "string" },
 			offline: { type: "boolean", default: false },
 			"frozen-lockfile": { type: "boolean", default: false },
@@ -262,10 +263,14 @@ try {
 	const [command] = positionals;
 	resolving = command === "resolve";
 	if (
-		(values.query !== undefined || values["source-revision"] !== undefined) &&
-		(command !== "library" || positionals[1] !== "preview")
+		(values.query !== undefined ||
+			values["source-revision"] !== undefined ||
+			values.path !== undefined) &&
+		command !== "library"
 	)
-		throw new Error("--query and --source-revision require library preview");
+		throw new Error(
+			"--query, --path and --source-revision require a library command",
+		);
 	if (
 		(values.evidence !== undefined || values["contributor-opt-in"]) &&
 		(command !== "drift" || positionals[1] !== "review")
@@ -374,7 +379,7 @@ Commands:
   materialize Export a stamp using --adapter filesystem-v1|harness2-tree --output-root <absolute-root>
               Harness² requires --surface codex|opencode; the harness root is <destination>/content
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
-  library     Browse, search, inspect and publish packages in the local store (preview, list, search, info, evidence, publish)
+  library     Search public GitHub sources, preview skills and manage the local store
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
@@ -412,7 +417,9 @@ Context proof:
   proof [--host <id>] [--model <id>] [--family <id>] [--role <id>] [--skill <id> ...]
         [--json [--contents]]
 
-Library (the local store; read-only except publish):
+Library (local unless you explicitly use github):
+  library github <owner/repo[@commit]> [--query <text> | --path <skill-directory>] [--json]
+                                               Search public GitHub or preview one pinned skill
   library preview <directory> [--query <text>] [--source-revision <label>] [--json]
                                                Discover local skills and review compatibility before import
   library list [--type skill|instruction]     Every package and its versions, newest first
@@ -719,6 +726,7 @@ Examples:
 	} else if (command === "library") {
 		const action = positionals[1];
 		const shapes: Record<string, { count: number; options: string[] }> = {
+			github: { count: 3, options: ["json", "query", "path"] },
 			preview: { count: 3, options: ["json", "query", "source-revision"] },
 			list: { count: 2, options: ["store", "json", "type"] },
 			search: { count: 3, options: ["store", "json"] },
@@ -738,7 +746,7 @@ Examples:
 		const shape = Object.hasOwn(shapes, action) ? shapes[action] : undefined;
 		if (!shape || positionals.length !== shape.count)
 			throw new Error(
-				"Usage: agent-profiles library list [--type skill|instruction] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | publish <directory> [--store <directory>] [--json]",
+				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[@commit]> [--query <text> | --path <skill-directory>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | publish <directory> [--store <directory>] [--json]",
 			);
 		for (const option of seen)
 			if (!shape.options.includes(option))
@@ -746,7 +754,17 @@ Examples:
 		const storeRoot = values.store;
 		const print = (result: unknown, text: () => string) =>
 			console.log(values.json ? JSON.stringify(result, null, 2) : text());
-		if (action === "preview") {
+		if (action === "github") {
+			const { githubSkills, formatGithub } = await import(
+				"../src/github-skills.ts"
+			);
+			const result = await githubSkills(
+				positionals[2],
+				values.query,
+				values.path,
+			);
+			print(result, () => formatGithub(result));
+		} else if (action === "preview") {
 			const { previewSkills, formatPreview } = await import(
 				"../src/skill-preview.ts"
 			);

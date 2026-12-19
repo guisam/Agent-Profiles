@@ -1,5 +1,14 @@
 # Versioning and upgrades
 
+## 0.39.0 — Public GitHub skill discovery (unreleased)
+
+Use `library github owner/repo --query interview` to find skills before
+installing anything. Use `owner/repo@<full-commit> --path <directory>` with
+the same command for a pinned compatibility preview. Only this explicit
+discovery command fetches remote skill files. Profile resolution stays local.
+
+After publication, update the project dependency to `@guisam/agent-profiles@0.39.0`. No configuration, lock or store migration is required. See [Skill library](Skill-library#discover-skills-on-public-github).
+
 ## 0.38.0 — Preview local skills before import (unreleased)
 
 Use `library preview <directory> [--query <text>] [--source-revision <label>] [--json]`
