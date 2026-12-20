@@ -658,6 +658,7 @@ export function validateConfiguration({
 		config.has("skills") ? config.get("skills") : new Map(),
 		"skills",
 	);
+	const skillDependencies = new Map<string, string[]>();
 	const hosts = integrations.filter((adapter) => adapter.skills);
 	const hostOf = (source: YamlMap) =>
 		hosts.find((adapter) => adapter.id === source.get("host"));
@@ -672,8 +673,16 @@ export function validateConfiguration({
 				source,
 				`skills.${id}`,
 				["package", "version"],
-				config.get("version") === 3 ? ["revision"] : [],
+				config.get("version") === 3 ? ["revision", "requires"] : ["requires"],
 			);
+			if (source.has("requires")) {
+				const ids = skillFiles(
+					source.get("requires"),
+					`skills.${id}.requires`,
+					(dep) => dep,
+				);
+				if (ids.length) skillDependencies.set(id, ids);
+			}
 			bindPackage(
 				`skills.${id}`,
 				source,
@@ -1032,10 +1041,40 @@ export function validateConfiguration({
 				fail(`${entry}.skills.available`, `${skill.id} is also required`);
 			}
 		}
+		for (const skill of required) {
+			if (skillDependencies.has(skill.id))
+				fail(
+					entry,
+					`skills with requires must be available for explicit activation: ${skill.id}`,
+				);
+		}
+		const allowed = new Set(available.map((s) => s.id));
+		for (const skill of available) {
+			for (const dep of skillDependencies.get(skill.id) ?? []) {
+				if (!allowed.has(dep))
+					fail(entry, `${skill.id} requires available skill ${dep}`);
+			}
+		}
 		roleSkills.set(id, { required, available });
 	}
 	for (const id of sources.keys()) resolveSkill(id, `skills.${id}.file`);
 
+	const visited = new Set<string>(),
+		visiting = new Set<string>();
+	function checkDependency(id: string) {
+		if (visited.has(id)) return;
+		if (visiting.has(id))
+			fail(`skills.${id}.requires`, "cyclic skill dependency");
+		visiting.add(id);
+		for (const dep of skillDependencies.get(id) ?? []) {
+			if (!bindings.has(`skills.${dep}`))
+				fail(`skills.${id}.requires`, `expected a packaged skill: ${dep}`);
+			checkDependency(dep);
+		}
+		visiting.delete(id);
+		visited.add(id);
+	}
+	for (const id of skillDependencies.keys()) checkDependency(id);
 	const workflowLinks = mapping(
 		config.has("workflow_links") ? config.get("workflow_links") : new Map(),
 		"workflow_links",
@@ -1095,6 +1134,7 @@ export function validateConfiguration({
 		prefixes,
 		roles,
 		roleSkills,
+		skillDependencies,
 		workflowLinks,
 	};
 }
@@ -1525,6 +1565,9 @@ function resolveCore(
 			type: native ? "host" : "instruction",
 			delivery: native ? "invoke" : "inject",
 			...packaged.metadata,
+			...(validated.skillDependencies.has(skill.id)
+				? { requires: validated.skillDependencies.get(skill.id) }
+				: {}),
 			...packaged.output,
 			...(native
 				? {
@@ -1560,8 +1603,28 @@ function resolveCore(
 				`skill ${id} is not required or available to this role`,
 			);
 	}
+	// Dependencies are binding IDs. Each version has already been selected for this assignment.
+	const activated = new Set<string>();
+	const skillLinks: { owner: string; dependency: string }[] = [];
+	function activate(id: string) {
+		if (activated.has(id)) return;
+		for (const dep of validated.skillDependencies.get(id) ?? []) {
+			if (
+				permitted.get(id)?.type !== "instruction" ||
+				permitted.get(dep)?.type !== "instruction"
+			)
+				fail(
+					`skills.${id}.requires`,
+					`both skills must use instruction delivery: ${dep}`,
+				);
+			activate(dep);
+			skillLinks.push({ owner: id, dependency: dep });
+		}
+		activated.add(id);
+	}
+	for (const id of skills) activate(id);
 	const selectedSkills = [
-		...new Set([...required.map((skill) => skill.id), ...skills]),
+		...new Set([...required.map((skill) => skill.id), ...activated]),
 	].map((id) => permitted.get(id) as ResolvedSkill); // required, or checked just above
 	const files = [
 		{
@@ -1727,7 +1790,9 @@ function resolveCore(
 	}
 	let composed: ActorBody | undefined;
 	if (v3 && !metadataOnly) {
-		composed = actorParts(selectedPackages, profile, selectedRole, skills);
+		composed = actorParts(selectedPackages, profile, selectedRole, [
+			...activated,
+		]);
 		workflowState = { status: "unverified", runtime: "unverified", peers: [] };
 		workflowPeerPackages = [];
 		if (checkWorkflow && host !== undefined && canonical !== null) {
@@ -2121,8 +2186,11 @@ function resolveCore(
 						peers: [],
 					},
 					workflowPeerPackages: workflowPeerPackages ?? [],
-					requestedSkills: [...new Set(skills)],
+					requestedSkills: [...activated],
 				}
+			: {}),
+		...(skillLinks.length
+			? { skillLinks, activationRoots: [...new Set(skills)] }
 			: {}),
 		required: requiredOut,
 		available: measuredAvailable,
@@ -2160,7 +2228,18 @@ function resolveCore(
 }
 
 function resolveInstructionsOperation(input: ResolveOptions = {}) {
-	return withholdUntrusted(resolveCore(input).resolution, input);
+	const result = withholdUntrusted(resolveCore(input).resolution, input);
+	if (result.skillLinks) {
+		const allowed = new Set(result.available.map((item) => item.id));
+		for (const { owner, dependency } of result.skillLinks) {
+			if (!allowed.has(owner) || !allowed.has(dependency))
+				fail(
+					`skills.${owner}.requires`,
+					`trust policy blocked activation with ${dependency}`,
+				);
+		}
+	}
+	return result;
 }
 
 /**

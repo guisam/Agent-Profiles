@@ -405,6 +405,8 @@ UTF-8 byte and Unicode character counts. Requesting `testing` moves its size fro
 **available, not injected** into the managed total. Add `--json` for machine-readable
 output; the same diagnostics are available through the resolver API.
 
+For packaged skills, [declare a helper with `requires`](docs/wiki/Skill-library.md#load-a-model-specific-skill-dependency) to load both bodies on request. Each version follows its own model, role and host assignment.
+
 These totals cover resolved instruction bodies, not the complete agent context.
 Repository instructions remain host-supplied; hidden system prompts, built-in
 skills, and other host context remain unobserved. Host-native skills are listed

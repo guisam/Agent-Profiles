@@ -16,7 +16,11 @@ import path from "node:path";
 import test, { after } from "node:test";
 import { parse, stringify } from "yaml";
 import { applyRoleChange, planRoleChange } from "../src/configure.ts";
-import { formatProof, resolutionOutput } from "../src/diagnostics.ts";
+import {
+	formatContext,
+	formatProof,
+	resolutionOutput,
+} from "../src/diagnostics.ts";
 import { inspectRepository } from "../src/inspect.ts";
 import { doctor } from "../src/install.ts";
 import { installDependencies } from "../src/package-lock.ts";
@@ -1016,4 +1020,123 @@ test("P4-K11 negative: formatProof never prints null as a path or the store root
 	);
 	assert.equal(proof.includes(f.storeRoot), false);
 	assert.equal(proof.includes("objects/sha256"), false);
+});
+
+test("grill-me activates the role's model-specific grilling body once without native installation", (t) => {
+	const dir = mkdtempSync(path.join(WORK, "grill-"));
+	const trust = path.join(dir, "trust.yaml");
+	setEnv(t, { AGENT_PROFILES_TRUST: trust });
+	const config = {
+		version: 2,
+		default_profile: "constrained",
+		default_role: "reviewer",
+		models: {
+			"gpt-6.2-astra": { profile: "constrained" },
+			"gpt-6.3-astra": { profile: "constrained" },
+		},
+		families: {},
+		roles: {
+			reviewer: {
+				file: "roles/reviewer.md",
+				skills: { required: [], available: ["grill-me", "grilling"] },
+			},
+		},
+		skills: {
+			"grill-me": {
+				package: "@example/grill-me",
+				version: "1.0.0",
+				requires: ["grilling"],
+			},
+			grilling: { package: "@example/grilling", version: "1.0.0" },
+		},
+		assignments: {
+			newer: {
+				when: { model: "gpt-6.3-astra", host: "codex", role: "reviewer" },
+				versions: { "skills.grilling": "2.0.0" },
+			},
+		},
+	};
+	const root = repository(dir, "project", config);
+	const packages = {};
+	for (const [id, version, body] of [
+		["grill-me", "1.0.0", 'Call the Skill tool with "grilling".'],
+		["grilling", "1.0.0", "Ask one question."],
+		["grilling", "2.0.0", "Ask a round."],
+	]) {
+		packages[id + version] = fixture(
+			`@example/${id}`,
+			version,
+			"skill",
+			"SKILL.md",
+			{
+				"SKILL.md": `---\nname: ${id}\ndescription: Interview\n---\n${body}\n`,
+			},
+		);
+	}
+	const { root: storeRoot } = buildStore(
+		dir,
+		"store",
+		Object.keys(packages),
+		packages,
+	);
+	installDependencies({ root, storeRoot });
+	const options = {
+		root,
+		storeRoot,
+		model: "gpt-6.3-astra",
+		host: "codex",
+		identitySource: "user",
+	};
+	const before = fingerprint(root);
+	const idle = resolveInstructions(options);
+	assert.equal(idle.loaded.length, 2);
+	assert.match(formatContext(idle), /loads with grilling/);
+	for (const [model, host, version, body] of [
+		["gpt-6.2-astra", "codex", "1.0.0", "Ask one question."],
+		["gpt-6.3-astra", "codex", "2.0.0", "Ask a round."],
+		["gpt-6.3-astra", "claude", "1.0.0", "Ask one question."],
+	]) {
+		const result = resolveInstructions({
+			...options,
+			model,
+			host,
+			skills: ["grill-me"],
+		});
+		assert.deepEqual(
+			result.loaded.slice(2).map((e) => e.id),
+			["grilling", "grill-me"],
+		);
+		assert.equal(result.loaded[2].package.version, version);
+		assert.deepEqual(result.activationRoots, ["grill-me"]);
+		assert.match(formatContext(result), /## Skill dependency: grilling/);
+		assert.doesNotMatch(formatContext(result), /--skill grilling/);
+		assert.ok(result.loaded[2].content.includes(body));
+		assert.match(
+			formatContext(result, { invocation: "mcp" }),
+			/grill-me requires grilling/,
+		);
+	}
+	assert.equal(
+		resolveInstructions({ ...options, skills: ["grill-me", "grilling"] }).loaded
+			.length,
+		4,
+	);
+	assert.deepEqual(fingerprint(root), before);
+	put(trust, 'version: 1\nnamespaces: ["@example/grill-me"]\n');
+	assert.throws(
+		() => resolveInstructions({ ...options, skills: ["grill-me"] }),
+		/trust policy blocked/,
+	);
+	const checkBad = (updated, pattern) => {
+		put(path.join(root, ".agent-profiles/agents.yaml"), stringify(updated));
+		assert.throws(
+			() => resolveInstructions({ ...options, skills: ["grill-me"] }),
+			pattern,
+		);
+	};
+	const missing = structuredClone(config);
+	missing.roles.reviewer.skills.available.pop();
+	checkBad(missing, /requires available skill grilling/);
+	config.skills.grilling.requires = ["grill-me"];
+	checkBad(config, /cyclic skill dependency/);
 });
