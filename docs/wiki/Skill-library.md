@@ -144,8 +144,8 @@ repository-relative root and a source pinned to the inspected commit.
 agent-profiles library github cursor/plugins --query pstack
 agent-profiles source add pc 'cursor/plugins#cursor:pstack@37a77f767cd0a409a746e00bff005f6a9166d218'
 agent-profiles source add cc 'cursor/plugins#claude:pstack@37a77f767cd0a409a746e00bff005f6a9166d218'
-agent-profiles source refresh pc
-agent-profiles source refresh cc
+# Refresh all enabled aliases together to share GitHub metadata.
+agent-profiles source refresh
 agent-profiles source search poteto-mode
 agent-profiles source preview pc pstack/skills/poteto-mode --root .
 agent-profiles source preview cc harness/pstack/claude-code/skills/poteto-mode --root .
@@ -165,14 +165,33 @@ selection. Duplicate names in one index and unsafe or external sources are
 skipped in listings and rejected on direct selection. No plugin is installed
 or executed.
 
+### GitHub rate limits
+
+Run `agent-profiles source refresh` to refresh all enabled aliases together.
+Within that command, matching commit and tree requests share up to 8 MiB of
+in-memory responses. Two pstack variants pinned to one commit normally use
+two GitHub REST requests in total. Raw skill downloads remain separate.
+Separate commands fetch fresh metadata.
+
+When GitHub signals a rate limit, Agent Profiles stops issuing new requests
+for that refresh and shows the retry delay or reset time when available.
+Use `source search` to search previously cached metadata offline. Failed or
+skipped sources retain their last successful results with a stale warning.
+
+For a higher [GitHub API quota](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api),
+optionally provide a public read-only token through the process environment
+variable `AGENT_PROFILES_GITHUB_TOKEN`. Keep it out of repository files,
+command arguments and source URLs. Agent Profiles sends it only to
+`https://api.github.com` for commit and tree metadata. It never forwards it
+to raw downloads or saves it in the source registry. Private skill repositories
+remain unsupported. No GitHub CLI login or other token is picked up automatically.
+
 ### What crosses the network
 
 Search downloads the commit, recursive tree, applicable index and listed
 skill documents into memory. Filtering happens locally. Preview also reads
 the selected directory and recognized skill dependencies in that same
-catalog. A root skill (`.`) includes the whole repository. Public requests
-go to api.github.com and raw.githubusercontent.com without credentials or
-redirects. The one-off `library github` command does not cache, register, execute, activate or import skills.
+catalog. A root skill (`.`) includes the whole repository. Requests go to api.github.com and raw.githubusercontent.com with redirects disabled. Both are anonymous by default. The one-off `library github` command does not cache, register, execute, activate or import skills.
 An unpinned request resolves HEAD again each time.
 
 The command checks each fetched blob against the pinned Git tree. This

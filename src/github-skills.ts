@@ -200,11 +200,50 @@ async function listPlugins(
 	};
 }
 
+export function githubRequest(
+	url: Parameters<typeof fetch>[0],
+	options?: RequestInit,
+) {
+	const token = process.env.AGENT_PROFILES_GITHUB_TOKEN?.trim();
+	if (
+		!token ||
+		typeof url !== "string" ||
+		new URL(url).origin !== "https://api.github.com"
+	)
+		return fetch(url, options);
+	const headers = new Headers(options?.headers);
+	headers.set("authorization", `Bearer ${token}`);
+	return fetch(url, { ...options, headers, redirect: "error" });
+}
+
+// Shared only by sources in one refresh. Never persist responses or credentials.
+export class GithubBatch {
+	readonly metadata = new Map<string, Buffer>();
+	remaining = 8 * 1024 * 1024;
+	limited?: Error;
+}
+function rateLimit(response: Response) {
+	const { status, headers } = response;
+	const retry = headers.get("retry-after");
+	const exhausted = headers.get("x-ratelimit-remaining") === "0";
+	if (status !== 429 && !(status === 403 && (exhausted || retry !== null)))
+		return;
+	const reset = headers.get("x-ratelimit-reset");
+	let advice = "Wait at least a minute before retrying.";
+	if (retry && /^\d{1,9}$/.test(retry)) advice = `Retry in ${retry} seconds.`;
+	else if (exhausted && reset && /^\d{1,11}$/.test(reset))
+		advice = `Retry after ${new Date(Number(reset) * 1000).toISOString()}.`;
+	return new Error(
+		`GitHub HTTP ${status} rate limit. ${advice} Cached source search remains available.`,
+	);
+}
+
 export async function githubSkills(
 	source: string,
 	query?: string,
 	directory?: string,
-	request: typeof fetch = fetch,
+	request: typeof fetch = githubRequest,
+	batch = new GithubBatch(),
 ) {
 	const { repository, repo, host, name, pin } = githubIdentity(source);
 	if (directory !== undefined) {
@@ -225,6 +264,13 @@ export async function githubSkills(
 		limit: number,
 		accept = "application/vnd.github+json",
 	) {
+		if (batch.limited) throw batch.limited;
+		const metadata = url.startsWith(`${api}/`);
+		const cached = batch.metadata.get(url);
+		if (cached) {
+			remaining -= cached.length;
+			return cached;
+		}
 		if (--requests < 0) throw new Error("GitHub request limit exceeded");
 		const response = await request(url, {
 			redirect: "error",
@@ -232,6 +278,13 @@ export async function githubSkills(
 			headers: { accept },
 			signal,
 		});
+		if (!response.ok) {
+			const error = rateLimit(response);
+			if (error) {
+				batch.limited = error;
+				throw error;
+			}
+		}
 		if (!response.ok || !response.body)
 			throw new Error(
 				`GitHub HTTP ${response.status}. Check public access, revision and rate limits.`,
@@ -244,7 +297,12 @@ export async function githubSkills(
 				throw new Error("GitHub response exceeds preview limits");
 			parts.push(Buffer.from(chunk));
 		}
-		return Buffer.concat(parts);
+		const bytes = Buffer.concat(parts);
+		if (metadata && bytes.length <= batch.remaining) {
+			batch.metadata.set(url, bytes);
+			batch.remaining -= bytes.length;
+		}
+		return bytes;
 	}
 	try {
 		const revision = (

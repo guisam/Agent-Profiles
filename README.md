@@ -365,7 +365,7 @@ and never injects their files. The [wizard](docs/configure.md) discovers both ki
 Skill frontmatter supplies descriptions and optional names (the directory name is
 the fallback). Profile resolution never fetches or installs remote instructions. Only explicit
 `library github`, `source refresh` and `source preview` requests fetch public GitHub
-skill content. Agent Profiles never executes skill instructions. Treat local configuration as code-like repository content.
+skill content. Requests are anonymous by default. See [GitHub rate limits](docs/wiki/Skill-library.md#github-rate-limits) for optional API authentication. Agent Profiles never executes skill instructions. Treat local configuration as code-like repository content.
 
 Agent Profiles guarantees the resolution: the same identity, role, and
 configuration always produce the same instructions. In bootstrap mode, running
