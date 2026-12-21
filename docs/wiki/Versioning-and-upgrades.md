@@ -1,5 +1,11 @@
 # Versioning and upgrades
 
+## 0.43.0 — Model-specific skill dependencies (unreleased)
+
+Optional `requires` links let CLI and MCP resolution load a packaged helper with its caller. Each binding uses its own model, role and host assignment.
+
+After publication, update to `@guisam/agent-profiles@0.43.0`. Existing configurations need no migration. Before adding links, update every resolver using the project, review both packages, and refresh the lock with `agent-profiles install --offline`. See [Skill library](Skill-library#load-a-model-specific-skill-dependency).
+
 ## 0.42.1 — GitHub rate limits (unreleased)
 
 Bulk refresh reuses GitHub metadata across matching sources. Rate-limit errors provide retry guidance and preserve cached results. Optional API authentication leaves raw skill downloads anonymous.

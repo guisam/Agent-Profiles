@@ -243,6 +243,66 @@ folder. Limits are 12 discovery levels, 4,096 entries, 16 MiB of skill content,
 trees and malformed metadata can stop the scan. Narrow the directory to
 isolate an error. A query filters the report after scanning.
 
+## Load a model-specific skill dependency
+
+Use this when a wrapper calls another skill and you want Agent Profiles to
+supply both bodies for the current model, role and host. A project binding
+points to a package in the local AP store (by default
+`~/.agent-profiles/store`). Native client folders are separate. Resolution
+does not copy files into them or register slash commands.
+
+For example, the reviewed [grill-me and grilling pair](https://github.com/mattpocock/skills/tree/6634aff3416b6cd9cc6ac825ab68349096ff35eb/skills/productivity)
+has no upstream AP manifests. These names and versions refer to local imports.
+In a version 2 or 3 project, add both IDs to the role's `skills.available`
+list. Declare the relationship under top-level `skills`.
+
+```yaml
+skills:
+  grill-me:
+    package: "@local-mattpocock/grill-me"
+    version: "0.0.1"
+    requires: [grilling]
+  grilling:
+    package: "@local-mattpocock/grilling"
+    version: "0.0.1"
+```
+
+After reviewing the packages and their effects, run `agent-profiles install --offline`
+to build the lock. If trust policy refuses an effect, stop and review it.
+A package in the store can still be ineligible for delivery.
+
+```sh
+agent-profiles resolve --host codex --identity-source user --model gpt-6.3-astra --role planner --skill grill-me
+```
+
+Use your declared model and role. In MCP, request `skills: ["grill-me"]`
+on the same resolution. Without a request, both bodies stay unloaded.
+The helper remains independently available to the role. AP follows declared
+IDs only. Review the wrapper's calls when adding or updating a binding.
+
+To vary the helper alone, add a normal assignment like the following **only
+after** importing and reviewing your own second version. This example assumes
+the exact model and role are declared. Version 0.0.2 is illustrative.
+
+```yaml
+assignments:
+  planner-63:
+    when: { model: gpt-6.3-astra, role: planner, host: codex }
+    versions: { skills.grilling: "0.0.2" }
+```
+
+Refresh the lock and resolve again on a model change. With no other matching
+assignment, 6.2 uses 0.0.1 and 6.3 uses 0.0.2 on Codex. Inspect the version
+and digest of each loaded body. JSON exposes the original requests in
+`activationRoots` and the active edges in `skillLinks` for linked activations.
+
+Each linked skill must be a packaged instruction-delivery skill available
+to that role. The resolver follows transitive links, emits each binding
+once before its callers, and refuses cycles, missing bindings, native-only
+delivery and blocked pairs. These links do not grant tool or subagent
+permissions. Host-native discovery remains independent. Gemini CLI native
+discovery was tested separately and Gemini is not an AP resolver host.
+
 ## Browse the local store
 
 ```sh

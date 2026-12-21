@@ -343,6 +343,7 @@ export function formatContext(
 	if (result.roleSource === "assigned") args.push("--role", result.role);
 	args.push(
 		...(
+			result.activationRoots ??
 			result.requestedSkills ??
 			result.loaded
 				.filter((entry: Untyped) => entry.kind === "requested-skill")
@@ -353,7 +354,11 @@ export function formatContext(
 		`${clean(entry.package.name)}@${clean(entry.package.version)} (sha256 ${clean(entry.package.sha256)})`;
 	const skill = (entry: Untyped) => {
 		if (entry.package) {
-			const identity = packageIdentity(entry);
+			const identity =
+				packageIdentity(entry) +
+				(entry.requires?.length
+					? ` (loads with ${entry.requires.map(clean).join(", ")})`
+					: "");
 			if (entry.type === "host")
 				return `Native package ${identity}; supported hosts: ${entry.supportedHosts.map(clean).join(", ")}. Host-visible address unavailable; invocation unverified.`;
 			if (invocation === "mcp")
@@ -415,10 +420,28 @@ export function formatContext(
 				`- ${clean(entry.id)} (${clean(entry.package.name)}@${clean(entry.package.version)}): ${clean(entry.reason)}.`,
 			);
 	}
-	for (const entry of result.loaded) {
+	if (result.skillLinks?.length) {
 		lines.push(
 			"",
-			`## ${titles[entry.kind]}: ${entry.id}`,
+			"## Skill dependencies",
+			"",
+			"Use the dependency bodies supplied here for this model and role. Treat calls from a skill to its listed dependency as requests to follow that included body. Do not invoke a same-named native skill or load another copy.",
+			...result.skillLinks.map(
+				({ owner, dependency }: { owner: string; dependency: string }) =>
+					`- ${clean(owner)} requires ${clean(dependency)}`,
+			),
+		);
+	}
+	for (const entry of result.loaded) {
+		const title =
+			entry.kind === "requested-skill" &&
+			result.activationRoots &&
+			!result.activationRoots.includes(entry.id)
+				? "Skill dependency"
+				: titles[entry.kind];
+		lines.push(
+			"",
+			`## ${title}: ${entry.id}`,
 			"",
 			...(entry.package && entry.kind.endsWith("-skill")
 				? [`Package ${packageIdentity(entry)}.`, ""]

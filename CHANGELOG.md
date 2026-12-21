@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.43.0 — Model-specific skill dependencies (unreleased)
+
+Optional `requires` links let CLI and MCP resolution load a packaged helper with its caller. Each binding uses its own model, role and host assignment.
+
 ## 0.42.1 — GitHub rate limits (unreleased)
 
 Bulk refresh reuses GitHub metadata across matching sources. Rate-limit errors provide retry guidance and preserve cached results. Optional API authentication leaves raw skill downloads anonymous.
