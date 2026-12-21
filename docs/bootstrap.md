@@ -45,6 +45,7 @@ read `.agent-profiles/` to route by hand.
 ```
 
 The Codex block is identical except for its host name and `--host codex`.
+The Gemini CLI block uses `GEMINI.md` and `--host gemini`. See [Gemini model routing](wiki/Skill-library.md#resolve-skills-in-gemini-cli).
 The Hermes block uses `--host hermes` and adds host-specific guidance distinguishing
 model instruction profiles from Hermes runtime profiles and preserving shared
 repository rules. See the [Hermes adapter guide](hosts/hermes.md); it does not

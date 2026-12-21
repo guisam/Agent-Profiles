@@ -16,7 +16,7 @@ import { mcpConfigured, mcpSetup, mcpSetupLines } from "../src/mcp-setup.ts";
 
 const project = fileURLToPath(new URL("../", import.meta.url));
 const cli = path.join(project, "bin/agent-profiles.ts");
-const HOSTS = ["claude", "codex", "opencode", "hermes"];
+const HOSTS = ["claude", "codex", "opencode", "hermes", "gemini"];
 
 function repository(t) {
 	const root = fs.realpathSync(
@@ -300,4 +300,34 @@ test("CLI: init --mcp prints the host setup; flags are validated", (t) => {
 	assert.ok(
 		blockIn(root, "CLAUDE.md", "claude").equals(bootstrapBlock("claude")),
 	);
+});
+
+test("Gemini bootstrap preserves project instructions and leaves settings and native skills alone", (t) => {
+	const root = repository(t);
+	const original = "# Rules\r\nKeep my instructions.\r\n";
+	fs.writeFileSync(path.join(root, "GEMINI.md"), original);
+	install({ root, agents: ["gemini"], mcp: true });
+	assert.match(
+		blockIn(root, "GEMINI.md", "gemini").toString(),
+		/resolve --host gemini/,
+	);
+	assert.equal(mcpConfigured(root, "gemini"), false);
+	assert.equal(fs.existsSync(path.join(root, ".gemini")), false);
+	const setup = mcpSetup("gemini");
+	assert.equal(setup.file, ".gemini/settings.json");
+	assert.deepEqual(
+		JSON.parse(setup.snippet).mcpServers["agent-profiles"].args,
+		["--no", "agent-profiles", "mcp", "--host", "gemini"],
+	);
+	fs.mkdirSync(path.join(root, ".gemini"));
+	fs.writeFileSync(path.join(root, setup.file), setup.snippet);
+	assert.equal(mcpConfigured(root, "gemini"), true);
+	assert.equal(
+		doctor(root).agents.find((agent) => agent.id === "gemini").mcp,
+		true,
+	);
+	assert.deepEqual(install({ root, agents: ["gemini"] }).modified, []);
+	uninstall({ root, agents: ["gemini"] });
+	assert.equal(read(root, "GEMINI.md").toString(), original);
+	assert.equal(read(root, setup.file).toString(), setup.snippet);
 });

@@ -299,6 +299,23 @@ command = "npx"
 args = ["--no", "agent-profiles", "mcp", "--host", "codex"]
 ```
 
+**Gemini CLI** (project `.gemini/settings.json` in a trusted workspace)
+
+```json
+{
+  "mcpServers": {
+    "agent-profiles": {
+      "command": "npx",
+      "args": ["--no", "agent-profiles", "mcp", "--host", "gemini"]
+    }
+  }
+}
+```
+
+Use [the Gemini walkthrough](wiki/Skill-library.md#resolve-skills-in-gemini-cli)
+for fixed model bindings and default routing. Check the connection with
+`gemini mcp list`. AP does not edit this settings file.
+
 **Hermes Agent** (`~/.hermes/config.yaml`; Hermes reads MCP servers from user
 configuration only, so add `--root <repository>` to `args` if it starts the
 server outside the repository):

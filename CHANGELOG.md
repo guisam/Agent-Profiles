@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0 — Gemini CLI resolver integration (unreleased)
+
+Gemini CLI can resolve packaged instructions and their dependencies by host, model and role through the CLI or MCP. The managed bootstrap uses `GEMINI.md` and leaves Gemini settings and native skill folders untouched.
+
 ## 0.43.0 — Model-specific skill dependencies (unreleased)
 
 Optional `requires` links let CLI and MCP resolution load a packaged helper with its caller. Each binding uses its own model, role and host assignment.
