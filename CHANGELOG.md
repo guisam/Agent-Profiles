@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.47.0 — Opt-in Gemini request hook (unreleased)
+
+The new `gemini-hook` command prints project settings for per-request model
+routing or checks an exact model with `--model`. Existing shell and MCP
+installations keep their current behavior.
+
 ## 0.46.0 — Claude Code model identification (unreleased)
 
 Claude MCP projects can use the model Claude Code reports on each `resolve` and `explain` call. The hook denies conflicting model arguments and leaves normal tool permissions in place.

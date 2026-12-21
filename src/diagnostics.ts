@@ -322,7 +322,7 @@ export function formatProof(result: Untyped) {
 
 // Agent-facing resolution: everything the model needs, so it never parses agents.yaml itself.
 // "mcp" names the MCP `resolve` tool instead of shell commands; the CLI default is unchanged.
-export type ContextInvocation = "cli" | "mcp";
+export type ContextInvocation = "cli" | "mcp" | "gemini-hook";
 
 export function formatContext(
 	result: Untyped,
@@ -473,7 +473,7 @@ export function formatContext(
 	const available = result.available.filter(
 		(entry: Untyped) => !loadedIDs.has(entry.id) && entry.usable !== false,
 	);
-	if (available.length) {
+	if (invocation !== "gemini-hook" && available.length) {
 		lines.push(
 			"",
 			"## Available skills",
@@ -485,30 +485,33 @@ export function formatContext(
 				`- ${clean(entry.id)}${entry.description ? ` — ${clean(entry.description)}` : ""} ${skill(entry)}`,
 			);
 	}
+	if (invocation !== "gemini-hook")
+		lines.push(
+			"",
+			"## Run again",
+			"",
+			...(invocation === "mcp"
+				? [
+						"Call the Agent Profiles `resolve` tool again (it needs no shell permission):",
+					]
+				: shells.map(
+						(shell) =>
+							`Command (${shell}): \`${renderResolveCommand(args, shell)}\``,
+					)),
+			"- after context compaction or in a new agent context;",
+			...(result.host === "opencode"
+				? [
+						"- after a model, agent or role change, start a NEW OpenCode session for clean context and resolve its explicit identity/role;",
+						"- rerunning resolve in an existing session does not remove earlier profile text; reload native configuration/skills before starting a new session.",
+					]
+				: [
+						"- after a model change, with the new exact model ID;",
+						invocation === "mcp"
+							? "- to change role, with `role`; a new session gives a cleaner transition."
+							: "- to change role, with `--role <id>`; a new session gives a cleaner transition.",
+					]),
+		);
 	lines.push(
-		"",
-		"## Run again",
-		"",
-		...(invocation === "mcp"
-			? [
-					"Call the Agent Profiles `resolve` tool again (it needs no shell permission):",
-				]
-			: shells.map(
-					(shell) =>
-						`Command (${shell}): \`${renderResolveCommand(args, shell)}\``,
-				)),
-		"- after context compaction or in a new agent context;",
-		...(result.host === "opencode"
-			? [
-					"- after a model, agent or role change, start a NEW OpenCode session for clean context and resolve its explicit identity/role;",
-					"- rerunning resolve in an existing session does not remove earlier profile text; reload native configuration/skills before starting a new session.",
-				]
-			: [
-					"- after a model change, with the new exact model ID;",
-					invocation === "mcp"
-						? "- to change role, with `role`; a new session gives a cleaner transition."
-						: "- to change role, with `--role <id>`; a new session gives a cleaner transition.",
-				]),
 		"",
 		// Last line on purpose (#80): its absence is the agent's only truncation signal.
 		`${END_OF_CONTEXT} ${result.loaded.length} section(s): ${result.loaded.map((entry: Untyped) => clean(entry.id)).join(", ")}.`,
