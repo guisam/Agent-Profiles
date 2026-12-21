@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.50.0 — Guided GitHub skill import (unreleased)
+
+After publication, upgrade to `@guisam/agent-profiles@0.50.0`. No configuration
+or lock migration is required. Use `outdated --upstream` to find changes,
+then `library import <package>@<installed> <new-version>` to review a tracked
+skill. Applying the preview adds a local version only. Review approval and
+project selection separately.
+
 ## 0.49.0 — GitHub upstream discovery (unreleased)
 
 Run `agent-profiles outdated --upstream` to compare tracked skills with

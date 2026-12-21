@@ -610,3 +610,40 @@ names and commit IDs. The existing optional `AGENT_PROFILES_GITHUB_TOKEN`
 applies. One run allows 64 requests and a 60-second network window.
 Discovery never installs, approves or executes a skill. After review,
 package a new version locally and preview the desired selection with `update`.
+
+## Review and import a tracked update
+
+Use the package identity from `outdated --upstream` and choose a higher
+local version. These example versions belong to a disposable test store.
+
+```sh
+agent-profiles library import @local-mattpocock/grilling@0.0.1 0.0.2
+```
+
+The preview verifies the pinned source and fetches changed files at the
+reported GitHub commit. It checks each downloaded blob against the tree.
+Read the diff as untrusted text. Check tool access, new dependencies, removed
+safeguards and external references. Compare the declared effects with the
+actual instructions. Detection is heuristic and can miss changes.
+Review historical notes and locally supplied files such as a root license
+separately. Only the tracked skill directory is refreshed.
+
+If the review passes, rerun the same command with the digest printed by
+the preview. Use the same `--store` on every step for a custom library.
+JSON output exposes `previewDigest`.
+
+```sh
+agent-profiles library import @local-mattpocock/grilling@0.0.1 0.0.2 --apply --expect <previewDigest>
+```
+
+AP rechecks the candidate before writing. If the digest differs, inspect
+a fresh preview. Choose another version if the target already contains
+different bytes. Binary changes, executable files, links, reserved package
+metadata and local file collisions require manual review outside this flow.
+The command supports tracked packages with a root `SKILL.md` entrypoint.
+
+The prior version stays available. Import does not approve a version,
+install dependencies, edit project files or change the active model.
+Use `library info` and your normal approval process, then preview a selective
+`update` for the intended role, host and model. To abandon an import, leave
+the project on its existing pin.

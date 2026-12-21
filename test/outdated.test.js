@@ -618,3 +618,87 @@ test("upstream verifies the installed source and compares only its directory wit
 	assert.equal(failed.status, "unknown");
 	assert.deepEqual(tree(storeRoot), before);
 });
+
+test("guided import binds review to bytes and preserves the installed version", async (t) => {
+	const { importUpstream } = await import("../src/upstream-import.ts");
+	const { readLibraryVersion } = await import("../src/library.ts");
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ap-import-test-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const storeRoot = path.join(dir, "store");
+	const root = source(dir, "1.0.0");
+	const old = "c".repeat(40),
+		head = "d".repeat(40);
+	put(
+		path.join(root, "PROVENANCE.md"),
+		`Source: https://github.com/example/repo/tree/${old}/foo\nRequires review.\n`,
+	);
+	publishPackage({ storeRoot, sourceDirectory: root });
+	const original = fs.readFileSync(path.join(root, "SKILL.md"));
+	const next = Buffer.concat([
+		original,
+		Buffer.from('Call the Skill tool with "helper".\n'),
+	]);
+	let mode = "100644",
+		body = next;
+	const request = async (url) => {
+		if (url.includes("/commits/"))
+			return new Response(url.endsWith(old) ? old : head);
+		if (url.startsWith("https://raw.githubusercontent.com/"))
+			return new Response(body);
+		const data = url.includes(old) ? original : next;
+		const sha = createHash("sha1")
+			.update(`blob ${data.length}\0`)
+			.update(data)
+			.digest("hex");
+		return Response.json({
+			truncated: false,
+			tree: [
+				{ path: "foo/SKILL.md", type: "blob", mode, sha, size: data.length },
+			],
+		});
+	};
+	let confirmations = 0;
+	const options = {
+		spec: `${NAME}@1.0.0`,
+		version: "1.0.1",
+		storeRoot,
+		confirm: async () => {
+			confirmations++;
+		},
+	};
+	const before = tree(storeRoot);
+	const preview = await importUpstream(options, request);
+	assert.ok(preview.addedSignals.includes("skill reference: helper"));
+	const apply = { ...options, apply: true, expect: preview.previewDigest };
+	await assert.rejects(
+		importUpstream({ ...apply, expect: "0".repeat(64) }, request),
+		/preview changed/,
+	);
+	mode = "100755";
+	await assert.rejects(importUpstream(apply, request), /executable/);
+	mode = "100644";
+	body = original;
+	await assert.rejects(importUpstream(apply, request), /does not match/);
+	body = next;
+	assert.deepEqual(tree(storeRoot), before);
+	assert.equal(confirmations, 0);
+	const imported = await importUpstream(apply, request);
+	assert.equal(confirmations, 1);
+	assert.equal(imported.sha256, preview.sha256);
+	const read = (version) =>
+		readLibraryVersion({ storeRoot, name: NAME, version }).files;
+	assert.deepEqual(
+		read("1.0.0").find((f) => f.path === "SKILL.md").bytes,
+		original,
+	);
+	assert.deepEqual(
+		read("1.0.1").find((f) => f.path === "SKILL.md").bytes,
+		next,
+	);
+	assert.match(
+		read("1.0.1")
+			.find((f) => f.path === "PROVENANCE.md")
+			.bytes.toString(),
+		/Requires review/,
+	);
+});

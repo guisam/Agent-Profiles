@@ -29,8 +29,8 @@ export async function discoverUpstream(
 	pins: Pin[],
 	storeRoot?: string,
 	request = githubRequest,
+	batch = new GithubBatch(),
 ) {
-	const batch = new GithubBatch();
 	const signal = AbortSignal.timeout(60000);
 	let remaining = 64;
 	const boundedRequest: typeof fetch = (url, options) => {
@@ -111,6 +111,7 @@ export async function discoverUpstream(
 				path,
 				installed,
 				latest: head.revision,
+				localDigest: local.sha256,
 				status: changes.length ? ("changed" as const) : ("unchanged" as const),
 				changes,
 			});
@@ -147,6 +148,7 @@ export function formatUpstream(
 						row.latest +
 						"/" +
 						row.path.split("/").map(encodeURIComponent).join("/"),
+					`  Preview: agent-profiles library import ${row.id} <new-version>`,
 				);
 		}
 	}

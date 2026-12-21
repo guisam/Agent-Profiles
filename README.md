@@ -271,7 +271,7 @@ pins with newer versions, and the evidence for the tuples each one serves;
 host pin. See
 [Library](docs/versioned-packages.md#library-browse-search-inspect-and-publish).
 
-Use `agent-profiles outdated --upstream` to [check tracked GitHub skills](docs/wiki/Skill-library.md#check-github-for-upstream-skill-changes) before importing updates. Plain `outdated` stays offline.
+Use `agent-profiles outdated --upstream` to [check tracked GitHub skills](docs/wiki/Skill-library.md#check-github-for-upstream-skill-changes) before importing updates. Plain `outdated` stays offline. [Review and import a tracked update](docs/wiki/Skill-library.md#review-and-import-a-tracked-update) with `library import` before approving or selecting it.
 
 ## Skill migration workspaces
 
