@@ -338,6 +338,9 @@ command = "npx"
 args = ["--no", "agent-profiles", "mcp", "--host", "codex"]
 ```
 
+For Gemini model switches, [request delivery](wiki/Skill-library.md#opt-in-gemini-request-delivery)
+is a separate opt-in mode. Use only one AP delivery mode per Gemini project.
+
 **Gemini CLI** (project `.gemini/settings.json` in a trusted workspace)
 
 ```json

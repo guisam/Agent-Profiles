@@ -111,6 +111,8 @@ Requires **Node.js 24 or newer**. Supports **Claude Code, OpenAI Codex, OpenCode
 (Claude Code and OpenCode verified live; Codex and Hermes live bootstrap behavior not yet observed).
 Codex MCP can [select a model on each request](docs/mcp.md#codex-turn-identity) when the client reports it.
 For [Gemini CLI](docs/wiki/Skill-library.md#resolve-skills-in-gemini-cli), use 0.44.0 or later and `init --agent gemini --mcp`.
+If you switch Gemini models, [opt-in request delivery](docs/wiki/Skill-library.md#opt-in-gemini-request-delivery)
+checks the outgoing model and reloads instructions before each request (0.47.0, unreleased).
 For OpenCode v2.1.3, see the [setup guide and assistant prompt](docs/hosts/opencode.md).
 
 For Claude Code, run these from your Git repository after reviewing the setup
