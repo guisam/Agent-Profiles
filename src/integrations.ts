@@ -1,3 +1,4 @@
+import { claudeModelMatcher } from "./claude-model.ts";
 import { readLocal } from "./files.ts";
 
 export const START = "<!-- agent-profiles:start -->";
@@ -13,7 +14,12 @@ export type SurfaceRecord = {
 };
 
 /** One installer-owned hook: an exact command under an event and matcher. */
-export type ManagedHook = { event: string; matcher: string; command: string };
+export type ManagedHook = {
+	event: string;
+	matcher: string;
+	command: string;
+	mcpOnly?: boolean;
+};
 /** The ownership marker recorded for a managed hook beside the owned permission rules. */
 /** The ownership marker for an installer-owned deny rule (#55). */
 export const denyMarker = (rule: string) => `deny:${rule}`;
@@ -175,11 +181,18 @@ export const integrations: Integration[] = [
 		},
 		hooks: [
 			{ event: "SessionStart", matcher: "startup", command: noticeCommand },
+			{
+				event: "PreToolUse",
+				matcher: claudeModelMatcher,
+				command: "npx --no agent-profiles claude-model",
+				mcpOnly: true,
+			},
 		],
 		capabilities: {
 			mode: "bootstrap",
-			verified: "Claude Code 2.1.283",
-			identity: "exact model ID stated to the model; hooks cannot see it",
+			verified: "Claude Code 2.1.283 (bootstrap), 2.1.353 (PreToolUse)",
+			identity:
+				"PreToolUse can supply the current model for MCP resolve and explain when project hooks run",
 			compaction:
 				"bootstrap re-injected; recently read files re-attached verbatim",
 			modelChange:

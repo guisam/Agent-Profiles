@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { claudeModelHook } from "../src/claude-model.ts";
 import { doctor, install, uninstall } from "../src/install.ts";
 import {
 	blockVariant,
@@ -114,7 +115,15 @@ test("init --mcp writes the handoff, plain init keeps it, --no-mcp removes it", 
 	);
 
 	const removed = install({ root, agents: ["claude"], mcp: false });
-	assert.deepEqual(removed.modified, ["CLAUDE.md"]);
+	assert.deepEqual(removed.modified.sort(), [
+		".agent-profiles/permissions.json",
+		".claude/settings.json",
+		"CLAUDE.md",
+	]);
+	assert.equal(
+		JSON.parse(read(root, ".claude/settings.json")).hooks.PreToolUse,
+		undefined,
+	);
 	assert.ok(
 		blockIn(root, "CLAUDE.md", "claude").equals(bootstrapBlock("claude")),
 	);
@@ -330,4 +339,84 @@ test("Gemini bootstrap preserves project instructions and leaves settings and na
 	uninstall({ root, agents: ["gemini"] });
 	assert.equal(read(root, "GEMINI.md").toString(), original);
 	assert.equal(read(root, setup.file).toString(), setup.snippet);
+});
+
+test("Claude forwards the current model and only the original tool arguments without granting access", () => {
+	const args = { role: "implementer", skills: ["grill-me"] };
+	const event = {
+		hook_event_name: "PreToolUse",
+		tool_name: "mcp__agent-profiles__resolve",
+		model: "claude-sonnet-5-5",
+		tool_input: args,
+		transcript_path: "private",
+	};
+	const run = spawnSync(process.execPath, [cli, "claude-model"], {
+		encoding: "utf8",
+		input: JSON.stringify(event),
+	});
+	assert.equal(run.status, 0, run.stderr);
+	assert.deepEqual(JSON.parse(run.stdout), {
+		hookSpecificOutput: {
+			hookEventName: "PreToolUse",
+			updatedInput: { ...args, model: event.model, identitySource: "host" },
+		},
+	});
+	const explain = { ...event, tool_name: "mcp__agent-profiles__explain" };
+	assert.equal(
+		claudeModelHook(explain).hookSpecificOutput.updatedInput.model,
+		event.model,
+	);
+	for (const override of [
+		{ model: undefined },
+		{ tool_name: "mcp__other__resolve" },
+		{ tool_input: { model: event.model, identitySource: "user" } },
+	])
+		assert.deepEqual(claudeModelHook({ ...event, ...override }), {});
+	for (const override of [
+		{ model: "bad model" },
+		{ tool_input: { model: "other" } },
+		{ tool_input: { host: "codex" } },
+	])
+		assert.equal(
+			claudeModelHook({ ...event, ...override }).hookSpecificOutput
+				.permissionDecision,
+			"deny",
+		);
+});
+
+test("Claude MCP hook is repairable and pre-existing hooks stay user-owned", (t) => {
+	const root = repository(t);
+	const file = path.join(root, ".claude/settings.json");
+	install({ root, agents: ["claude"], mcp: true });
+	const settings = JSON.parse(read(root, ".claude/settings.json"));
+	const [hook] = settings.hooks.PreToolUse;
+	assert.equal(hook.matcher, "^mcp__agent-profiles__(resolve|explain)$");
+	assert.equal(hook.hooks[0].command, "npx --no agent-profiles claude-model");
+	const existing = { matcher: "Bash", hooks: [] };
+	settings.hooks.PreToolUse = [existing];
+	fs.writeFileSync(file, JSON.stringify(settings));
+	assert.ok(
+		doctor(root).notes.some((note) => note.includes("model identification")),
+	);
+	install({ root, agents: ["claude"] });
+	assert.deepEqual(JSON.parse(fs.readFileSync(file)).hooks.PreToolUse, [
+		existing,
+		hook,
+	]);
+	install({ root, agents: ["claude"], mcp: false });
+	assert.deepEqual(JSON.parse(fs.readFileSync(file)).hooks.PreToolUse, [
+		existing,
+	]);
+	const other = repository(t);
+	fs.mkdirSync(path.join(other, ".claude"));
+	fs.writeFileSync(
+		path.join(other, ".claude/settings.json"),
+		JSON.stringify({ hooks: { PreToolUse: [hook] } }),
+	);
+	install({ root: other, agents: ["claude"], mcp: true });
+	install({ root: other, agents: ["claude"], mcp: false });
+	assert.deepEqual(
+		JSON.parse(read(other, ".claude/settings.json")).hooks.PreToolUse,
+		[hook],
+	);
 });

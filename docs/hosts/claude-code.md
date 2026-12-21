@@ -12,6 +12,17 @@ Method and raw results are in [host-observations.md](../host-observations.md).
 | **host-dependent** | Decided by Claude Code state or settings that Agent Profiles cannot observe |
 | **unverified** | Not tested |
 
+## Per-call MCP identity
+
+On Windows with Claude Code 2.1.353 (2026-12-20), two isolated headless
+sessions used the generated project `PreToolUse` hook supplied via `--settings`.
+Both called `explain` and `resolve` with empty arguments. The model matched the
+assistant response ID in both calls and `explain` reported `identity.source`
+as `host`. The test configuration routed `claude-sonnet-5-5` to `autonomous`
+and `claude-haiku-5-5` to `scaffolded`. This test explicitly permitted those
+two tools. Interactive project trust and automatic hook loading remain unverified.
+See [Claude Code hook permissions](https://code.claude.com/docs/en/hooks#pretooluse-decision-control).
+
 ## Identity
 
 | Behavior | Status |

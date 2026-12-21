@@ -302,6 +302,23 @@ once before its callers, and refuses cycles, missing bindings, native-only
 delivery and blocked pairs. These links do not grant tool or subagent
 permissions. Host-native discovery remains independent.
 
+### Resolve skills in Claude Code MCP
+
+For automatic model selection, keep the server name `agent-profiles`, bind
+`--host claude` and leave the model and identity source unbound. Run
+`npx --no agent-profiles init --agent claude --mcp` with 0.46.0 or later.
+Review the `PreToolUse` command in `.claude/settings.json` before trusting
+the workspace, then restart Claude Code.
+
+Call `explain` without model arguments. Check that `identity.source` is `host`
+and the model matches the current session. The hook passes the current event's
+model to AP's `resolve` and `explain` only. It denies conflicting model IDs.
+If the hook is disabled or the event omits the model, existing identity and
+fallback rules apply. No previous model is cached. Claude Code still controls
+permission prompts and auto mode may reject rewritten inputs.
+Run `npx --no agent-profiles init --agent claude --no-mcp` to return to shell
+bootstrap and remove the model hook installed by AP.
+
 ### Resolve skills in Codex MCP
 
 With Agent Profiles 0.45.0 or later, start the server with `--host codex`

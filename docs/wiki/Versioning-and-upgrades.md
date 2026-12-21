@@ -1,5 +1,11 @@
 # Versioning and upgrades
 
+## 0.46.0 — Claude Code model identification (unreleased)
+
+Claude MCP projects can use the model Claude Code reports on each `resolve` and `explain` call. The hook denies conflicting model arguments and leaves normal tool permissions in place.
+
+After publication, upgrade the project to `@guisam/agent-profiles@0.46.0`, rerun `npx --no agent-profiles init --agent claude --mcp`, review the project hook and restart Claude Code. No YAML migration is required. See [Claude Code MCP](Skill-library#resolve-skills-in-claude-code-mcp).
+
 ## 0.45.0 — Codex model identification (unreleased)
 
 MCP `resolve` and `explain` use Codex turn metadata when available. Conflicting model IDs stop resolution.
