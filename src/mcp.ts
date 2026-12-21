@@ -200,6 +200,44 @@ function clientOffersRoots(server: McpServer, ctx: ServerContext): boolean {
 	return Boolean(declared?.roots);
 }
 
+// Codex CLI sends this extension on individual tool calls. It is a routing
+// hint only. Never retain the rest of the turn (workspace paths, IDs, etc.).
+function codexSelection(
+	selected: ReturnType<typeof selectors>,
+	clientName: string | undefined,
+	ctx: ServerContext,
+): ReturnType<typeof selectors> {
+	if (
+		clientName !== "codex-mcp-client" ||
+		(selected.host !== undefined && selected.host !== "codex")
+	)
+		return selected;
+	const turn = ctx.mcpReq._meta?.["x-codex-turn-metadata"];
+	if (turn === undefined) return selected;
+	if (!turn || typeof turn !== "object" || Array.isArray(turn))
+		throw new Error("Invalid Codex turn model metadata");
+	if (!("model" in turn) || turn.model === null) return selected;
+	const model = turn.model;
+	if (
+		typeof model !== "string" ||
+		!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(model)
+	)
+		throw new Error("Invalid Codex turn model ID");
+	if (selected.model !== undefined && selected.model !== model)
+		throw new Error(
+			"Codex turn model conflicts with the supplied or bound model. Check the active model and server binding before retrying.",
+		);
+	if (selected.model !== undefined) return selected;
+	if (
+		selected.identitySource !== undefined &&
+		selected.identitySource !== "host"
+	)
+		throw new Error(
+			"Codex turn model requires host provenance when no explicit model is supplied.",
+		);
+	return { ...selected, model, identitySource: "host" };
+}
+
 function selectors(
 	options: McpOptions,
 	args: Selection,
@@ -332,10 +370,12 @@ export function createServer(options: McpOptions = {}): McpServer {
 	const resolved = (
 		via: "resolve" | "explain",
 		selected: ResolveOptions & { root: string },
-		ctx?: ServerContext,
+		ctx: ServerContext,
 	) => {
-		const result = resolveInstructions(selected);
-		recorder?.record(via, selected, result, client(ctx));
+		const caller = client(ctx);
+		const selection = codexSelection(selected, caller?.name, ctx);
+		const result = resolveInstructions(selection);
+		recorder?.record(via, selection, result, caller);
 		return result;
 	};
 	if (recorder && (options.model !== undefined || options.role !== undefined))
@@ -351,7 +391,11 @@ export function createServer(options: McpOptions = {}): McpServer {
 	// The SDK carries the request in-band (2026-07-28) or as roots/list (2025 eras).
 	const withProject =
 		<A extends { root?: string }>(
-			run: (args: A, workspace?: string, ctx?: ServerContext) => ToolResult,
+			run: (
+				args: A,
+				workspace: string | undefined,
+				ctx: ServerContext,
+			) => ToolResult,
 			onFailure?: string,
 		) =>
 		async (

@@ -93,9 +93,14 @@ function run(f, ...args) {
 
 // `roots`: directories the client offers as workspace roots (declares the capability).
 // `era: "modern"` pins protocol 2026-07-28; the default is the 2025 handshake.
-async function connect(f, args = [], cwd = f.root, { roots, era } = {}) {
+async function connect(
+	f,
+	args = [],
+	cwd = f.root,
+	{ roots, era, clientName = "agent-profiles-test" } = {},
+) {
 	const client = new Client(
-		{ name: "agent-profiles-test", version: "1" },
+		{ name: clientName, version: "1" },
 		{
 			...(roots ? { capabilities: { roots: {} } } : {}),
 			...(era === "modern"
@@ -772,4 +777,104 @@ test("roots: --root and a root argument take precedence over workspace roots", a
 		arguments: { model: "example-model", root: other },
 	});
 	assert.ok(!viaArgument.isError, textOf(viaArgument));
+});
+
+test("Codex turn metadata routes each MCP call independently and stays out of the response", async (t) => {
+	const f = fixture(t);
+	const file = path.join(f.root, ".agent-profiles/agents.yaml");
+	writeFileSync(
+		file,
+		readFileSync(file, "utf8")
+			.replace("example-model:", "gpt-6.3-astra:")
+			.replace(
+				/models:\r?\n/,
+				"models:\n  gpt-6.2-astra:\n    profile: scaffolded\n",
+			),
+	);
+	const sessions = path.join(f.base, "sessions");
+	f.env.AGENT_PROFILES_SESSIONS = sessions;
+	const client = await connect(
+		f,
+		["--host", "codex", "--record-sessions"],
+		f.root,
+		{
+			era: "modern",
+			clientName: "codex-mcp-client",
+		},
+	);
+	const call = (name, model, args = {}) =>
+		client.callTool({
+			name,
+			arguments: args,
+			_meta: {
+				"x-codex-turn-metadata": {
+					model,
+					workspaces: { "private-workspace": {} },
+				},
+			},
+		});
+	const first = await call("explain", "gpt-6.2-astra");
+	assert.ok(!first.isError, textOf(first));
+	assert.equal(first.structuredContent.profile, "scaffolded");
+	assert.equal(first.structuredContent.identity.source, "host");
+	assert.doesNotMatch(JSON.stringify(first), /private-workspace/);
+	const second = await call("resolve", "gpt-6.3-astra");
+	assert.match(textOf(second), /Profile: autonomous \(model gpt-6\.3-astra/);
+	const fallback = await client.callTool({ name: "explain", arguments: {} });
+	assert.equal(fallback.structuredContent.identity.raw, null);
+	assert.equal(fallback.structuredContent.profile, "constrained");
+	const record = readFileSync(
+		path.join(
+			sessions,
+			readdirSync(sessions, { recursive: true }).find((file) =>
+				file.endsWith(".json"),
+			),
+		),
+		"utf8",
+	);
+	assert.doesNotMatch(record, /private-workspace|x-codex-turn-metadata/);
+	assert.deepEqual(
+		JSON.parse(record).resolutions.map((r) => r.model),
+		["gpt-6.2-astra", "gpt-6.3-astra", null],
+	);
+	const explicit = await call("explain", "gpt-6.3-astra", {
+		model: "gpt-6.3-astra",
+		identitySource: "user",
+	});
+	assert.equal(explicit.structuredContent.identity.source, "user");
+	for (const bad of [
+		await call("resolve", "gpt-6.2-astra", { model: "gpt-6.3-astra" }),
+		await call("explain", "bad\nmodel"),
+	]) {
+		assert.equal(bad.isError, true);
+		assert.match(textOf(bad), /Codex turn model/);
+		assert.doesNotMatch(
+			textOf(bad),
+			/private-workspace|# Agent Profiles context/,
+		);
+	}
+});
+test("Codex metadata cannot override a binding or route another client or host", async (t) => {
+	const f = fixture(t);
+	for (const [clientName, host, model] of [
+		["codex-mcp-client", "codex", "fixed"],
+		["other", "codex"],
+		["codex-mcp-client", "claude"],
+	]) {
+		const c = await connect(
+			f,
+			["--host", host, ...(model ? ["--model", model] : [])],
+			f.root,
+			{ clientName },
+		);
+		const r = await c.callTool({
+			name: "explain",
+			arguments: {},
+			_meta: { "x-codex-turn-metadata": { model: "example-model" } },
+		});
+		if (model) {
+			assert.equal(r.isError, true);
+			assert.match(textOf(r), /Codex turn model/);
+		} else assert.equal(r.structuredContent.identity.raw, null);
+	}
 });
