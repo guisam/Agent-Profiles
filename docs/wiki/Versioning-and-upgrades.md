@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.49.0 — GitHub upstream discovery (unreleased)
+
+Run `agent-profiles outdated --upstream` to compare tracked skills with
+GitHub before importing a new version. Plain `outdated` stays local.
+After publication, upgrade to `@guisam/agent-profiles@0.49.0`. No configuration
+or lock migration is required. Existing packages without a pinned source
+remain usable and appear as untracked when provenance is absent.
+
 ## 0.48.0 — Selective rollback (unreleased)
 
 Use `update` with `pin:<version>` to keep one selection fixed or `inherit`
