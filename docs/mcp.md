@@ -111,6 +111,11 @@ Errors are returned as tool errors with the same message the CLI prints. Each
 librarian tool (#58) returns the CLI's JSON as structured content and its text
 rendering as text.
 
+For [rollback](wiki/Skill-library.md#roll-back-a-skill), pass `pin:0.0.1` or
+`inherit` in `update_preview`'s `version` field. Relay `inheritedFrom`, the
+effective package and version, and the generated apply command. An unchanged
+version can still mean that future updates will follow a different rule.
+
 `update_preview` is how an agent previews a pin move, since the
 [deny rules](bootstrap.md#host-setup) refuse an agent's `update` command
 outright. To apply, show the user the preview; the user runs

@@ -1,5 +1,17 @@
 # Versioning and upgrades
 
+## 0.48.0 — Selective rollback (unreleased)
+
+Use `update` with `pin:<version>` to keep one selection fixed or `inherit`
+to remove its exact override. The preview identifies the inherited source
+and effective version, even if only the source changes. Both choices are
+available in the editable skill library and through MCP previews.
+
+After publication, upgrade to `@guisam/agent-profiles@0.48.0` and restart
+the MCP server and visualizer. Existing pins remain in place. No YAML
+migration is required. [Preview each rollback](Skill-library#roll-back-a-skill)
+before removing an override left by an earlier downgrade.
+
 ## 0.47.0 — Opt-in Gemini request hook (unreleased)
 
 The new `gemini-hook` command prints project settings for per-request model

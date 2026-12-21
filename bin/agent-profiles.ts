@@ -388,7 +388,7 @@ Commands:
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
   outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
-  update      Preview, then with --apply write, a move of one exact role × model × host pin
+  update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
               to another version, or (configuration v3) to @namespace/name@version
   gemini-hook --root <project> [--model <id>]  Print Gemini BeforeModel settings or check a request model
   claude-model    Read a Claude Code PreToolUse event on stdin for MCP model selection
@@ -701,7 +701,7 @@ Examples:
 		if (positionals.length !== (update ? 3 : 1))
 			throw new Error(
 				update
-					? "Usage: agent-profiles update <binding> <version|@namespace/name@version> --model <id> --role <id> --host <id> [--apply [--expect <previewDigest>]] [--require-evidence] [--root <directory>] [--store <directory>] [--json]"
+					? "Usage: agent-profiles update <binding> <version|@namespace/name@version|pin:version|inherit> --model <id> --role <id> --host <id> [--apply [--expect <previewDigest>]] [--require-evidence] [--root <directory>] [--store <directory>] [--json]"
 					: "Usage: agent-profiles outdated [--check] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] [--store <directory>] [--json]",
 			);
 		const allowed = [

@@ -185,6 +185,15 @@ test("a variant replaces a binding for one host × model × role through update"
 	// Every other selection keeps the default.
 	assert.equal(selected(f, { ...TUPLE, host: "codex" }), BASE);
 	assert.equal(selected(f, { role: "brainstormer" }), BASE);
+	const restore = { ...request, target: "inherit" };
+	const rollback = edit(f, { action: "preview-replace", ...restore });
+	assert.equal(rollback.after.package, BASE);
+	edit(f, {
+		action: "apply-replace",
+		...restore,
+		expect: rollback.previewDigest,
+	});
+	assert.equal(selected(f, TUPLE), BASE);
 });
 
 test("an unbound version is bound in the role's layer with its revision", (t) => {
@@ -292,7 +301,7 @@ test("the page offers a variant for the selected host × model × role and asks 
 	const [use] = page.node("library-rows").children[0].children[6].children;
 	assert.equal(
 		use.textContent,
-		"Use for brainstormer instead of brainstorming…",
+		"Pin for brainstormer instead of brainstorming…",
 	);
 	const before = fs.readFileSync(path.join(f.root, CONFIG), "utf8");
 	page.dialogs.answer = false;
@@ -300,7 +309,7 @@ test("the page offers a variant for the selected host × model × role and asks 
 	const message = page.dialogs.messages.at(-1);
 	assert.match(
 		message,
-		/Replace brainstorming for brainstormer × model-a × claude\?/,
+		/Pin brainstorming for brainstormer × model-a × claude\?/,
 	);
 	assert.match(message, /Now: @demo\/brainstorming@1\.0\.0/);
 	assert.match(message, /New: @demo\/brainstorming-sonnet@0\.1\.0/);
@@ -311,10 +320,16 @@ test("the page offers a variant for the selected host × model × role and asks 
 	await use.listeners.click();
 	assert.match(
 		page.text("notice"),
-		/brainstorming now selects @demo\/brainstorming-sonnet@0\.1\.0/,
+		/brainstorming now pins @demo\/brainstorming-sonnet@0\.1\.0/,
 	);
 	assert.equal(selected(f, TUPLE), SONNET);
 	assert.equal(selected(f, { role: "brainstormer" }), BASE);
+
+	const restore = page.node("library-rows").children[0].children[6].children[1];
+	assert.equal(restore.textContent, "Restore inheritance for brainstorming…");
+	await restore.listeners.click();
+	assert.match(page.dialogs.messages.at(-1), /inherit from binding-default/);
+	assert.equal(selected(f, TUPLE), BASE);
 
 	// An unbound variant in a role without the skill is bound and added.
 	page.node("role").value = "worker";

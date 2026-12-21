@@ -715,7 +715,7 @@ export function createServer(options: McpOptions = {}): McpServer {
 					.string()
 					.min(1)
 					.describe(
-						"An exact version of the package the tuple selects now (such as 1.2.0), or @namespace/name@version to move to that package.",
+						"An exact version of the package the tuple selects now (such as 1.2.0), or @namespace/name@version to move to that package. Prefix with pin: to force an exact override even at the inherited version. Use inherit to remove only this exact override and preview the fallback.",
 					),
 				model: z.string().min(1),
 				role: z.string().min(1),

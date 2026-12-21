@@ -652,7 +652,7 @@ function showError(error, status) {
  * update's preview and guarded apply.
  * @param {any} entry @param {string} skill
  */
-async function replaceVariant(entry, skill) {
+async function replaceVariant(entry, skill, inherit = false) {
 	const roleId = role.value;
 	if (!host.value || !model.value) {
 		byId("status").textContent =
@@ -661,7 +661,7 @@ async function replaceVariant(entry, skill) {
 	}
 	const request = {
 		binding: `skills.${skill}`,
-		target: `${entry.name}@${entry.version}`,
+		target: inherit ? "inherit" : `pin:${entry.name}@${entry.version}`,
 		assignment: { role: roleId, model: model.value, host: host.value },
 	};
 	let plan;
@@ -687,7 +687,9 @@ async function replaceVariant(entry, skill) {
 		return;
 	}
 	const message = [
-		`Replace ${skill} for ${tuple}?`,
+		inherit
+			? `Restore inheritance for ${skill} on ${tuple}?`
+			: `Pin ${skill} for ${tuple}?`,
 		"",
 		`Now: ${plan.before.package}@${plan.before.version}`,
 		`New: ${plan.after.package}@${plan.after.version}`,
@@ -709,7 +711,7 @@ async function replaceVariant(entry, skill) {
 	}
 	return editConfig(
 		{ action: "apply-replace", ...request, expect: plan.previewDigest },
-		`${skill} now selects ${request.target} for ${tuple}`,
+		`${skill} now ${inherit ? "inherits" : "pins"} ${plan.after.package}@${plan.after.version} for ${tuple}`,
 	);
 }
 
@@ -788,11 +790,16 @@ function addCell(entry) {
 	if (variant && entry.kind === "package" && packageSkills.includes(variant)) {
 		const button = element(
 			"button",
-			`Use for ${role.value} instead of ${variant}…`,
+			`Pin for ${role.value} instead of ${variant}…`,
 		);
 		/** @type {HTMLButtonElement} */ (button).type = "button";
 		button.addEventListener("click", () => replaceVariant(entry, variant));
-		cell.append(button);
+		const restore = element("button", `Restore inheritance for ${variant}…`);
+		/** @type {HTMLButtonElement} */ (restore).type = "button";
+		restore.addEventListener("click", () =>
+			replaceVariant(entry, variant, true),
+		);
+		cell.append(button, restore);
 		return cell;
 	}
 	for (const list of ["required", "available"]) {

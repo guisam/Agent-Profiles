@@ -302,6 +302,38 @@ once before its callers, and refuses cycles, missing bindings, native-only
 delivery and blocked pairs. These links do not grant tool or subagent
 permissions. Host-native discovery remains independent.
 
+### Roll back a skill
+
+In 0.48.0 or later, choose what should happen the next time a shared version changes.
+
+- **Pin a version** to keep using a known release for one role, model and host.
+  Choose the previous version from your earlier preview or project history.
+  Use `pin:` even if the shared version currently matches. Configuration v3
+  also accepts `pin:@namespace/name@version` to return from another package.
+- **Restore inheritance** to follow the most specific remaining rule or the
+  binding default. This may select a different package or the same version.
+  It removes only this binding from the exact rule and prunes empty rules.
+  If no exact override exists, AP refuses to remove a broader rule.
+
+For example, preview **one** of these alternatives for the helper used by
+`grill-me`. Substitute your own binding, installed version and selectors.
+
+```sh
+agent-profiles update skills.grilling pin:0.0.1 --role planner --model gpt-6.3-astra --host codex
+agent-profiles update skills.grilling inherit --role planner --model gpt-6.3-astra --host codex
+```
+
+Review the source rule, selected release, evidence, approval and content diff.
+Run the printed `--apply --expect` command for your choice. If the preview
+is stale, preview again. Resolve `grill-me` again in a fresh session to
+verify the loaded helper version and digest. Previously delivered instructions
+can remain in a running conversation.
+
+In the editable library, select the host, model and role. Choose **Pin** on
+the desired release or **Restore inheritance** for the binding. Review the
+effective version in the confirmation before accepting. Existing bare version
+commands still leave an already selected version alone.
+
 ### Resolve skills in Claude Code MCP
 
 For automatic model selection, keep the server name `agent-profiles`, bind
