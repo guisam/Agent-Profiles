@@ -470,3 +470,84 @@ test("CLI: outdated and update print text and JSON and validate options", (t) =>
 		assert.match(result.stderr, message, args.join(" "));
 	}
 });
+
+test("pinning the old version stays fixed until inheritance is restored, even at identical versions", (t) => {
+	const f = v2(t);
+	const file = path.join(f.root, ".agent-profiles/agents.yaml");
+	const input = {
+		root: f.root,
+		storeRoot: f.store,
+		binding: BINDING,
+		assignment: SMALL,
+	};
+	const move = (version) => {
+		const preview = previewUpdate({ ...input, version });
+		assert.equal(preview.status, "preview");
+		return applyUpdate({ ...input, version, expect: preview.previewDigest });
+	};
+	const setDefault = (version) => {
+		const config = parse(fs.readFileSync(file, "utf8"));
+		config.skills["security-review"].version = version;
+		put(file, stringify(config));
+		installDependencies({ root: f.root, storeRoot: f.store });
+	};
+	move("3.0.0");
+	move("pin:1.0.0");
+	setDefault("2.0.0");
+	assert.equal(selectedVersion(f, SMALL), "1.0.0");
+	const restore = { ...input, version: "inherit" };
+	const before = tree(f.root);
+	const preview = previewUpdate(restore);
+	assert.deepEqual(tree(f.root), before);
+	assert.equal(preview.after.version, "2.0.0");
+	assert.equal(preview.inheritedFrom, "binding-default");
+	assert.match(preview.applyCommand, / inherit /);
+	setDefault("1.0.0");
+	assert.throws(
+		() => applyUpdate({ ...restore, expect: preview.previewDigest }),
+		/changed since the preview/,
+	);
+	const restored = move("inherit");
+	assert.equal(restored.edits[0].action, "remove-rule");
+	assert.deepEqual(
+		Object.keys(parse(fs.readFileSync(file, "utf8")).assignments),
+		["large-review"],
+	);
+	setDefault("3.0.0");
+	assert.equal(selectedVersion(f, SMALL), "3.0.0");
+	assert.equal(selectedVersion(f, LARGE), "2.0.0");
+	assert.throws(
+		() => previewUpdate({ ...restore, assignment: LARGE }),
+		/already inheriting/,
+	);
+	move("pin:2.0.0");
+	assert.equal(move("inherit").after.version, "3.0.0");
+});
+
+test("restore one binding in a shared exact rule and fall back to the broader model rule", (t) => {
+	const f = v2(t);
+	const file = path.join(f.root, ".agent-profiles/agents.yaml");
+	const config = parse(fs.readFileSync(file, "utf8"));
+	config.skills.other = { ...config.skills["security-review"] };
+	config.roles.reviewer.skills.available = ["other"];
+	config.assignments.exact = {
+		when: LARGE,
+		versions: { [BINDING]: "3.0.0", "skills.other": "2.0.0" },
+	};
+	put(file, stringify(config));
+	installDependencies({ root: f.root, storeRoot: f.store });
+	const result = applyUpdate({
+		root: f.root,
+		storeRoot: f.store,
+		binding: BINDING,
+		assignment: LARGE,
+		version: "inherit",
+	});
+	assert.equal(result.inheritedFrom, "large-review");
+	assert.equal(result.edits[0].action, "remove-binding");
+	assert.equal(selectedVersion(f, LARGE), "2.0.0");
+	assert.deepEqual(
+		parse(fs.readFileSync(file, "utf8")).assignments.exact.versions,
+		{ "skills.other": "2.0.0" },
+	);
+});

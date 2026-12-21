@@ -5,7 +5,9 @@
 // layer's lock and stamps. #97: an adapter's bindings update in the adapter; the
 // project's in the project; neither writes the other. #98: a project edit with an
 // adapter leaves the adapter lock stale, so it records no stamp.
+
 import { createHash } from "node:crypto";
+import { isMap } from "yaml";
 import { LOCAL_REFERENCE, type Sources } from "./adapter.ts";
 import {
 	type ApprovalStatus,
@@ -341,7 +343,7 @@ type UpdateInput = {
 	root: string;
 	storeRoot?: string;
 	binding: string;
-	/** The target: an exact version of the selected package, or `@namespace/name@version` (#89). */
+	/** An exact target, pin:<target> to force an override, or inherit to remove it. */
 	version: string;
 	assignment: { role: string; model: string; host: string };
 	requireEvidence?: boolean;
@@ -451,8 +453,12 @@ function planUpdate(input: UpdateInput) {
 				`update: --${key} is required (update targets one exact tuple)`,
 			);
 	// #91: validate the target before any configuration or library read.
-	const parsedTarget = parseUpdateTarget(input.version);
-	const version = parsedTarget.version;
+	const inherit = input.version === "inherit";
+	const pin =
+		typeof input.version === "string" && input.version.startsWith("pin:");
+	const parsedTarget = inherit
+		? null
+		: parseUpdateTarget(pin ? input.version.slice(4) : input.version);
 	const validated = validateConfiguration({ root: input.root });
 	const root = validated.repository;
 	const v3 = validated.config.get("version") === 3;
@@ -496,15 +502,85 @@ function planUpdate(input: UpdateInput) {
 		targetSelections.get(PROFILE_KEY)?.name ?? ""
 	).replace(/^profile /, "");
 	const declaredModel =
-		canonicalModel === null && layer === "project"
+		!inherit && canonicalModel === null && layer === "project"
 			? { model: assignment.model, profile: currentProfile }
 			: null;
 	const ruleAssignment = {
 		...assignment,
 		model: canonicalModel ?? assignment.model,
 	};
-	// #89: the target package; a bare version stays within the selected package.
-	const name = parsedTarget.name ?? current.name;
+	// Identify the owning rule before resolving the fallback for an unpin.
+	const rule = exactRule(current, ruleAssignment, "update");
+	const assignments = validated.config.get("assignments") as
+		| Map<string, Map<string, unknown>>
+		| undefined;
+	// Composition keeps assignments with their binding's layer; refuse anything else.
+	const ruleLayer = layerOf(validated.adapterSources, binding, rule.id);
+	if (rule.action === "replace" && ruleLayer !== layer)
+		throw new Error(
+			`update: ${binding} belongs to the ${layer} but assignments.${rule.id} belongs to the ${ruleLayer}; an update edits one layer only; nothing was written`,
+		);
+	const editBytes = (
+		layer === "adapter" ? adapterConfigBytes : configBytes
+	) as Buffer;
+	const document = parseYamlDocument(editBytes.toString("utf8"));
+	const existing = rule.action === "replace" ? assignments?.get(rule.id) : null;
+	const style =
+		v3 ||
+		(existing?.get("bindings") as Map<string, unknown> | undefined)?.has(
+			binding,
+		)
+			? "bindings"
+			: "versions";
+
+	const compose = (bytes: Buffer) => {
+		const parsed = parseYaml(bytes.toString("utf8"));
+		// With an adapter, the edited layer composes with the other layer's current file.
+		const composition: Composition = !adapter
+			? { configuration: parsed }
+			: layer === "adapter"
+				? {
+						configuration: parseYaml(configBytes.toString("utf8")),
+						adapterConfiguration: parsed,
+					}
+				: {
+						configuration: parsed,
+						adapterConfiguration: parseYaml(
+							(adapterConfigBytes as Buffer).toString("utf8"),
+						),
+					};
+
+		return { parsed, composition };
+	};
+	let inherited: Selection | undefined;
+	let removeRule = false;
+	if (inherit) {
+		if (rule.action !== "replace")
+			throw new Error(
+				`update: no exact override to remove; already inheriting from ${current.selectedBy}`,
+			);
+		// A rule may also pin unrelated bindings. Prune only empty containers.
+		const key = ["assignments", rule.id, style];
+		if (!document.deleteIn([...key, binding]))
+			throw new Error("update: exact binding not found in its owning layer");
+		for (const path of [key, ["assignments", rule.id], ["assignments"]]) {
+			const map = document.getIn(path);
+			if (!isMap(map)) break;
+			if (path.length === 2) {
+				if (map.has("versions") || map.has("bindings")) break;
+				removeRule = true;
+			} else if (map.items.length) break;
+			document.deleteIn(path);
+		}
+		// Ask the resolver which broader rule wins before computing evidence, trust and the diff.
+		const { composition } = compose(Buffer.from(document.toString()));
+		inherited = selections(root, storeRoot, target, composition).get(binding);
+		if (!inherited || inherited.selectedBy === rule.id)
+			throw new Error(`update: no valid inherited selection for ${binding}`);
+	}
+	const name = inherited?.name ?? parsedTarget?.name ?? current.name;
+	const version = inherited?.version ?? parsedTarget?.version;
+	if (!version) throw new Error("update: missing target version");
 	const crossPackage = name !== current.name;
 	const configurationVersion = validated.config.get("version") as number;
 	if (crossPackage && !v3)
@@ -515,6 +591,10 @@ function planUpdate(input: UpdateInput) {
 	if ("error" in found)
 		throw new Error(
 			`update: ${name}@${version} is not verified: ${found.error}`,
+		);
+	if (v3 && inherited && inherited.revisionDigest !== found.revisionDigest)
+		throw new Error(
+			"update: inherited revision differs from the library label",
 		);
 	if (v3 && found.revisionDigest === null)
 		throw new Error(
@@ -614,6 +694,7 @@ function planUpdate(input: UpdateInput) {
 			: []),
 	];
 	const base = {
+		...(inherited ? { inheritedFrom: inherited.selectedBy } : {}),
 		root,
 		/** #97: the layer that owns the binding and receives every edit. */
 		layer,
@@ -657,6 +738,8 @@ function planUpdate(input: UpdateInput) {
 		evidence,
 	};
 	if (
+		!inherit &&
+		(!pin || rule.action === "replace") &&
 		samePackageVersion &&
 		(!v3 || current.revisionDigest === found.revisionDigest)
 	)
@@ -676,24 +759,10 @@ function planUpdate(input: UpdateInput) {
 		throw new Error(
 			`update: --require-evidence: ${name}@${version} has no promoted evidence for ${assignment.role} × ${assignment.model} × ${assignment.host}`,
 		);
-	const rule = exactRule(current, ruleAssignment, "update");
-	const assignments = validated.config.get("assignments") as
-		| Map<string, Map<string, unknown>>
-		| undefined;
 	if (rule.action === "add" && assignments?.has(rule.id))
 		throw new Error(
 			`update: assignments.${rule.id} already exists for another selector; nothing was written`,
 		);
-	// Composition keeps assignments with their binding's layer; refuse anything else.
-	const ruleLayer = layerOf(validated.adapterSources, binding, rule.id);
-	if (rule.action === "replace" && ruleLayer !== layer)
-		throw new Error(
-			`update: ${binding} belongs to the ${layer} but assignments.${rule.id} belongs to the ${ruleLayer}; an update edits one layer only; nothing was written`,
-		);
-	const editBytes = (
-		layer === "adapter" ? adapterConfigBytes : configBytes
-	) as Buffer;
-	const document = parseYamlDocument(editBytes.toString("utf8"));
 	if (declaredModel)
 		document.setIn(
 			["models", declaredModel.model],
@@ -703,45 +772,25 @@ function planUpdate(input: UpdateInput) {
 	const source = v3
 		? { package: name, version, revision: found.revisionDigest }
 		: null;
-	const existing = rule.action === "replace" ? assignments?.get(rule.id) : null;
-	const style =
-		v3 ||
-		(existing?.get("bindings") as Map<string, unknown> | undefined)?.has(
-			binding,
-		)
-			? "bindings"
-			: "versions";
-	if (rule.action === "replace")
-		document.setIn(
-			["assignments", rule.id, style, binding],
-			style === "bindings"
-				? document.createNode(source ?? { package: name, version })
-				: version,
-		);
-	else
-		document.setIn(
-			["assignments", rule.id],
-			document.createNode({
-				when: rule.when,
-				[style]: { [binding]: style === "bindings" ? source : version },
-			}),
-		);
+	if (!inherit) {
+		if (rule.action === "replace")
+			document.setIn(
+				["assignments", rule.id, style, binding],
+				style === "bindings"
+					? document.createNode(source ?? { package: name, version })
+					: version,
+			);
+		else
+			document.setIn(
+				["assignments", rule.id],
+				document.createNode({
+					when: rule.when,
+					[style]: { [binding]: style === "bindings" ? source : version },
+				}),
+			);
+	}
 	const nextConfig = Buffer.from(document.toString());
-	const parsed = parseYaml(nextConfig.toString("utf8"));
-	// With an adapter, the edited layer composes with the other layer's current file.
-	const composition: Composition = !adapter
-		? { configuration: parsed }
-		: layer === "adapter"
-			? {
-					configuration: parseYaml(configBytes.toString("utf8")),
-					adapterConfiguration: parsed,
-				}
-			: {
-					configuration: parsed,
-					adapterConfiguration: parseYaml(
-						(adapterConfigBytes as Buffer).toString("utf8"),
-					),
-				};
+	const { parsed, composition } = compose(nextConfig);
 	try {
 		// A project edit must also stand alone: the committed configuration works without the adapter.
 		if (adapter && layer === "project")
@@ -784,6 +833,7 @@ function planUpdate(input: UpdateInput) {
 			const a = selected.get(id);
 			const b = next.get(id);
 			if (
+				((inherit || pin) && a?.selectedBy !== b?.selectedBy) ||
 				a?.version !== b?.version ||
 				a?.revisionDigest !== b?.revisionDigest ||
 				a?.name !== b?.name
@@ -817,11 +867,16 @@ function planUpdate(input: UpdateInput) {
 			layer,
 			file,
 			path: `assignments.${rule.id}`,
-			action:
-				rule.action === "replace"
+			action: inherit
+				? removeRule
+					? ("remove-rule" as const)
+					: ("remove-binding" as const)
+				: rule.action === "replace"
 					? ("replace-binding" as const)
 					: ("add-rule" as const),
-			description: `${rule.action === "replace" ? "replace the binding in" : "add rule"} assignments.${rule.id}`,
+			description: inherited
+				? `remove ${removeRule ? "rule" : `${binding} from`} assignments.${rule.id} and inherit from ${inherited.selectedBy}`
+				: `${rule.action === "replace" ? "replace the binding in" : "add rule"} assignments.${rule.id}`,
 		},
 		...(declaredModel
 			? [
@@ -837,8 +892,9 @@ function planUpdate(input: UpdateInput) {
 	];
 	return {
 		...base,
+		...(pin ? { explicitPin: true } : {}),
 		status: "preview" as const,
-		rule,
+		rule: inherit ? { ...rule, action: "remove" as const } : rule,
 		edits,
 		changed,
 		inputs: [
@@ -979,6 +1035,9 @@ export function formatUpdate(
 		`${result.status === "updated" ? "Updated" : "Preview (nothing written)"}: ${result.binding} for ${who}`,
 		// #89: a move to another package names both identities in full.
 		`  ${result.before.package}@${result.before.version} → ${result.before.package === result.after.package ? "" : `${result.after.package}@`}${result.after.version}${result.after.revision ? ` (revision ${result.after.revision})` : ""}`,
+		...("explicitPin" in result
+			? ["  Pin this selection independently of future default changes."]
+			: []),
 		// #97: with an adapter, name the layer and the file every edit goes to.
 		`  ${result.status === "updated" ? "Edited" : "Edits to"} ${result.adapter ? `the ${result.layer} layer, ${result.edits[0]?.file}` : "agents.yaml"} (${result.edits.length}):`,
 		...result.edits.map((edit) => `    - ${edit.description}`),

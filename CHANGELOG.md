@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.48.0 — Selective rollback (unreleased)
+
+Use `update` with `pin:<version>` to keep one selection fixed or `inherit`
+to remove its exact override. The preview identifies the inherited source
+and effective version, even if only the source changes. Both choices are
+available in the editable skill library and through MCP previews.
+
 ## 0.47.0 — Opt-in Gemini request hook (unreleased)
 
 The new `gemini-hook` command prints project settings for per-request model
