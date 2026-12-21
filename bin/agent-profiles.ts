@@ -457,6 +457,8 @@ Library (local unless you explicitly use github):
   library evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>]
                                                Retained evaluations per role × model × host;
                                                with a filter, lists untested versions too
+  library import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>]
+                                               Review GitHub changes or import into the local library
   library publish <directory>                  Import a package directory, identity from package.yaml
 
 MCP service (stdio; stdout carries the protocol):
@@ -818,12 +820,13 @@ Examples:
 				count: 3,
 				options: ["store", "json", "root", "model", "role", "host"],
 			},
+			import: { count: 4, options: ["store", "json", "apply", "expect"] },
 			publish: { count: 3, options: ["store", "json"] },
 		};
 		const shape = Object.hasOwn(shapes, action) ? shapes[action] : undefined;
 		if (!shape || positionals.length !== shape.count)
 			throw new Error(
-				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | publish <directory> [--store <directory>] [--json]",
+				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>] | publish <directory> [--store <directory>] [--json]",
 			);
 		for (const option of seen)
 			if (!shape.options.includes(option))
@@ -860,6 +863,24 @@ Examples:
 		} else if (action === "search") {
 			const result = searchLibrary({ storeRoot, text: positionals[2] });
 			print(result, () => formatLibrary(result));
+		} else if (action === "import") {
+			const { importUpstream, formatImport } = await import(
+				"../src/upstream-import.ts"
+			);
+			const result = await importUpstream({
+				spec: positionals[2],
+				version: positionals[3],
+				storeRoot,
+				apply: values.apply,
+				expect: values.expect,
+				confirm: () =>
+					confirmWithoutKey(
+						undefined,
+						"library import",
+						() => `${positionals[2]} → ${positionals[3]}`,
+					),
+			});
+			print(result, () => formatImport(result));
 		} else if (action === "approve") {
 			const spec = positionals[2];
 			const split = spec.lastIndexOf("@");

@@ -318,7 +318,31 @@ export async function githubTree(
 	const files = new Map(tree.data.tree.map((item) => [item.path, item]));
 	if (files.size !== tree.data.tree.length)
 		throw new Error("Duplicate GitHub tree paths");
-	return { revision, files, get };
+	async function blob(item: Item) {
+		validatePath(item.path);
+		if (
+			item.type !== "blob" ||
+			!["100644", "100755"].includes(item.mode) ||
+			item.size === undefined ||
+			item.size > 1024 * 1024
+		)
+			throw new Error(
+				"Expected regular GitHub files up to 1 MiB. Links and submodules are unsupported.",
+			);
+		const bytes = await get(
+			`https://raw.githubusercontent.com/${repository}/${revision}/${item.path}`,
+			item.size,
+			"application/octet-stream",
+		);
+		const id = createHash("sha1")
+			.update(`blob ${bytes.length}\0`)
+			.update(bytes)
+			.digest("hex");
+		if (id !== item.sha || bytes.length !== item.size)
+			throw new Error("GitHub blob does not match pinned tree");
+		return bytes;
+	}
+	return { revision, files, blob };
 }
 export async function githubSkills(
 	source: string,
@@ -327,7 +351,7 @@ export async function githubSkills(
 	request: typeof fetch = githubRequest,
 	batch = new GithubBatch(),
 ) {
-	const { repository, repo, host, name } = githubIdentity(source);
+	const { repo, host, name } = githubIdentity(source);
 	if (directory !== undefined) {
 		if (query !== undefined) throw new Error("Choose --path or --query");
 		validatePath(directory);
@@ -335,36 +359,12 @@ export async function githubSkills(
 
 	const controller = new AbortController();
 	try {
-		const { revision, files, get } = await githubTree(
+		const { revision, files, blob } = await githubTree(
 			source,
 			request,
 			batch,
 			controller.signal,
 		);
-		async function blob(item: Item) {
-			validatePath(item.path);
-			if (
-				item.type !== "blob" ||
-				!["100644", "100755"].includes(item.mode) ||
-				item.size === undefined ||
-				item.size > 1024 * 1024
-			)
-				throw new Error(
-					"Expected regular GitHub files up to 1 MiB. Links and submodules are unsupported.",
-				);
-			const bytes = await get(
-				`https://raw.githubusercontent.com/${repository}/${revision}/${item.path}`,
-				item.size,
-				"application/octet-stream",
-			);
-			const id = createHash("sha1")
-				.update(`blob ${bytes.length}\0`)
-				.update(bytes)
-				.digest("hex");
-			if (id !== item.sha || bytes.length !== item.size)
-				throw new Error("GitHub blob does not match pinned tree");
-			return bytes;
-		}
 		const index = files.get(catalog) ?? files.get(plugin);
 		let paths: string[] | undefined;
 		if (!host && index) {

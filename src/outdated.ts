@@ -62,7 +62,7 @@ export type Tuple = { role: string; model: string; host: string | null };
 export type OutdatedFilter = { model?: string; role?: string; host?: string };
 
 const versionKey = (version: string) => version.split(".").map(Number);
-function compareVersions(a: string, b: string) {
+export function compareVersions(a: string, b: string) {
 	const [x, y] = [versionKey(a), versionKey(b)];
 	for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
 	return 0;
