@@ -50,7 +50,10 @@ async function run() {
 	}
 	const payload = process.argv[2];
 	const { root } = JSON.parse(Buffer.from(payload, "base64url").toString());
-	if (realpathSync(event.cwd) !== root || realpathSync(process.cwd()) !== root)
+	if (
+		realpathSync.native(event.cwd) !== root ||
+		realpathSync.native(process.cwd()) !== root
+	)
 		return deny("Project mismatch.");
 	const { model, messages } = event.llm_request ?? {};
 	if (

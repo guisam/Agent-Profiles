@@ -55,7 +55,7 @@ function resolveRequest(options: Options, model: string) {
 }
 
 export function geminiHook(options: Options, model?: string) {
-	const root = realpathSync(options.root);
+	const root = realpathSync.native(options.root);
 	const config = {
 		...options,
 		root,
@@ -79,7 +79,7 @@ export function geminiHook(options: Options, model?: string) {
 			})),
 		};
 	}
-	const launcher = realpathSync(
+	const launcher = realpathSync.native(
 		fileURLToPath(
 			new URL(
 				import.meta.url.endsWith(".ts")

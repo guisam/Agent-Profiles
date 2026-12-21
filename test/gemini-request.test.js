@@ -106,7 +106,17 @@ test("Gemini denies failed requests without prompt disclosure and blocks replay 
 		assert.equal(reply.decision, "deny");
 		assert.doesNotMatch(JSON.stringify(reply), /private query|private-path/);
 	}
-	assert.ok(invoke("example-model", "fresh").hookSpecificOutput);
+	// PowerShell may return the same Windows drive with different casing.
+	const cwd =
+		process.platform === "win32"
+			? root.replace(/^[a-z]/i, (drive) =>
+					drive === drive.toUpperCase()
+						? drive.toLowerCase()
+						: drive.toUpperCase(),
+				)
+			: root;
+	const fresh = invoke("example-model", "fresh", cwd);
+	assert.ok(fresh.hookSpecificOutput, JSON.stringify(fresh));
 	const dir = path.join(home, ".agent-profiles/blocked-gemini-sessions");
 	for (const name of fs.readdirSync(dir)) {
 		assert.match(name, /^[a-f0-9]{64}$/);
