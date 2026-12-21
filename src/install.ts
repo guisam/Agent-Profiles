@@ -288,6 +288,7 @@ function permissionChange(
 	adapter: Integration,
 	add: boolean,
 	owned: string[] = [],
+	mcp = false,
 ): (FileChange & { added: string[] }) | null {
 	// Callers pass only adapters that declare permission rules.
 	if (!adapter.permissions) return null;
@@ -336,6 +337,7 @@ function permissionChange(
 	// Managed hooks live in the same file, so they change in the same write (#49).
 	for (const hook of adapter.hooks ?? []) {
 		const marker = hookMarker(hook);
+		if (hook.mcpOnly && !mcp && !owned.includes(marker)) continue;
 		const hooks = next.hooks ?? {};
 		if (typeof hooks !== "object" || Array.isArray(hooks))
 			throw new Error(`${file}: hooks must be an object`);
@@ -350,7 +352,8 @@ function permissionChange(
 				Array.isArray(entry.hooks) &&
 				entry.hooks.some(ours),
 		);
-		if (add && !present) {
+		const wanted = add && (!hook.mcpOnly || mcp);
+		if (wanted && !present) {
 			hooks[hook.event] = [
 				...entries,
 				{
@@ -361,21 +364,18 @@ function permissionChange(
 			next.hooks = hooks;
 			added.push(marker);
 			changed = true;
-		} else if (!add && present && owned.includes(marker)) {
+		} else if (!wanted && present && owned.includes(marker)) {
 			// Remove only the exact owned hook; drop containers it leaves empty.
-			const kept = entries
-				.map((entry: Untyped) =>
-					entry?.matcher === hook.matcher && Array.isArray(entry.hooks)
-						? {
-								...entry,
-								hooks: entry.hooks.filter((item: Untyped) => !ours(item)),
-							}
-						: entry,
+			const kept = entries.flatMap((entry: Untyped) => {
+				if (
+					entry?.matcher !== hook.matcher ||
+					!Array.isArray(entry.hooks) ||
+					!entry.hooks.some(ours)
 				)
-				.filter(
-					(entry: Untyped) =>
-						!Array.isArray(entry?.hooks) || entry.hooks.length,
-				);
+					return [entry];
+				const remaining = entry.hooks.filter((item: Untyped) => !ours(item));
+				return remaining.length ? [{ ...entry, hooks: remaining }] : [];
+			});
 			if (kept.length) hooks[hook.event] = kept;
 			else delete hooks[hook.event];
 			if (Object.keys(hooks).length) next.hooks = hooks;
@@ -582,6 +582,7 @@ export function doctor(
 					`${agent.name}: ${missingDeny.length} deny rule${missingDeny.length === 1 ? "" : "s"} for library-changing commands ${missingDeny.length === 1 ? "is" : "are"} missing from ${adapter.permissions?.file}; run init to add them`,
 				);
 			for (const hook of adapter.hooks ?? []) {
+				if (hook.mcpOnly && !agent.mcp) continue;
 				const entries = settings?.hooks?.[hook.event];
 				const present =
 					Array.isArray(entries) &&
@@ -596,7 +597,7 @@ export function doctor(
 					);
 				if (!present)
 					notes.push(
-						`${agent.name}: the ${hook.event} (${hook.matcher}) update-notice hook is not installed; run init to add it`,
+						`${agent.name}: the ${hook.event} (${hook.matcher}) ${hook.mcpOnly ? "model identification" : "update-notice"} hook is not installed; run init to add it`,
 					);
 			}
 		} catch {
@@ -784,7 +785,19 @@ export function install({
 		const ownership = permissionOwnership(root);
 		for (const agent of permissionAgents) {
 			const adapter = adapterFor(agent.id);
-			const change = permissionChange(root, adapter, true);
+			const useMcp =
+				(selected.some((item) => item.id === agent.id) ? mcp : undefined) ??
+				agent.mcp;
+			const owned = ownership.hosts[adapter.id] ?? [];
+			const change = permissionChange(root, adapter, true, owned, useMcp);
+			if (!useMcp && owned.length) {
+				const disabled = (adapter.hooks ?? [])
+					.filter((h) => h.mcpOnly)
+					.map(hookMarker);
+				ownership.hosts[adapter.id] = owned.filter(
+					(marker) => !disabled.includes(marker),
+				);
+			}
 			if (change) {
 				changes.push(change);
 				ownership.hosts[adapter.id] = [

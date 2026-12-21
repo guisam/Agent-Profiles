@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.46.0 — Claude Code model identification (unreleased)
+
+Claude MCP projects can use the model Claude Code reports on each `resolve` and `explain` call. The hook denies conflicting model arguments and leaves normal tool permissions in place.
+
 ## 0.45.0 — Codex model identification (unreleased)
 
 MCP `resolve` and `explain` use Codex turn metadata when available. Conflicting model IDs stop resolution.

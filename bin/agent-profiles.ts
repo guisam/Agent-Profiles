@@ -36,6 +36,7 @@ const ADAPTER_COMMANDS = [
 	"resolve",
 	"install",
 	"doctor",
+	"claude-model",
 	"notice",
 	"library",
 	"source",
@@ -388,6 +389,7 @@ Commands:
   outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
   update      Preview, then with --apply write, a move of one exact role × model × host pin
               to another version, or (configuration v3) to @namespace/name@version
+  claude-model    Read a Claude Code PreToolUse event on stdin for MCP model selection
   notice      The once-a-day update notice; --hook claude for the SessionStart hook
   migrate     Develop isolated migration workspaces and review evidence-linked proposals
   revision    Adopt metadata for an existing immutable legacy release
@@ -551,6 +553,11 @@ Examples:
 			recordSessions: values["record-sessions"] === true,
 			skillsExtension: values["skills-extension"] === true,
 		});
+	} else if (command === "claude-model") {
+		if (positionals.length !== 1 || seen.size || stdin.isTTY)
+			throw new Error("Usage: agent-profiles claude-model < event.json");
+		const { readClaudeModelHook } = await import("../src/claude-model.ts");
+		console.log(JSON.stringify(await readClaudeModelHook()));
 	} else if (command === "notice") {
 		// Session-start notice. With --hook claude it never fails and prints only a
 		// SessionStart hook's user-facing systemMessage (or nothing).
@@ -994,7 +1001,7 @@ Examples:
 			].includes(command)
 		)
 			throw new Error(
-				"Choose one command: inspect, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, mcp, sessions",
+				"Choose one command: inspect, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, claude-model, mcp, sessions",
 			);
 		if (values.package !== undefined && command !== "init")
 			throw new Error("--package is only supported by init");
