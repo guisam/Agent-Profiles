@@ -66,6 +66,19 @@ export function mcpSetup(host: string): McpSetup {
 					2,
 				),
 			};
+		case "gemini":
+			return {
+				host,
+				file: ".gemini/settings.json",
+				snippet: JSON.stringify(
+					{
+						mcpServers: { [MCP_SERVER]: { command: "npx", args: args(host) } },
+					},
+					null,
+					2,
+				),
+				caveat: "Gemini CLI must trust the workspace to load project settings",
+			};
 		case "hermes":
 			return {
 				host,

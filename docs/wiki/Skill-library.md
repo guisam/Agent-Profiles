@@ -300,8 +300,43 @@ Each linked skill must be a packaged instruction-delivery skill available
 to that role. The resolver follows transitive links, emits each binding
 once before its callers, and refuses cycles, missing bindings, native-only
 delivery and blocked pairs. These links do not grant tool or subagent
-permissions. Host-native discovery remains independent. Gemini CLI native
-discovery was tested separately and Gemini is not an AP resolver host.
+permissions. Host-native discovery remains independent.
+
+### Resolve skills in Gemini CLI
+
+With Agent Profiles 0.44.0 or later installed in your project, initialize the Gemini adapter.
+
+```sh
+npx --no agent-profiles init --agent gemini --mcp
+npx --no agent-profiles doctor
+```
+
+Review the managed block in [GEMINI.md](https://geminicli.com/docs/cli/gemini-md/).
+Merge the printed server entry into the project's
+[Gemini CLI settings](https://geminicli.com/docs/tools/mcp-server/) if you
+want MCP. AP leaves settings and native skill directories untouched. Check
+workspace trust and run `gemini mcp list` before starting a fresh session.
+Without MCP, the block uses the local shell resolver.
+
+Request the wrapper through AP with `skills: ["grill-me"]` or use the CLI
+with `--host gemini --skill grill-me`. The project must already declare the
+bindings and role permissions. For an exact model assignment, add the model
+to the project's models and use the `gemini` host in the assignment.
+
+**For a fixed model**, bind the AP server to the same model you selected
+in Gemini. For example, append `"--model", "gemini-3.5-flash", "--identity-source", "user"`
+to the server's args. Restart the server and start a new session when
+changing that selection. A binding records your choice. AP cannot observe
+provider fallback or automatic model switches.
+
+**For automatic routing**, leave the server model unbound. Without an exact
+reported ID the default applies. In the Gemini CLI 0.60.0 pilot, the CLI
+model flag alone did not reliably pass the model ID to MCP. The same request
+returned a unique marker from the assigned helper when the AP server was
+bound. This exercised synthetic packages without native skill copies.
+
+To remove the managed block, use `npx --no agent-profiles uninstall --agent gemini`.
+Remove any MCP entry you added separately.
 
 ## Browse the local store
 

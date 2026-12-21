@@ -503,6 +503,8 @@ try {
 			"opencode",
 			"--agent",
 			"hermes",
+			"--agent",
+			"gemini",
 		);
 		const afterApproval = snapshot(root);
 		for (const directory of [".agents", ".claude"])
@@ -533,14 +535,18 @@ try {
 			scenario === "alternate targets"
 				? [".claude/CLAUDE.md", "AGENTS.override.md", "HERMES.md"]
 				: ["CLAUDE.md", "AGENTS.md", ".hermes.md"];
+		targets.push("GEMINI.md");
 		for (const file of targets) {
 			const text = fs.readFileSync(path.join(root, file), "utf8");
 			assert.equal(text.split("<!-- agent-profiles:start -->").length, 2);
-			const host = file.includes("CLAUDE")
-				? "claude"
-				: /hermes/i.test(file)
-					? "hermes"
-					: "codex";
+			const host =
+				file === "GEMINI.md"
+					? "gemini"
+					: file.includes("CLAUDE")
+						? "claude"
+						: /hermes/i.test(file)
+							? "hermes"
+							: "codex";
 			assert.ok(
 				text.includes(
 					`npx --no agent-profiles resolve --host ${host} --identity-source host-stated --model`,
@@ -621,6 +627,8 @@ try {
 			"opencode",
 			"--agent",
 			"hermes",
+			"--agent",
+			"gemini",
 		);
 		assert.deepEqual(snapshot(root), initial);
 		for (const { model, family, profile, matchedBy } of [
@@ -718,6 +726,8 @@ try {
 			"opencode",
 			"--agent",
 			"hermes",
+			"--agent",
+			"gemini",
 		);
 		cli("doctor", "--root", root);
 		assert.deepEqual(snapshot(path.join(root, ".agent-profiles")), customized);
@@ -964,10 +974,12 @@ try {
 			"opencode",
 			"--agent",
 			"hermes",
+			"--agent",
+			"gemini",
 		);
 		const portableInstalled = snapshot(root);
 		cli("doctor", "--root", root);
-		for (const host of ["claude", "codex", "opencode", "hermes"]) {
+		for (const host of ["claude", "codex", "opencode", "hermes", "gemini"]) {
 			const routed = JSON.parse(
 				cli(
 					"resolve",
@@ -1003,6 +1015,8 @@ try {
 			"opencode",
 			"--agent",
 			"hermes",
+			"--agent",
+			"gemini",
 		);
 		assert.deepEqual(snapshot(root), portableInstalled);
 		assert.deepEqual(fs.readFileSync(configPath), portableConfiguration);

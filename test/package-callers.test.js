@@ -1033,6 +1033,7 @@ test("grill-me activates the role's model-specific grilling body once without na
 		models: {
 			"gpt-6.2-astra": { profile: "constrained" },
 			"gpt-6.3-astra": { profile: "constrained" },
+			"gemini-3.5-flash": { profile: "constrained" },
 		},
 		families: {},
 		roles: {
@@ -1050,6 +1051,10 @@ test("grill-me activates the role's model-specific grilling body once without na
 			grilling: { package: "@example/grilling", version: "1.0.0" },
 		},
 		assignments: {
+			flash: {
+				when: { model: "gemini-3.5-flash", host: "gemini", role: "reviewer" },
+				versions: { "skills.grilling": "2.0.0" },
+			},
 			newer: {
 				when: { model: "gpt-6.3-astra", host: "codex", role: "reviewer" },
 				versions: { "skills.grilling": "2.0.0" },
@@ -1095,11 +1100,14 @@ test("grill-me activates the role's model-specific grilling body once without na
 		["gpt-6.2-astra", "codex", "1.0.0", "Ask one question."],
 		["gpt-6.3-astra", "codex", "2.0.0", "Ask a round."],
 		["gpt-6.3-astra", "claude", "1.0.0", "Ask one question."],
+		["gemini-3.5-flash", "gemini", "2.0.0", "Ask a round."],
+		[undefined, "gemini", "1.0.0", "Ask one question."],
 	]) {
 		const result = resolveInstructions({
 			...options,
 			model,
 			host,
+			identitySource: model ? "user" : undefined,
 			skills: ["grill-me"],
 		});
 		assert.deepEqual(

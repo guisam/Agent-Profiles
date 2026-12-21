@@ -301,6 +301,34 @@ export const integrations: Integration[] = [
 			permissions: "no Hermes settings or approvals are changed",
 		},
 	},
+	{
+		id: "gemini",
+		name: "Gemini CLI",
+		hint: ".gemini",
+		files: ["GEMINI.md"],
+		select: () => "GEMINI.md",
+		bootstrapGuidance: [
+			"",
+			"Use host-stated only for an exact ID supplied by Gemini CLI itself.",
+			"Omit model and identity source for a routing alias, a guess or a server-bound model.",
+			"For an available packaged skill, request its binding ID through resolve.",
+			"Use the returned dependency bodies without activating same-named native skills.",
+		],
+		capabilities: {
+			mode: "bootstrap",
+			verified:
+				"Gemini CLI 0.60.0 with project MCP and a user-bound model in a trusted workspace",
+			identity: "exact model ID when stated, otherwise default routing",
+			compaction: "resolve again after compaction",
+			modelChange:
+				"resolve again with the current model; earlier instructions may remain",
+			roleChange: "use a fresh context for clean role separation",
+			subagents: "each agent needs its own resolution",
+			hostSkills:
+				"portable instruction skills only; native discovery is managed by Gemini CLI",
+			permissions: "no Gemini settings or permissions are changed",
+		},
+	},
 ];
 
 function markers(host?: string) {

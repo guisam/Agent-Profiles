@@ -1,5 +1,11 @@
 # Versioning and upgrades
 
+## 0.44.0 — Gemini CLI resolver integration (unreleased)
+
+Gemini CLI can resolve packaged instructions and their dependencies by host, model and role through the CLI or MCP. The managed bootstrap uses `GEMINI.md` and leaves Gemini settings and native skill folders untouched.
+
+After publication, upgrade to `@guisam/agent-profiles@0.44.0`. Existing projects need no migration. To opt in, run `npx --no agent-profiles init --agent gemini --mcp` and follow the [Gemini setup guide](Skill-library#resolve-skills-in-gemini-cli).
+
 ## 0.43.0 — Model-specific skill dependencies (unreleased)
 
 Optional `requires` links let CLI and MCP resolution load a packaged helper with its caller. Each binding uses its own model, role and host assignment.

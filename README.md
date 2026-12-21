@@ -107,8 +107,9 @@ in local, reviewable files, with a small CLI for setup and configuration.
 
 ## Quick start
 
-Requires **Node.js 24 or newer**. Supports **Claude Code, OpenAI Codex, OpenCode, and Hermes Agent**
+Requires **Node.js 24 or newer**. Supports **Claude Code, OpenAI Codex, OpenCode, Hermes Agent, and Gemini CLI**
 (Claude Code and OpenCode verified live; Codex and Hermes live bootstrap behavior not yet observed).
+For [Gemini CLI](docs/wiki/Skill-library.md#resolve-skills-in-gemini-cli), use 0.44.0 or later and `init --agent gemini --mcp`.
 For OpenCode v2.1.3, see the [setup guide and assistant prompt](docs/hosts/opencode.md).
 
 For Claude Code, run these from your Git repository after reviewing the setup
@@ -205,6 +206,7 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 your-project/
   AGENTS.md                   # repository rules + Codex bootstrap
   CLAUDE.md                   # Claude bootstrap
+  GEMINI.md                   # Gemini CLI bootstrap, when selected
   .hermes.md                  # Hermes bootstrap, when selected (existing HERMES.md respected)
   .agent-profiles/
     agents.yaml               # model mappings, roles, skill references
@@ -473,7 +475,7 @@ remains supported. Config3 opts into stamp2 capture/reconstruction and filesyste
 materialization with retained metadata, exact closure and peer evidence; this does
 not complete issue #21 or establish host/model compliance.
 
-The local workflow now includes deterministic routing, Claude Code/Codex/OpenCode/Hermes setup,
+The local workflow now includes deterministic routing, Claude Code/Codex/OpenCode/Hermes/Gemini setup,
 role and skill configuration, shareable presets, context diagnostics, and a local
 visualizer. The npm package also includes the dependencies for the read-only MCP
 service. See the [release checklist](docs/release.md)
