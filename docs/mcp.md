@@ -44,6 +44,30 @@ agent-profiles mcp [--root <directory>] [--store <directory>] [--host <id>]
   packaged skills over the MCP Skills extension. Needs `--model` or `--role`. See
   [Skills extension (prototype)](#skills-extension-prototype).
 
+## Codex turn identity
+
+For `resolve` and `explain`, a client identifying itself as
+`codex-mcp-client` can supply an exact model in
+`_meta["x-codex-turn-metadata"].model`. AP reads this field for the
+current call when the selected host is Codex or omitted. Set
+`--host codex` for host-specific assignments. AP does not infer the host.
+
+- With no model argument or binding, the turn model has source `host`.
+  Without a reported model the normal selection rules apply. No model
+  carries over between requests.
+- A matching explicit model retains its provenance. A conflicting argument
+  or server binding stops resolution before instructions are returned.
+  Remove an outdated model binding or restart with the correct model.
+- Malformed turn data fails resolution. IDs must start with an ASCII letter
+  or digit, use only letters, digits, dots, underscores, colons, slashes or
+  hyphens and fit in 128 characters.
+
+This optional extension was observed in Codex CLI 0.173.0. Client names and
+metadata are self-reported routing inputs. They provide no authorization
+or independent proof of provider execution. AP does not copy the metadata
+object into responses or session records. The CLI shell resolver and
+startup bindings remain unchanged.
+
 ## Choosing the project
 
 `resolve` and `explain` choose the project in this order:

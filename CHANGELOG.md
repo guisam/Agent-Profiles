@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.0 — Codex model identification (unreleased)
+
+MCP `resolve` and `explain` use Codex turn metadata when available. Conflicting model IDs stop resolution.
+
 ## 0.44.0 — Gemini CLI resolver integration (unreleased)
 
 Gemini CLI can resolve packaged instructions and their dependencies by host, model and role through the CLI or MCP. The managed bootstrap uses `GEMINI.md` and leaves Gemini settings and native skill folders untouched.

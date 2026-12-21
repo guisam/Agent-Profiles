@@ -302,6 +302,20 @@ once before its callers, and refuses cycles, missing bindings, native-only
 delivery and blocked pairs. These links do not grant tool or subagent
 permissions. Host-native discovery remains independent.
 
+### Resolve skills in Codex MCP
+
+With Agent Profiles 0.45.0 or later, start the server with `--host codex`
+and leave the model unbound to follow the model reported on each call.
+Ask Codex to call `explain` with no model argument. Check `identity.raw`,
+`identity.source` and the selected profile. After a model change, call
+`resolve` again with the requested skills. A fresh call cannot erase old
+instructions from an existing conversation.
+
+Codex CLI 0.173.0 supplied the model in MCP turn metadata during testing.
+When absent, AP follows the usual explicit or default routing rules.
+If the reported ID contradicts a binding or argument, check the selection
+before retrying. See [Codex turn identity](https://github.com/guisam/Agent-Profiles/blob/main/docs/mcp.md#codex-turn-identity).
+
 ### Resolve skills in Gemini CLI
 
 With Agent Profiles 0.44.0 or later installed in your project, initialize the Gemini adapter.
