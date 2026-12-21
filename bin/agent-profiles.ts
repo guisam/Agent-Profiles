@@ -222,6 +222,7 @@ try {
 			apply: { type: "boolean" },
 			"require-evidence": { type: "boolean" },
 			check: { type: "boolean" },
+			upstream: { type: "boolean" },
 			hook: { type: "string" },
 			expect: { type: "string" },
 			mcp: { type: "boolean" },
@@ -265,6 +266,8 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (values.upstream && (command !== "outdated" || values.check))
+		throw new Error("Use --upstream only with outdated, without --check");
 	if (
 		(values.query !== undefined ||
 			values["source-revision"] !== undefined ||
@@ -387,7 +390,7 @@ Commands:
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
-  outdated    Pins with newer library versions, and their evidence for the tuples each pin serves (read-only)
+  outdated    Check local pins, or use --upstream to compare GitHub skill sources (read-only)
   update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
               to another version, or (configuration v3) to @namespace/name@version
   gemini-hook --root <project> [--model <id>]  Print Gemini BeforeModel settings or check a request model
@@ -702,7 +705,7 @@ Examples:
 			throw new Error(
 				update
 					? "Usage: agent-profiles update <binding> <version|@namespace/name@version|pin:version|inherit> --model <id> --role <id> --host <id> [--apply [--expect <previewDigest>]] [--require-evidence] [--root <directory>] [--store <directory>] [--json]"
-					: "Usage: agent-profiles outdated [--check] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] [--store <directory>] [--json]",
+					: "Usage: agent-profiles outdated [--check | --upstream] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] [--store <directory>] [--json]",
 			);
 		const allowed = [
 			"root",
@@ -711,7 +714,9 @@ Examples:
 			"model",
 			"role",
 			"host",
-			...(update ? ["apply", "require-evidence", "expect"] : ["check"]),
+			...(update
+				? ["apply", "require-evidence", "expect"]
+				: ["check", "upstream"]),
 		];
 		for (const option of seen)
 			if (!allowed.includes(option))
@@ -744,7 +749,16 @@ Examples:
 					host: values.host,
 				},
 			});
-			print(result, () => formatOutdated(result));
+			if (values.upstream) {
+				const { discoverUpstream, formatUpstream } = await import(
+					"../src/upstream.ts"
+				);
+				const upstream = await discoverUpstream(result.pins, values.store);
+				print(
+					{ ...result, upstream },
+					() => `${formatOutdated(result)}\n\n${formatUpstream(upstream)}`,
+				);
+			} else print(result, () => formatOutdated(result));
 		} else {
 			const input = {
 				root,

@@ -238,25 +238,16 @@ function rateLimit(response: Response) {
 	);
 }
 
-export async function githubSkills(
+export async function githubTree(
 	source: string,
-	query?: string,
-	directory?: string,
-	request: typeof fetch = githubRequest,
-	batch = new GithubBatch(),
+	request: typeof fetch,
+	batch: GithubBatch,
+	parent: AbortSignal,
 ) {
-	const { repository, repo, host, name, pin } = githubIdentity(source);
-	if (directory !== undefined) {
-		if (query !== undefined) throw new Error("Choose --path or --query");
-		validatePath(directory);
-	}
-
+	const { repository, pin } = githubIdentity(source);
 	const api = `https://api.github.com/repos/${repository}`;
-	const controller = new AbortController();
-	const signal = AbortSignal.any([
-		controller.signal,
-		AbortSignal.timeout(60000),
-	]);
+
+	const signal = AbortSignal.any([parent, AbortSignal.timeout(60000)]);
 	let remaining = 16 * 1024 * 1024,
 		requests = 256;
 	async function get(
@@ -304,30 +295,52 @@ export async function githubSkills(
 		}
 		return bytes;
 	}
-	try {
-		const revision = (
-			await get(
-				`${api}/commits/${pin ?? "HEAD"}`,
-				128,
-				"application/vnd.github.sha",
-			)
+	const revision = (
+		await get(
+			`${api}/commits/${pin ?? "HEAD"}`,
+			128,
+			"application/vnd.github.sha",
 		)
-			.toString()
-			.trim();
-		if (!sha.safeParse(revision).success || (pin && pin !== revision))
-			throw new Error("Unexpected GitHub revision");
-		const tree = treeSchema.safeParse(
-			JSON.parse(
-				(
-					await get(`${api}/git/trees/${revision}?recursive=1`, 5 * 1024 * 1024)
-				).toString(),
-			),
+	)
+		.toString()
+		.trim();
+	if (!sha.safeParse(revision).success || (pin && pin !== revision))
+		throw new Error("Unexpected GitHub revision");
+	const tree = treeSchema.safeParse(
+		JSON.parse(
+			(
+				await get(`${api}/git/trees/${revision}?recursive=1`, 5 * 1024 * 1024)
+			).toString(),
+		),
+	);
+	if (!tree.success)
+		throw new Error("Invalid, oversized or truncated GitHub tree");
+	const files = new Map(tree.data.tree.map((item) => [item.path, item]));
+	if (files.size !== tree.data.tree.length)
+		throw new Error("Duplicate GitHub tree paths");
+	return { revision, files, get };
+}
+export async function githubSkills(
+	source: string,
+	query?: string,
+	directory?: string,
+	request: typeof fetch = githubRequest,
+	batch = new GithubBatch(),
+) {
+	const { repository, repo, host, name } = githubIdentity(source);
+	if (directory !== undefined) {
+		if (query !== undefined) throw new Error("Choose --path or --query");
+		validatePath(directory);
+	}
+
+	const controller = new AbortController();
+	try {
+		const { revision, files, get } = await githubTree(
+			source,
+			request,
+			batch,
+			controller.signal,
 		);
-		if (!tree.success)
-			throw new Error("Invalid, oversized or truncated GitHub tree");
-		const files = new Map(tree.data.tree.map((item) => [item.path, item]));
-		if (files.size !== tree.data.tree.length)
-			throw new Error("Duplicate GitHub tree paths");
 		async function blob(item: Item) {
 			validatePath(item.path);
 			if (

@@ -19,6 +19,7 @@ import {
 import { installDependencies } from "../src/package-lock.ts";
 import { importPackage } from "../src/package-store.ts";
 import { resolveInstructions } from "../src/resolve.ts";
+import { discoverUpstream } from "../src/upstream.ts";
 import {
 	decision,
 	fixture as promotionFixture,
@@ -411,6 +412,13 @@ test("CLI: outdated and update print text and JSON and validate options", (t) =>
 				encoding: "utf8",
 			},
 		);
+	const remote = run("outdated", "--upstream", "--json");
+	assert.equal(remote.status, 0, remote.stderr);
+	assert.deepEqual(
+		JSON.parse(remote.stdout).upstream.map((r) => r.status),
+		["untracked", "untracked"],
+	);
+	assert.notEqual(run("outdated", "--check", "--upstream").status, 0);
 	const outdated = run("outdated");
 	assert.equal(outdated.status, 0, outdated.stderr);
 	assert.match(outdated.stdout, /2 pins with newer versions/);
@@ -550,4 +558,63 @@ test("restore one binding in a shared exact rule and fall back to the broader mo
 		parse(fs.readFileSync(file, "utf8")).assignments.exact.versions,
 		{ "skills.other": "2.0.0" },
 	);
+});
+
+test("upstream verifies the installed source and compares only its directory without fetching bodies", async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ap-upstream-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const storeRoot = path.join(dir, "store");
+	const old = "a".repeat(40),
+		latest = "b".repeat(40);
+	const pins = [];
+	for (const version of ["1.0.0", "2.0.0", "3.0.0"]) {
+		const root = source(dir, version);
+		put(
+			path.join(root, "PROVENANCE.md"),
+			`Source: https://github.com/example/repo/tree/${version === "3.0.0" ? "main" : old}/skills/foo\n`,
+		);
+		publishPackage({ storeRoot, sourceDirectory: root });
+		pins.push({ binding: BINDING, package: NAME, version });
+	}
+	const data = fs.readFileSync(path.join(dir, "sources", "1.0.0", "SKILL.md"));
+	const sha = createHash("sha1")
+		.update(`blob ${data.length}\0`)
+		.update(data)
+		.digest("hex");
+	const skill = {
+		path: "skills/foo/SKILL.md",
+		type: "blob",
+		mode: "100644",
+		sha,
+	};
+	let extra = [];
+	const calls = [];
+	const request = async (url) => {
+		calls.push(url);
+		if (url.includes("/commits/"))
+			return new Response(url.endsWith("HEAD") ? latest : old);
+		return Response.json({
+			truncated: false,
+			tree: [skill, ...(url.includes(latest) ? extra : [])],
+		});
+	};
+	const before = tree(storeRoot);
+	extra = [{ ...skill, path: "skills/foobar/SKILL.md" }];
+	const rows = await discoverUpstream([...pins, pins[0]], storeRoot, request);
+	assert.deepEqual(
+		rows.map((r) => r.status),
+		["unchanged", "unknown", "unknown"],
+	);
+	assert.match(rows[1].reason, /differ/);
+	assert.equal(calls.length, 4);
+	extra = [{ ...skill, path: "skills/foo/tool.sh" }];
+	const [changed] = await discoverUpstream([pins[0]], storeRoot, request);
+	assert.deepEqual(changed.changes, [{ file: "tool.sh", kind: "added" }]);
+	const [failed] = await discoverUpstream(
+		[pins[0]],
+		storeRoot,
+		async () => new Response(null, { status: 404 }),
+	);
+	assert.equal(failed.status, "unknown");
+	assert.deepEqual(tree(storeRoot), before);
 });

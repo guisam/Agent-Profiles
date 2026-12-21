@@ -576,3 +576,37 @@ This is phase 2 of the [skill librarian](https://github.com/guisam/Agent-Profile
 see [#44](https://github.com/guisam/Agent-Profiles/issues/44).
 
 [Return to the documentation home](https://github.com/guisam/Agent-Profiles/wiki).
+
+## Check GitHub for upstream skill changes
+
+Run `agent-profiles outdated --upstream` (optionally with `--json`) for a
+local library report followed by a GitHub comparison per distinct skill
+package version. Plain `outdated` and `outdated --check` stay offline.
+
+When preparing a local package, copy the full upstream skill directory
+unchanged. Include one line like this in its root `PROVENANCE.md` before
+publishing and approving the package locally.
+
+```text
+Source: https://github.com/mattpocock/skills/tree/72188b29f453b07d5759c56e303e1542cb1cea92/skills/productivity/grilling
+```
+
+Use the full lowercase commit ID and literal repository-relative directory.
+AP checks the original files against the verified local package and compares
+their Git blob IDs and modes with the default branch at the same path.
+Local packaging extras and changes elsewhere in the repository are outside
+this comparison. A source line records a claim, not publisher identity.
+
+- **changed** lists added, modified and removed files. Open the pinned review
+  link and review the differences, permissions and dependencies before import.
+- **unchanged** means the directory matches even if the branch advanced.
+- **untracked** means no provenance file was supplied.
+- **unknown** means verification failed. Check the source line, local edits,
+  moved directories, unsupported links, access or rate limits. JSON callers
+  should inspect each upstream status even when the command succeeds.
+
+Only GitHub commit and tree metadata is requested. GitHub receives repository
+names and commit IDs. The existing optional `AGENT_PROFILES_GITHUB_TOKEN`
+applies. One run allows 64 requests and a 60-second network window.
+Discovery never installs, approves or executes a skill. After review,
+package a new version locally and preview the desired selection with `update`.
