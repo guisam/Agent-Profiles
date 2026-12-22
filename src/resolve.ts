@@ -132,6 +132,8 @@ export type Candidate = {
 };
 
 export type ResolveOptions = {
+	/** Invocation endpoints require a policy enforcing approval on every call. */
+	requireSignedSkills?: boolean;
 	root?: string;
 	host?: string;
 	model?: string;
@@ -2258,6 +2260,8 @@ function withholdUntrusted<
 >(resolution: R, input: ResolveOptions) {
 	const root = realpathSync(input.root ?? process.cwd());
 	const policy = loadTrustPolicy({ root });
+	if (input.requireSignedSkills && !policy?.requireApproval)
+		throw new Error("Signed skill approvals required");
 	if (!policy) return resolution;
 	const verdicts = new Map<string, string | null>();
 	const blocked = (pkg: { name: string; version: string } | undefined) => {

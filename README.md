@@ -318,6 +318,8 @@ issue #21.
 
 ## MCP service
 
+Use [invocation-only MCP](docs/mcp.md#invocation-only-mcp) to serve selected signed skills and their dependencies without exposing library tools or resources.
+
 `agent-profiles mcp` serves read-only tools to any MCP host over stdio, alongside
 the CLI: `resolve`, `explain`, `verify`, `diff` and `report`, plus the library
 (`library_list`, `library_search`, `library_info`, `library_evidence`, `outdated`,

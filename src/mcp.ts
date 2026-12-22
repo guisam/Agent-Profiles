@@ -67,6 +67,8 @@ export type McpOptions = {
 	 * the MCP Skills extension. Needs a bound model or role.
 	 */
 	skillsExtension?: boolean;
+	/** Restrict this endpoint to approved invocations of these skill IDs. */
+	invokeSkills?: string[];
 };
 
 type ToolResult = {
@@ -296,6 +298,8 @@ const UNBOUND = [
  * and stamp but never embeds resolved text. Never throws; a failed resolution is reported.
  */
 export function serverInstructions(options: McpOptions): string {
+	if (options.invokeSkills !== undefined)
+		return "Only when invoking a registered skill, call resolve with skills containing its single ID. Use the returned dependencies directly. If resolution fails, stop. Do not look up other copies.";
 	if (options.model === undefined && options.role === undefined) return UNBOUND;
 	try {
 		const selected = selectors(options, {});
@@ -347,7 +351,62 @@ function stampLine(selected: ResolveOptions): string {
 	}
 }
 
+function invocationOptions(options: McpOptions) {
+	if (!options.root?.trim() || !options.host?.trim())
+		throw new Error("--invoke-skill requires --root and --host");
+	if (options.skillsExtension || options.recordSessions)
+		throw new Error(
+			"--invoke-skill cannot be combined with --skills-extension or --record-sessions",
+		);
+	if (!options.model?.trim() && options.host !== "codex")
+		throw new Error("--invoke-skill requires --model outside Codex");
+	if (
+		!options.invokeSkills?.length ||
+		options.invokeSkills.some((id) => !id.trim())
+	)
+		throw new Error("--invoke-skill requires a skill ID");
+	return {
+		...options,
+		root: projectRoot(options),
+		invokeSkills: [...new Set(options.invokeSkills)],
+	};
+}
+
+function invocationText(selected: ReturnType<typeof selectors>, id: string) {
+	if (!selected.model?.trim()) throw new Error("Missing model");
+	const result = resolveInstructions({
+		...selected,
+		requireSignedSkills: true,
+	});
+	if (result.installRequired || result.workflow)
+		throw new Error("Expected locked skill packages");
+	// The resolver also loads role requirements. Only return the explicitly
+	// activated dependency graph, in dependency-first order.
+	const ids = new Set<string>();
+	for (const link of result.skillLinks ?? []) ids.add(link.dependency);
+	ids.add(id);
+	const sections = [];
+	for (const skill of ids) {
+		const entry = result.loaded.find(
+			(item) =>
+				item.id === skill &&
+				(item.kind === "requested-skill" || item.kind === "required-skill"),
+		);
+		if (!entry?.package || !entry.content.trim())
+			throw new Error("Missing approved skill");
+		sections.push(
+			`## ${skill} (${entry.package.name}@${entry.package.version})\n${entry.content}`,
+		);
+	}
+	return [
+		"Use these skill bodies directly. Dependencies are included first. Do not load another copy.",
+		...sections,
+		`End of Agent Profiles skill: ${id}`,
+	].join("\n\n");
+}
+
 export function createServer(options: McpOptions = {}): McpServer {
+	if (options.invokeSkills !== undefined) options = invocationOptions(options);
 	const server = new McpServer(
 		{ name: "agent-profiles", version: ownVersion },
 		{ instructions: serverInstructions(options) },
@@ -367,6 +426,43 @@ export function createServer(options: McpOptions = {}): McpServer {
 			? { name: info.name, version: info.version }
 			: null;
 	};
+	// Return before registering management tools, resources or extensions.
+	if (options.invokeSkills) {
+		const allowed = new Set(options.invokeSkills);
+		server.registerTool(
+			"resolve",
+			{
+				title: "Invoke approved skill",
+				description:
+					"Return the selected skill and its approved dependencies. Supply exactly one registered skill ID.",
+				inputSchema: z.strictObject({
+					skills: z.array(z.string().min(1)).length(1),
+				}),
+				annotations: READ_ONLY,
+			},
+			async (args, ctx) => {
+				const id = args.skills[0];
+				if (!allowed.has(id))
+					return failure(new Error("Skill not enabled for invocation."));
+				try {
+					const selected = codexSelection(
+						selectors(options, args),
+						client(ctx)?.name,
+						ctx,
+					);
+					return text(invocationText(selected, id));
+				} catch {
+					// Resolver diagnostics can reveal unrelated bindings, paths and versions.
+					return failure(
+						new Error(
+							"Skill invocation refused. Check model identity, role, lock and signed approvals with the project operator. Stop without loading another copy.",
+						),
+					);
+				}
+			},
+		);
+		return server;
+	}
 	const resolved = (
 		via: "resolve" | "explain",
 		selected: ResolveOptions & { root: string },
@@ -846,6 +942,8 @@ export function createServer(options: McpOptions = {}): McpServer {
 
 /** Serve over stdio. stdout carries the protocol: never print to it. */
 export function startMcpServer(options: McpOptions = {}): StdioServerHandle {
+	// The SDK creates servers lazily. Reject unsafe combinations before opening stdio.
+	if (options.invokeSkills !== undefined) options = invocationOptions(options);
 	return serveStdio(() => createServer(options), {
 		onerror: (error) =>
 			process.stderr.write(`Agent Profiles MCP: ${errorMessage(error)}\n`),

@@ -254,6 +254,7 @@ try {
 			reason: { type: "string" },
 			key: { type: "string" },
 			"record-sessions": { type: "boolean" },
+			"invoke-skill": { type: "string", multiple: true },
 			"skills-extension": { type: "boolean" },
 			"record-session": { type: "boolean" },
 			limit: { type: "string" },
@@ -266,6 +267,8 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (values["invoke-skill"] && command !== "mcp")
+		throw new Error("--invoke-skill requires mcp");
 	if (values.upstream && (command !== "outdated" || values.check))
 		throw new Error("Use --upstream only with outdated, without --check");
 	if (
@@ -470,6 +473,9 @@ MCP service (stdio; stdout carries the protocol):
       --record-sessions, each resolution is recorded under ~/.agent-profiles/sessions/.
       --skills-extension (prototype, off by default; needs --model or --role) also serves
       the session's packaged skills over the MCP Skills extension (docs/mcp.md).
+  mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>]
+      Invocation only: resolve one allowed skill and its signed dependencies.
+      Requires require_approval and a bound model or Codex turn metadata.
 
 Session records (machine-local; see docs/sessions.md):
   sessions [--root <directory>] [--all] [--limit <n>] [--json]
@@ -525,6 +531,7 @@ Examples:
 			"identity-source",
 			"role",
 			"record-sessions",
+			"invoke-skill",
 			"skills-extension",
 		];
 		for (const option of seen)
@@ -558,6 +565,7 @@ Examples:
 				| undefined,
 			role: values.role?.[0],
 			recordSessions: values["record-sessions"] === true,
+			invokeSkills: values["invoke-skill"],
 			skillsExtension: values["skills-extension"] === true,
 		});
 	} else if (command === "gemini-hook") {
