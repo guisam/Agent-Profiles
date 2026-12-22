@@ -1,5 +1,15 @@
 # Versioning and upgrades
 
+## 0.51.0 — Invocation-only MCP (unreleased)
+
+After publication, upgrade to `@guisam/agent-profiles@0.51.0`. Existing
+servers keep the full service. No YAML or lock migration is required.
+For a dedicated skill endpoint, configure a separate server with
+`--root`, `--host` and `--invoke-skill <id>`. Bind the model unless Codex
+provides turn metadata. Enable signed approvals for the skill and its
+dependencies before use. Restart the client and verify that only `resolve`
+is listed. Remove the dedicated server to undo this setup.
+
 ## 0.50.0 — Guided GitHub skill import (unreleased)
 
 After publication, upgrade to `@guisam/agent-profiles@0.50.0`. No configuration

@@ -647,3 +647,50 @@ install dependencies, edit project files or change the active model.
 Use `library info` and your normal approval process, then preview a selective
 `update` for the intended role, host and model. To abandon an import, leave
 the project on its existing pin.
+
+## Invocation-only MCP
+
+For a native skill registration, start a separate stdio server with a fixed
+project, host and one or more permitted skill IDs. Use a trusted AP installation
+outside the project. The examples assume an existing reviewed project.
+
+```sh
+agent-profiles mcp --root /work/project --host codex --invoke-skill grill-me
+agent-profiles mcp --root /work/project --host claude --model claude-haiku-5-5 --identity-source user --invoke-skill grill-me
+```
+
+1. Use a version 2 project with a valid lock. Enable `require_approval: true`
+   in the effective trust policy and approve each selected package, including
+   dependencies. The selected role must permit the skill and its dependencies.
+   Local files, native-only bodies and workflow packages are unsupported here.
+2. Set the client server name to `apdemo` or another distinct name. For
+   Gemini and Claude, bind the actual model and restart the server when it
+   changes. Codex can supply the model per turn. Missing or conflicting model
+   identity stops delivery. Repeat `--invoke-skill` to permit more entry points.
+3. In the native registration, instruct the client to call this server's
+   `resolve` tool with exactly `{"skills":["grill-me"]}`. Use the included
+   dependencies directly. Stop on failure or an incomplete response. The
+   final line for this example is `End of Agent Profiles skill: grill-me`.
+
+This endpoint offers only `resolve`. It returns the requested instruction
+package and its declared dependencies in dependency order. A dependency
+cannot be requested directly unless separately enabled. The call cannot
+change the project, role, store, host or model. No profile text, unrelated
+role requirements, library resources, session recording or Skills extension
+are served. Omit `--record-sessions` and `--skills-extension`.
+
+Keep the management endpoint out of the same client session if browsing
+must be unavailable. This restriction applies only to this MCP server.
+It cannot restrict shell access, other servers or previously delivered
+context. Model metadata is a routing input. Use separate processes for
+different trust boundaries. No native registration is created automatically.
+
+### Client validation on Windows
+
+With manually staged native registrations and the same approved grill-me
+and grilling pair, Codex CLI 0.179.0 and Claude Code 2.1.354 called the
+restricted resolver and returned the expected helper wording. Gemini CLI
+0.74.1 listed the skill and reported a connected server, but Flash 3.8
+answered without invoking either tool. A separate direct prompt returned
+unavailable. Check actual tool events before relying on this route. A
+connected server alone does not establish delivery.

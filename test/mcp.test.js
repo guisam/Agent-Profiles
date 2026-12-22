@@ -25,6 +25,11 @@ import {
 	RESOLVE_INCOMPLETE,
 } from "../src/integrations.ts";
 import { resolveInstructions } from "../src/resolve.ts";
+import {
+	approve,
+	noKeygen,
+	fixture as signedFixture,
+} from "./helpers/trust-fixture.js";
 
 const project = fileURLToPath(new URL("../", import.meta.url));
 const cli = path.join(project, "bin/agent-profiles.ts");
@@ -877,4 +882,148 @@ test("Codex metadata cannot override a binding or route another client or host",
 			assert.match(textOf(r), /Codex turn model/);
 		} else assert.equal(r.structuredContent.identity.raw, null);
 	}
+});
+
+test("invocation exposes only approved skill bodies and denies selector overrides", {
+	skip: noKeygen,
+}, async (t) => {
+	const f = fixture(t);
+	const signed = signedFixture(t, { policy: { require_approval: true } });
+	f.env.AGENT_PROFILES_TRUST = signed.trust;
+	const args = [
+		"--root",
+		signed.root,
+		"--store",
+		signed.store,
+		"--host",
+		"codex",
+		"--invoke-skill",
+		"review",
+	];
+	const client = await connect(f, args, f.root, {
+		clientName: "codex-mcp-client",
+	});
+	assert.deepEqual(
+		(await client.listTools()).tools.map((tool) => tool.name),
+		["resolve"],
+	);
+	assert.equal(client.getServerCapabilities().resources, undefined);
+	assert.doesNotMatch(client.getInstructions(), /library|Reviewer|Base/);
+	await assert.rejects(
+		client.readResource({
+			uri: "agent-profiles://library/@example/review/1.1.0/SKILL.md",
+		}),
+	);
+	const request = (extra = {}, model = "fictional-small") =>
+		client.callTool({
+			name: "resolve",
+			arguments: { skills: ["review"], ...extra },
+			_meta: { "x-codex-turn-metadata": { model } },
+		});
+	assert.equal((await request()).isError, true);
+	approve(signed, "1.0.0");
+	const ok = await request();
+	assert.ok(!ok.isError, textOf(ok));
+	assert.match(textOf(ok), /# 1\.0\.0/);
+	assert.doesNotMatch(textOf(ok), /1\.1\.0|# Base|# Reviewer/);
+	assert.equal((await request({}, null)).isError, true);
+	for (const extra of [
+		{ root: f.root },
+		{ model: "other" },
+		{ role: "reviewer" },
+		{ skills: ["other"] },
+		{ skills: ["review", "review"] },
+	]) {
+		const denied = await request(extra);
+		assert.equal(denied.isError, true, JSON.stringify(extra));
+		assert.doesNotMatch(textOf(denied), /# 1\.0\.0/);
+	}
+	const fixed = await connect(
+		f,
+		[...args, "--model", "fictional-small"],
+		f.root,
+		{ era: "modern" },
+	);
+	const call = () =>
+		fixed.callTool({ name: "resolve", arguments: { skills: ["review"] } });
+	assert.match(textOf(await call()), /# 1\.0\.0/);
+	rmSync(signed.trust);
+	assert.equal((await call()).isError, true);
+});
+
+test("invocation refuses incomplete and mixed modes", () => {
+	const common = [
+		"--root",
+		project,
+		"--host",
+		"codex",
+		"--invoke-skill",
+		"review",
+	];
+	for (const args of [
+		["--invoke-skill", "review"],
+		[...common, "--record-sessions"],
+		[...common, "--skills-extension", "--role", "reviewer"],
+		["--root", project, "--host", "claude", "--invoke-skill", "review"],
+	]) {
+		const result = spawnSync(process.execPath, [cli, "mcp", ...args], {
+			encoding: "utf8",
+			timeout: 5000,
+		});
+		assert.notEqual(result.status, 0);
+		assert.match(result.stderr, /--invoke-skill/);
+	}
+});
+
+test("invocation requires signed dependencies and loads them only through their owner", {
+	skip: noKeygen,
+}, async (t) => {
+	const f = fixture(t);
+	const signed = signedFixture(t, { policy: { require_approval: true } });
+	f.env.AGENT_PROFILES_TRUST = signed.trust;
+	const { parse, stringify } = await import("yaml");
+	const { installDependencies } = await import("../src/package-lock.ts");
+	const config = path.join(signed.root, ".agent-profiles", "agents.yaml");
+	const data = parse(readFileSync(config, "utf8"));
+	data.roles.reviewer.skills = {
+		required: [],
+		available: ["review", "helper"],
+	};
+	data.skills.review.requires = ["helper"];
+	data.skills.helper = { package: "@example/review", version: "1.1.0" };
+	writeFileSync(config, stringify(data));
+	approve(signed, "1.0.0");
+	approve(signed, "1.1.0");
+	installDependencies({ root: signed.root, storeRoot: signed.store });
+	const c = await connect(f, [
+		"--root",
+		signed.root,
+		"--store",
+		signed.store,
+		"--host",
+		"gemini",
+		"--model",
+		"fictional-small",
+		"--invoke-skill",
+		"review",
+	]);
+	const call = (skill) =>
+		c.callTool({ name: "resolve", arguments: { skills: [skill] } });
+	assert.equal((await call("helper")).isError, true);
+	const result = await call("review");
+	assert.match(textOf(result), /# 1\.1\.0[\s\S]+# 1\.0\.0/);
+	rmSync(
+		path.join(
+			signed.root,
+			".agent-profiles",
+			"approvals",
+			"@example",
+			"review",
+			"1.1.0",
+		),
+		{ recursive: true },
+	);
+	const denied = await call("review");
+	assert.equal(denied.isError, true);
+	assert.doesNotMatch(textOf(denied), /@example|# 1\./);
 });
