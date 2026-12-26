@@ -1,0 +1,222 @@
+import { existsSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { applyChanges, type FileChange, readLocal, safePath } from "./files.ts";
+import { invocationEntries } from "./invocation.ts";
+
+const receipt = ".agent-profiles/native-registrations.json";
+const hosts = ["claude", "codex", "gemini"];
+function checkId(id: string) {
+	if (
+		!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ||
+		id.length > 64 ||
+		/^(?:con|aux|prn|nul|com[0-9]|lpt[0-9]|ap-status)$/.test(id)
+	)
+		throw new Error(
+			"Expected a portable lowercase skill name (ap-status is reserved)",
+		);
+}
+function readOwnership(root: string) {
+	const before = readLocal(root, receipt);
+	const data: unknown = before ? JSON.parse(before.toString()) : {};
+	if (!data || typeof data !== "object" || Array.isArray(data))
+		throw new Error("Invalid native registration receipt");
+	const owned = new Map<string, string[]>();
+	for (const [id, agents] of Object.entries(data)) {
+		checkId(id);
+		if (
+			!Array.isArray(agents) ||
+			!agents.length ||
+			agents.some((a) => !hosts.includes(a))
+		)
+			throw new Error("Invalid native registration hosts");
+		owned.set(id, agents);
+	}
+	return { before, owned };
+}
+
+// Keep registrations independent of the model, selected revision and skill body.
+function registrationFiles(id: string, agents: string[]) {
+	const files = new Map<string, Buffer>();
+	for (const host of agents) {
+		const claude = host === "claude";
+		const dir = `${claude ? ".claude" : ".agents"}/skills/${id}`;
+		const body = [
+			"---",
+			`name: ${JSON.stringify(id)}`,
+			`description: Invoke the approved ${id} skill via Agent Profiles only when explicitly requested.`,
+			...(claude ? ["disable-model-invocation: true"] : []),
+			"---",
+			"<!-- agent-profiles:invocation-v1 -->",
+			`Call the apinvoke MCP resolve tool with exactly ${JSON.stringify({ skills: [id] })}.`,
+			`If it fails, is unavailable, or the response does not end with "End of Agent Profiles skill: ${id}", stop and report that the skill is unavailable.`,
+			"Otherwise follow the returned skill and included dependencies for this request. Do not load other copies.",
+			"",
+		].join("\n");
+		files.set(`${dir}/SKILL.md`, Buffer.from(body));
+		if (!claude)
+			files.set(
+				`${dir}/agents/openai.yaml`,
+				Buffer.from(
+					"# agent-profiles:invocation-v1\npolicy:\n  allow_implicit_invocation: false\n",
+				),
+			);
+	}
+	return files;
+}
+function plan(root: string, id?: string, targets?: string[]) {
+	const { before, owned } = readOwnership(root);
+	const changes: FileChange[] = [];
+	for (const name of id ? [id] : owned.keys()) {
+		checkId(name);
+		const previous = owned.get(name) ?? [];
+		const agents = targets
+			? [...new Set([...previous, ...targets])].sort()
+			: [];
+		if (
+			targets &&
+			agents.some((host) => host !== "claude") &&
+			existsSync(safePath(root, `.gemini/skills/${name}/SKILL.md`))
+		)
+			throw new Error(`Conflicting project Gemini registration for ${name}`);
+		const old = registrationFiles(name, previous);
+		const next = registrationFiles(name, agents);
+		const expected = targets ? next : old;
+		for (const [file, bytes] of expected) {
+			const current = readLocal(root, file);
+			if (!targets) {
+				if (current && !current.equals(bytes))
+					throw new Error(`${file}: edited registration, nothing removed`);
+				if (current) changes.push({ file, before: current, after: null });
+				continue;
+			}
+			if (current) {
+				if (!old.has(file) || !current.equals(bytes))
+					throw new Error(`${file}: existing or edited registration`);
+				continue;
+			}
+			if (!old.has(file) && file.endsWith("/SKILL.md")) {
+				const directory = path.posix.dirname(file);
+				const dir = safePath(root, directory);
+				// Removing the shared registration can leave an empty agents directory.
+				if (
+					existsSync(dir) &&
+					readdirSync(dir).some(
+						(child) =>
+							child !== "agents" ||
+							readdirSync(safePath(root, `${directory}/agents`)).length > 0,
+					)
+				)
+					throw new Error(`${file}: occupied skill directory`);
+			}
+			changes.push({ file, before: null, after: bytes });
+		}
+		if (agents.length) owned.set(name, agents);
+		else owned.delete(name);
+	}
+	const after = owned.size
+		? Buffer.from(`${JSON.stringify(Object.fromEntries(owned), null, 2)}\n`)
+		: null;
+	if (before ? !after || !before.equals(after) : after)
+		changes.push({ file: receipt, before, after });
+	return { changes, owned };
+}
+export function removeRegistrations(root: string) {
+	return plan(root).changes;
+}
+
+export function nativeRegistration(input: {
+	root: string;
+	id: string;
+	agents?: string[];
+	storeRoot?: string;
+	role?: string;
+	remove?: boolean;
+	apply?: boolean;
+}) {
+	const { root, id, agents = [], role, remove, apply } = input;
+	const storeRoot =
+		input.storeRoot === undefined ? undefined : path.resolve(input.storeRoot);
+	checkId(id);
+	if (!remove && !agents.length) throw new Error("Supply --agent host:model");
+	const checks = agents.map((target) => {
+		const split = target.indexOf(":");
+		const host = target.slice(0, split),
+			model = target.slice(split + 1);
+		if (
+			split < 1 ||
+			!hosts.includes(host) ||
+			!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(model)
+		)
+			throw new Error("Expected claude, codex or gemini followed by :model");
+		const entries = invocationEntries(
+			{ root, storeRoot, host, model, identitySource: "user", role },
+			id,
+		);
+		return {
+			host,
+			model,
+			packages: entries.map((entry) => ({
+				id: entry.id,
+				name: entry.name,
+				version: entry.version,
+			})),
+		};
+	});
+	const { changes, owned } = plan(
+		root,
+		id,
+		remove ? undefined : checks.map((c) => c.host),
+	);
+	const servers = checks.map(({ host, model }) => ({
+		host,
+		command: "agent-profiles",
+		args: [
+			"mcp",
+			"--root",
+			root,
+			"--host",
+			host,
+			...(host === "codex"
+				? []
+				: ["--model", model, "--identity-source", "user"]),
+			...(role ? ["--role", role] : []),
+			...(storeRoot ? ["--store", storeRoot] : []),
+			...[...owned]
+				.filter(([, agents]) => agents.includes(host))
+				.flatMap(([name]) => ["--invoke-skill", name]),
+		],
+	}));
+	if (apply) applyChanges(root, changes);
+	return {
+		status: apply ? "applied" : "preview",
+		id,
+		checks,
+		servers,
+		files: changes.map((c) => ({
+			path: c.file,
+			action: c.after ? (c.before ? "update" : "create") : "remove",
+		})),
+		notice:
+			"Codex and Gemini share .agents/skills. Client settings are unchanged. Configure apinvoke separately and refresh discovery.",
+	};
+}
+
+export function formatRegistration(r: ReturnType<typeof nativeRegistration>) {
+	return [
+		r.status === "preview"
+			? "Preview only. Repeat with --apply to write."
+			: "Applied.",
+		...r.checks.map(
+			(c) =>
+				`${c.host} ${c.model} loads ${c.packages.map((p) => `${p.name}@${p.version}`).join(", ")}`,
+		),
+		...(r.files.length
+			? r.files.map((f) => `${f.action} ${f.path}`)
+			: ["No file changes."]),
+		r.notice,
+		...r.servers.map(
+			(s) =>
+				`${s.host} apinvoke: ${JSON.stringify({ command: s.command, args: s.args })}`,
+		),
+	].join("\n");
+}

@@ -23,6 +23,7 @@ import { formatContext, resolutionOutput } from "./diagnostics.ts";
 import { errorMessage } from "./files.ts";
 import { ownVersion } from "./install.ts";
 import { RESOLVE_INCOMPLETE } from "./integrations.ts";
+import { invocationEntries } from "./invocation.ts";
 import {
 	formatLibrary,
 	formatLibraryEvidence,
@@ -373,31 +374,10 @@ function invocationOptions(options: McpOptions) {
 }
 
 function invocationText(selected: ReturnType<typeof selectors>, id: string) {
-	if (!selected.model?.trim()) throw new Error("Missing model");
-	const result = resolveInstructions({
-		...selected,
-		requireSignedSkills: true,
-	});
-	if (result.installRequired || result.workflow)
-		throw new Error("Expected locked skill packages");
-	// The resolver also loads role requirements. Only return the explicitly
-	// activated dependency graph, in dependency-first order.
-	const ids = new Set<string>();
-	for (const link of result.skillLinks ?? []) ids.add(link.dependency);
-	ids.add(id);
-	const sections = [];
-	for (const skill of ids) {
-		const entry = result.loaded.find(
-			(item) =>
-				item.id === skill &&
-				(item.kind === "requested-skill" || item.kind === "required-skill"),
-		);
-		if (!entry?.package || !entry.content.trim())
-			throw new Error("Missing approved skill");
-		sections.push(
-			`## ${skill} (${entry.package.name}@${entry.package.version})\n${entry.content}`,
-		);
-	}
+	const sections = invocationEntries(selected, id).map(
+		(entry) =>
+			`## ${entry.id} (${entry.name}@${entry.version})\n${entry.content}`,
+	);
 	return [
 		"Use these skill bodies directly. Dependencies are included first. Do not load another copy.",
 		...sections,

@@ -318,6 +318,8 @@ issue #21.
 
 ## MCP service
 
+[Generate native skill registrations](docs/mcp.md#generate-native-skill-registrations) with egister to expose a signed skill in Claude Code, Codex and Gemini CLI.
+
 Use [invocation-only MCP](docs/mcp.md#invocation-only-mcp) to serve selected signed skills and their dependencies without exposing library tools or resources.
 
 `agent-profiles mcp` serves read-only tools to any MCP host over stdio, alongside

@@ -35,6 +35,7 @@ import { mcpSetupLines } from "./mcp-setup.ts";
 import { noticeLevel, updateSummary } from "./notice.ts";
 import { outdatedPins } from "./outdated.ts";
 import type { Untyped } from "./packages.ts";
+import { removeRegistrations } from "./registration.ts";
 import {
 	type ResolvedSkill,
 	resolveInstructions,
@@ -898,7 +899,10 @@ export function uninstall({
 		if (realpathSync(config) !== path.join(root, ".agent-profiles"))
 			throw new Error("Unsafe configuration deletion target");
 	}
-	changes.push(...statusSkillChanges(root, packageRoot, null));
+	changes.push(
+		...statusSkillChanges(root, packageRoot, null),
+		...removeRegistrations(root),
+	);
 	// Remove only the exact permission rules init added; other settings are untouched.
 	const ownership = permissionOwnership(root);
 	for (const adapter of integrations.filter(

@@ -376,6 +376,8 @@ Commands:
   configure   Create, edit, or delete roles and select skills (interactive)
   skills      Inspect bounded skill metadata and source availability (read-only)
   doctor      Validate configuration and report integration status (read-only)
+  register <skill> --agent <host:model> ... [--role <id>] [--store <directory>] [--apply] [--json]
+  unregister <skill> [--apply] [--json]       Preview or remove managed native registrations
   uninstall   Remove managed bootstrap blocks; retain configuration
   preset      Inspect, import, or export a local preset directory
   proof       Measure resolved instruction bytes and characters (read-only)
@@ -517,6 +519,42 @@ Examples:
   agent-profiles init --agent claude --mcp
   agent-profiles configure
   agent-profiles doctor`);
+	} else if (command === "register" || command === "unregister") {
+		const remove = command === "unregister";
+		const allowed = [
+			"root",
+			"apply",
+			"json",
+			...(remove ? [] : ["agent", "role", "store"]),
+		];
+		for (const key of seen)
+			if (!allowed.includes(key))
+				throw new Error(`--${key} is not supported by ${command}`);
+		if (
+			positionals.length !== 2 ||
+			(!remove && !values.agent?.length) ||
+			(values.role?.length ?? 0) > 1
+		)
+			throw new Error(
+				"Usage: register <skill> --agent <host:model> ... [--role <id>] or unregister <skill> [--apply]",
+			);
+		const { nativeRegistration, formatRegistration } = await import(
+			"../src/registration.ts"
+		);
+		const result = nativeRegistration({
+			root: realpathSync(values.root ?? findRoot()),
+			id: positionals[1],
+			agents: values.agent,
+			role: values.role?.[0],
+			storeRoot: values.store,
+			apply: values.apply,
+			remove,
+		});
+		console.log(
+			values.json
+				? JSON.stringify(result, null, 2)
+				: formatRegistration(result),
+		);
 	} else if (command === "mcp") {
 		if (positionals.length !== 1)
 			throw new Error(
@@ -1074,7 +1112,7 @@ Examples:
 			].includes(command)
 		)
 			throw new Error(
-				"Choose one command: inspect, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, claude-model, gemini-hook, mcp, sessions",
+				"Choose one command: inspect, register, unregister, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, claude-model, gemini-hook, mcp, sessions",
 			);
 		if (values.package !== undefined && command !== "init")
 			throw new Error("--package is only supported by init");
