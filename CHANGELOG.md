@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.52.0 — Native registrations (unreleased)
+
+After publication upgrade to `@guisam/agent-profiles@0.52.0`. No YAML or
+lock migration is required. Use `register <skill> --agent <host:model>`
+to preview native entry points and `--apply` to generate them. Configure the
+suggested invocation-only server separately as `apinvoke`. Existing manual
+registrations remain untouched. Remove managed entries with
+`unregister <skill> --apply` before downgrading.
+
 ## 0.51.0 — Invocation-only MCP (unreleased)
 
 After publication, upgrade to `@guisam/agent-profiles@0.51.0`. Existing

@@ -683,14 +683,54 @@ Keep the management endpoint out of the same client session if browsing
 must be unavailable. This restriction applies only to this MCP server.
 It cannot restrict shell access, other servers or previously delivered
 context. Model metadata is a routing input. Use separate processes for
-different trust boundaries. No native registration is created automatically.
+different trust boundaries. Starting MCP alone does not create native registrations.
+
+## Generate native skill registrations
+
+Use an existing version 2 project with signed, locked instruction packages.
+The entry point and each dependency must be available to the selected role.
+Preview from the project root with one or more explicit client and model pairs.
+
+```sh
+agent-profiles register grill-me --agent codex:gpt-6.3-astra --agent claude:claude-haiku-5-5 --agent gemini:gemini-3.8-flash
+```
+
+Review the selected packages, file list and suggested server arguments. Repeat
+with `--apply` to write. Use `--role` for a nondefault role, `--store` for a
+custom library, and `--json` for structured output. Run again to add a host.
+Preview and apply each resolve the current selection. The files contain no
+package contents, machine paths or model pins.
+
+* Claude Code discovers `.claude/skills/grill-me/SKILL.md`. Try `/grill-me`.
+* Codex and Gemini share `.agents/skills/grill-me/SKILL.md`. Selecting either
+  creates a file visible to both. The Codex policy disables implicit use.
+  Try `$grill-me` in Codex or ask Gemini to activate `grill-me`. Gemini can
+  choose skills by description. The registration alone cannot enforce consent.
+* Only the entry point gets a native registration. AP supplies the approved
+  dependency bodies at invocation time.
+
+Configure the suggested stdio server as **apinvoke** in each selected client
+using a trusted installation. Review all listed entry points before enabling
+them. Server arguments include other registrations for the same client.
+Use the same store and trust policy at runtime. Codex supplies turn identity.
+Claude and Gemini need a new server binding when switching models. Registration
+does not edit client settings, grant tool permissions or refresh a running
+picker. Check for user-level overrides and restart discovery if needed.
+
+Preview `agent-profiles unregister grill-me` and repeat with `--apply` to
+remove that registration across the project. Also remove its server permission
+or disconnect the server. Project `uninstall` removes all managed registrations.
+Keep `.agent-profiles/native-registrations.json` with the generated files.
+AP refuses conflicting files and stops when a managed registration was edited.
+Review and back up local changes before restoring generated copies. Empty
+directories may remain.
 
 ### Client validation on Windows
 
-With manually staged native registrations and the same approved grill-me
-and grilling pair, Codex CLI 0.179.0 and Claude Code 2.1.354 called the
-restricted resolver and returned the expected helper wording. Gemini CLI
-0.74.1 listed the skill and reported a connected server, but Flash 3.8
-answered without invoking either tool. A separate direct prompt returned
-unavailable. Check actual tool events before relying on this route. A
-connected server alone does not establish delivery.
+In an isolated CLI test with the generated registrations, Codex, Claude Code
+and Gemini CLI called the restricted resolver and returned wording unique to
+the approved helper. Gemini CLI 0.74.1 needed headless permission for both
+`activate_skill` and `mcp_apinvoke_resolve`. Use a scoped Gemini policy.
+An earlier PowerShell test passed an unquoted comma list through gemini.ps1
+and inadvertently omitted both tools from the model request. Check tool
+events separately from server connectivity. T3 picker refresh remains unverified.
