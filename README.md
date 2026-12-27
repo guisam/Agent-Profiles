@@ -23,12 +23,21 @@ review updates and roll back a selection without maintaining two copies.
 
 ## Watch the demos
 
-Select a cover to download the MP4. These silent videos replay real T3 Code conversations and tool results from Agent Profiles 0.54.1.
+These silent videos replay real T3 Code conversations and tool results from Agent Profiles 0.54.1.
 
-| [Share one skill across agents (43s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) | [Route two versions of one skill (45s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4) |
-| --- | --- |
-| [![Switch agents. Keep your skills.](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill-cover.png)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) | [![One skill. Two versions.](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions-cover.png)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4) |
-| Claude Code and Codex both receive Matt Pocock’s `grill-me` and its `grilling` helper. | The same checkout prompt calls `launch-check` in both agents. Claude Code gets 1.0.0 for a risk review. Codex gets 1.1.0 for an acceptance test. |
+### Share one skill across agents · 43 seconds
+
+Claude Code and Codex both receive Matt Pocock’s `grill-me` and its `grilling` helper.
+
+https://github.com/user-attachments/assets/fb5d1525-8abb-4eff-80f1-ff2e6eb91d22
+
+### Route two versions of one skill · 45 seconds
+
+The same checkout prompt calls `launch-check` in both agents. Claude Code gets 1.0.0 for a risk review. Codex gets 1.1.0 for an acceptance test.
+
+https://github.com/user-attachments/assets/393f6425-6654-47f1-bbf3-79435082e864
+
+Download the MP4 files · [Shared skill](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) · [Skill versions](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4)
 
 ## Quick start
 
