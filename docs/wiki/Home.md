@@ -2,7 +2,7 @@
 
 [Read the public preview](https://github.com/guisam/Agent-Profiles/wiki/Public-preview) and see what setup involves before you begin.
 
-**[Agent Profiles 0.54.0 — Prepare grill-me and its helper in one preview](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)**
+**[Agent Profiles 0.54.1 — Prepare grill-me and its helper in one preview](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)**
 
 Install the CLI, preview a skill locally, and share approved skills between Claude Code and Codex.
 
@@ -15,11 +15,20 @@ Read the [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Marke
 For feature proposals, use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards)
 and the [product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard).
 
+## Watch the demos
+
+These silent videos replay real T3 Code conversations and tool results from Agent Profiles 0.54.1.
+
+| [Share one skill across agents (43s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) | [Route two versions of one skill (45s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4) |
+| --- | --- |
+| [![Switch agents. Keep your skills.](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill-cover.png)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) | [![One skill. Two versions.](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions-cover.png)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4) |
+| Claude Code and Codex both receive Matt Pocock’s `grill-me` and its `grilling` helper. | The same checkout prompt calls `launch-check` in both agents. Claude Code gets 1.0.0 for a risk review. Codex gets 1.1.0 for an acceptance test. |
+
 ## Start here
 
 New to Agent Profiles? Start with [agent-assisted setup](https://github.com/guisam/Agent-Profiles/blob/main/docs/setup.md). It explains how your coding agent can inspect a project, propose a configuration, and apply changes after your approval.
 
-For manual setup, follow the [quick start](https://github.com/guisam/Agent-Profiles/blob/main/README.md#quick-start). The project requires Node 24. For automatic skill routing, install [0.54.0 from npm](https://www.npmjs.com/package/@guisam/agent-profiles/v/0.54.0).
+For manual setup, follow the [quick start](https://github.com/guisam/Agent-Profiles/blob/main/README.md#quick-start). The project requires Node 24. For automatic skill routing, install [0.54.1 from npm](https://www.npmjs.com/package/@guisam/agent-profiles/v/0.54.1).
 
 Your first goal is a working configuration for one model and one role. Inspect the resulting context before expanding to more roles or models.
 

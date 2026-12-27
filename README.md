@@ -21,6 +21,15 @@ Agent Profiles registers an entry for each agent. When you invoke it, the
 project’s MCP server delivers the approved pair from your library. You can
 review updates and roll back a selection without maintaining two copies.
 
+## Watch the demos
+
+These silent videos replay real T3 Code conversations and tool results from Agent Profiles 0.54.1.
+
+| [Share one skill across agents (43s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) | [Route two versions of one skill (45s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4) |
+| --- | --- |
+| [![Switch agents. Keep your skills.](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill-cover.png)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) | [![One skill. Two versions.](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions-cover.png)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4) |
+| Claude Code and Codex both receive Matt Pocock’s `grill-me` and its `grilling` helper. | The same checkout prompt calls `launch-check` in both agents. Claude Code gets 1.0.0 for a risk review. Codex gets 1.1.0 for an acceptance test. |
+
 ## Quick start
 
 **Want to try both agents?** Start with the [PowerShell walkthrough](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).
