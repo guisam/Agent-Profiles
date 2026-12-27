@@ -32,6 +32,7 @@ export const denyMarker = (rule: string) => `deny:${rule}`;
  */
 export const guardedCommands = [
 	"library publish",
+	"library prepare",
 	"library approve",
 	"add",
 	"install",

@@ -108,6 +108,30 @@ test("auto-route previews and removes only its own Claude hook", {
 		agents: ["claude:fictional-small", "codex:fictional-small"],
 		autoRoute: true,
 	};
+	const configured = spawnSync(
+		process.execPath,
+		[
+			cli,
+			"register",
+			"review",
+			"--auto-route",
+			"--json",
+			"--root",
+			f.root,
+			"--store",
+			f.store,
+			...options.agents.flatMap((a) => ["--agent", a]),
+		],
+		{ encoding: "utf8" },
+	);
+	assert.equal(configured.status, 0, configured.stderr);
+	const { mcpServers } = JSON.parse(configured.stdout);
+	for (const name of ["agent-profiles", "apinvoke"]) {
+		const { args, env } = mcpServers[name];
+		assert.equal(args[args.indexOf("--store") + 1], f.store);
+		assert.equal(env.AGENT_PROFILES_TRUST, f.trust);
+		assert.equal(args.includes("--invoke-skill"), name === "apinvoke");
+	}
 	const preview = nativeRegistration(options);
 	assert.deepEqual(
 		preview.servers.map((s) => s.host),

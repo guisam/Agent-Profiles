@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.54.0 — Prepare local skills (unreleased)
+
+After publication install `@guisam/agent-profiles@0.54.0`. Existing projects
+need no migration. Review [the shorter grill-me walkthrough](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)
+before using `library prepare`. Only pass `--starter` for a fresh init.
+Review the additional Claude permission rules when refreshing init.
+`register --auto-route --json` now includes both project MCP definitions.
+
 ## 0.53.2 — Consumer walkthrough (unreleased)
 
 [Try grill-me in T3 Code](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)

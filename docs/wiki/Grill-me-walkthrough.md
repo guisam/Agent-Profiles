@@ -39,6 +39,36 @@ Get-Content ../source/skills/productivity/*/agents/openai.yaml
 
 Expect one match out of two skills. Both lack AP manifests. Read all four files before continuing. The wrapper requests the Skill tool. The helper asks interview questions in rounds and requests subagents for fact finding. Decide whether that behavior is appropriate. The example question below needs no research. Stop if the files differ unexpectedly or request access you cannot accept.
 
+## Shorter path with 0.54.0 (unreleased)
+
+Use this instead of steps 3 and 4 in a **new** trial. In step 1, install the reviewed 0.54.0 build in place of 0.53.1 before running init. Until publication, use a local tarball built with `npm ci` and `npm pack` from the feature checkout. Keep the same isolated home and store. Follow step 2 to verify the source and read both skills.
+
+```powershell
+$url = "https://github.com/mattpocock/skills/tree/$rev/skills/productivity"
+$prepare = @('library','prepare','../source/skills/productivity','grill-me',$url,'--starter','.')
+npx --no agent-profiles @prepare
+```
+
+Check the store, both package fingerprints, capability warnings and the proposed v2 configuration. The URL labels the local collection. AP does not fetch it or prove its contents. The preview follows recognized Skill tool references. Check the entire source for dependencies it missed.
+
+If you accept the preview, repeat it with the digest printed at the end.
+
+```powershell
+$digest = Read-Host 'Reviewed preview digest'
+npx --no agent-profiles @prepare --apply --expect $digest
+```
+
+AP imports both local packages and makes them available to the starter **implementer** role. Substitute `implementer` for `planner` in the rollback example. This path keeps the sample profiles and roles. It does not create model-specific variations. Continue with **step 5** for human approval and locking, then **step 6** for registration. For step 7, replace the server-building script with:
+
+```powershell
+$settings = npx --no agent-profiles @agents --json | ConvertFrom-Json
+$settings.mcpServers | ConvertTo-Json -Depth 6
+```
+
+Review both commands and paths before adding them to T3. They refer to this machine’s Node, CLI, library and trust file. Regenerate after moving the project or changing installations. No signing key or skill body is included.
+
+**Limits.** Omit `--starter .` for library-only import and suggested bindings. The starter option refuses edits, existing locks and adapters. Preparation supports plain `SKILL.md` with optional `agents/openai.yaml`. Use manual review and packaging for additional files, host settings or commands. AP assigns local version `0.0.1` under `@local-<owner>` and declares instruction delivery with `external-references`. If those declarations are unsuitable, stop. Existing versions with different bytes cannot be overwritten. Imports are separate immutable operations. After interruption, inspect `library list` and preview again before retrying.
+
 ## 3. Import two local packages
 
 The namespace and version are local labels, not releases from Matt. Keep provenance alongside each original tree. Here `library publish` imports into the trial store only. The effect declaration does not grant permissions.
