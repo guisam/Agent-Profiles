@@ -53,6 +53,12 @@ if (!located)
 		"Cannot locate the agent-profiles package root (package.json)",
 	);
 const packageRoot: string = located;
+export function starterConfiguration() {
+	return readFileSync(
+		path.join(packageRoot, ".agent-profiles/agents.yaml"),
+		"utf8",
+	);
+}
 const protocolFile = ".agent-profiles/BOOTSTRAP.md";
 const ownershipFile = ".agent-profiles/permissions.json";
 // BOOTSTRAP.md is a managed reference, compared without regard to line endings, which Git may convert.

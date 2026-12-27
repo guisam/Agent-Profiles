@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync } from "node:fs";
+import path from "node:path";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { refuseWithAdapter } from "../src/adapter.ts";
 import { readConfiguration } from "../src/configure.ts";
@@ -16,7 +18,11 @@ import { formatInventory, inspectRepository } from "../src/inspect.ts";
 import { integrations, RESOLVE_INCOMPLETE } from "../src/integrations.ts";
 import { mcpSetupLines } from "../src/mcp-setup.ts";
 import { installDependencies } from "../src/package-lock.ts";
-import { importPackage, rootPath } from "../src/package-store.ts";
+import {
+	storeRoot as effectiveStore,
+	importPackage,
+	rootPath,
+} from "../src/package-store.ts";
 import { readPackage, type Untyped } from "../src/packages.ts";
 import { type ResolveOptions, resolveInstructions } from "../src/resolve.ts";
 import { retainRevisionManifest } from "../src/revisions.ts";
@@ -249,6 +255,7 @@ try {
 			adapter: { type: "string" },
 			surface: { type: "string" },
 			"output-root": { type: "string" },
+			starter: { type: "string" },
 			destination: { type: "string" },
 			"protect-root": { type: "string", multiple: true },
 			sharing: { type: "string" },
@@ -269,6 +276,15 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (
+		values.starter !== undefined &&
+		(command !== "library" ||
+			positionals[1] !== "prepare" ||
+			!values.starter.trim())
+	)
+		throw new Error(
+			"--starter requires library prepare and a project directory",
+		);
 	if (values["auto-route"] && command !== "register")
 		throw new Error("--auto-route requires register");
 	if (values["invoke-skill"] && command !== "mcp")
@@ -448,6 +464,8 @@ Sources (only refresh and preview contact GitHub; all support --json):
 Library (local unless you explicitly use github):
   library github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] [--json]
                                                Search public GitHub or preview one pinned skill
+  library prepare <directory> <skill> <github-tree-url> [--starter <fresh-project>] [--apply --expect <digest>] [--json]
+              Preview first local packages for a skill and referenced helpers at a pinned GitHub directory
   library preview <directory> [--query <text>] [--source-revision <label>] [--json]
                                                Discover local skills and review compatibility before import
   library list [--type skill|instruction]     Every package and its versions, newest first
@@ -548,21 +566,37 @@ Examples:
 		const { nativeRegistration, formatRegistration } = await import(
 			"../src/registration.ts"
 		);
+		const root = realpathSync(values.root ?? findRoot());
+		const shared = values["auto-route"] && values.json;
+		const storeRoot = shared ? effectiveStore(values.store) : values.store;
 		const result = nativeRegistration({
-			root: realpathSync(values.root ?? findRoot()),
+			root,
 			id: positionals[1],
 			agents: values.agent,
 			autoRoute: values["auto-route"],
 			role: values.role?.[0],
-			storeRoot: values.store,
+			storeRoot,
 			apply: values.apply,
 			remove,
 		});
-		console.log(
-			values.json
-				? JSON.stringify(result, null, 2)
-				: formatRegistration(result),
-		);
+		if (shared && storeRoot) {
+			const { machineTrustFile } = await import("../src/trust.ts");
+			const server = (args: string[]) => ({
+				command: process.execPath,
+				args: [fileURLToPath(import.meta.url), ...args],
+				env: { AGENT_PROFILES_TRUST: path.resolve(machineTrustFile()) },
+			});
+			const mcpServers = {
+				"agent-profiles": server(["mcp", "--root", root, "--store", storeRoot]),
+				apinvoke: server(result.servers[0].args),
+			};
+			console.log(JSON.stringify({ ...result, mcpServers }, null, 2));
+		} else
+			console.log(
+				values.json
+					? JSON.stringify(result, null, 2)
+					: formatRegistration(result),
+			);
 	} else if (command === "mcp") {
 		if (positionals.length !== 1)
 			throw new Error(
@@ -862,6 +896,10 @@ Examples:
 		const action = positionals[1];
 		const shapes: Record<string, { count: number; options: string[] }> = {
 			github: { count: 3, options: ["json", "query", "path"] },
+			prepare: {
+				count: 5,
+				options: ["starter", "store", "json", "apply", "expect"],
+			},
 			preview: { count: 3, options: ["json", "query", "source-revision"] },
 			list: { count: 2, options: ["store", "json", "type"] },
 			search: { count: 3, options: ["store", "json"] },
@@ -882,7 +920,7 @@ Examples:
 		const shape = Object.hasOwn(shapes, action) ? shapes[action] : undefined;
 		if (!shape || positionals.length !== shape.count)
 			throw new Error(
-				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>] | publish <directory> [--store <directory>] [--json]",
+				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | prepare <directory> <skill> <github-tree-url> [--starter <fresh-project>] [--apply --expect <digest>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>] | publish <directory> [--store <directory>] [--json]",
 			);
 		for (const option of seen)
 			if (!shape.options.includes(option))
@@ -900,6 +938,26 @@ Examples:
 				values.path,
 			);
 			print(result, () => formatGithub(result));
+		} else if (action === "prepare") {
+			const { prepareSkills, formatPreparation } = await import(
+				"../src/prepare-skills.ts"
+			);
+			const result = await prepareSkills({
+				directory: positionals[2],
+				id: positionals[3],
+				source: positionals[4],
+				starter: values.starter,
+				storeRoot,
+				apply: values.apply,
+				expect: values.expect,
+				confirm: () =>
+					confirmWithoutKey(
+						values.starter,
+						"library prepare",
+						() => positionals[3],
+					),
+			});
+			print(result, () => formatPreparation(result));
 		} else if (action === "preview") {
 			const { previewSkills, formatPreview } = await import(
 				"../src/skill-preview.ts"

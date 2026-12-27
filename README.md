@@ -150,7 +150,7 @@ and needs no YAML, lock or store migration. Review [security choices](docs/setup
 before adopting shared packages.
 
 From a trusted source checkout, run `npm ci` and `npm pack`, then
-`node bin/agent-profiles.ts init --root /path/to/project --agent claude --mcp --package ./guisam-agent-profiles-0.53.2.tgz`.
+`node bin/agent-profiles.ts init --root /path/to/project --agent claude --mcp --package ./guisam-agent-profiles-0.54.0.tgz`.
 Use the separate registration and verification steps above from the target project.
 
 The npm package is `@guisam/agent-profiles`; the command remains `agent-profiles`.
@@ -196,6 +196,7 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 | [`source preview <alias> <directory> --root .`](docs/wiki/Skill-library.md#check-installation-conflicts-and-dependency-provenance) | Check project conflicts and pinned skill references before installation |
 | [`source`](docs/wiki/Skill-library.md#manage-github-sources) | Register, refresh, search and preview multiple public GitHub sources |
 | [`library github <owner/repo>`](docs/wiki/Skill-library.md#discover-skills-on-public-github) | Search public skills, select a [nested plugin](docs/wiki/Skill-library.md#select-a-marketplace-plugin) or preview a skill at a pinned commit |
+| [`library prepare`](docs/wiki/Grill-me-walkthrough.md#shorter-path-with-0540-unreleased) | Preview and import a local skill and helpers, optionally configuring a fresh project (0.54.0, unreleased) |
 | [`library preview <directory>`](docs/wiki/Skill-library.md#preview-local-skills-before-import) | Search a local source and check client requirements before installing |
 | `add` | Import one exact local package revision into an explicit store |
 | `install` | Lock/import all declared v2 package pins; frozen/offline reproduction |

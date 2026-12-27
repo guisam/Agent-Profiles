@@ -64,6 +64,14 @@ export function inspectSkillFiles(
 	const requirements: string[] = [];
 	if (/\bskill\s+tool\b/i.test(instructions)) requirements.push("Skill tool");
 	if (/\bsub[- ]?agents?\b/i.test(instructions)) requirements.push("subagents");
+	if (
+		["hooks", "model", "effort", "context", "agent"].some((key) =>
+			fields.has(key),
+		)
+	)
+		requirements.push("native host configuration");
+	if (/!`|^```!|\$ARGUMENTS|\$\{|^@\S+/m.test(instructions))
+		requirements.push("native expansion");
 	if (fields.has("allowed-tools"))
 		requirements.push("allowed-tools declaration");
 	let manifest = null;
@@ -114,7 +122,12 @@ export function inspectSkillFiles(
 	};
 }
 
-export function previewSkills(input: string, query = "", revision?: string) {
+export function previewSkills(
+	input: string,
+	query = "",
+	revision?: string,
+	exactName = false,
+) {
 	if (!input.trim() || (revision !== undefined && !revision.trim()))
 		throw new Error("Expected a nonempty directory and revision label");
 	const root = path.resolve(input);
@@ -154,9 +167,11 @@ export function previewSkills(input: string, query = "", revision?: string) {
 	}
 	discover(root, 0);
 	const matches = skills.filter((s) =>
-		[s.name, s.description, s.directory].some((v) =>
-			v?.toLowerCase().includes(query.trim().toLowerCase()),
-		),
+		exactName
+			? s.name === query
+			: [s.name, s.description, s.directory].some((v) =>
+					v?.toLowerCase().includes(query.trim().toLowerCase()),
+				),
 	);
 	// Keep referenced skills in a filtered report so their own requirements stay visible.
 	const byName = new Map<string, typeof skills>();

@@ -191,6 +191,13 @@ export async function importUpstream(
 			"Upstream import preview changed. Preview again before applying.",
 		);
 	await confirm();
+	return { ...report, status: importCandidate(candidate, storeRoot).status };
+}
+
+export function importCandidate(
+	candidate: ReturnType<typeof validatePackageFiles>,
+	storeRoot?: string,
+) {
 	const root = mkdtempSync(join(tmpdir(), "ap-import-"));
 	try {
 		for (const file of candidate.files) {
@@ -198,12 +205,11 @@ export async function importUpstream(
 			mkdirSync(dirname(path), { recursive: true });
 			writeFileSync(path, file.bytes, { flag: "wx" });
 		}
-		const result = importPackage({
+		return importPackage({
 			sourceDirectory: root,
 			storeRoot,
 			expectedDigest: candidate.sha256,
 		});
-		return { ...report, status: result.status };
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
