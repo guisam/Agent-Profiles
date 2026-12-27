@@ -2,7 +2,7 @@
 
 Try Matt Pocock’s [grill-me and grilling](https://github.com/mattpocock/skills/tree/6634aff3416b6cd9cc6ac825ab68349096ff35eb/skills/productivity) in a disposable Windows project. Ask each client the same book-club question. You’ll verify that the one skill you select brings along its helper, without copying either body into the clients’ skill folders.
 
-This walkthrough uses published Agent Profiles (AP) 0.53.1, Node 24, npm, Git, PowerShell 7.3+ with standard native argument passing, OpenSSH `ssh-keygen` and an existing T3 installation with both providers. Live calls use your provider accounts. The Gemini section checks AP routing separately.
+This walkthrough uses published Agent Profiles (AP) 0.54.0, Node 24, npm, Git, PowerShell 7.3+ with standard native argument passing, OpenSSH `ssh-keygen` and an existing T3 installation with both providers. Live calls use your provider accounts. The Gemini section checks AP routing separately.
 
 ## 1. Create a throwaway project
 
@@ -17,7 +17,7 @@ $env:AGENT_PROFILES_TRUST = "$w/.agent-profiles/trust.yaml"
 git init -q project
 Set-Location project
 npm init -y
-npm install --save-dev --save-exact @guisam/agent-profiles@0.53.1
+npm install --save-dev --save-exact @guisam/agent-profiles@0.54.0
 npx --no agent-profiles init --agent codex --agent claude --mcp
 ```
 
@@ -39,9 +39,9 @@ Get-Content ../source/skills/productivity/*/agents/openai.yaml
 
 Expect one match out of two skills. Both lack AP manifests. Read all four files before continuing. The wrapper requests the Skill tool. The helper asks interview questions in rounds and requests subagents for fact finding. Decide whether that behavior is appropriate. The example question below needs no research. Stop if the files differ unexpectedly or request access you cannot accept.
 
-## Shorter path with 0.54.0 (unreleased)
+## Shorter path with 0.54.0
 
-Use this instead of steps 3 and 4 in a **new** trial. In step 1, install the reviewed 0.54.0 build in place of 0.53.1 before running init. Until publication, use a local tarball built with `npm ci` and `npm pack` from the feature checkout. Keep the same isolated home and store. Follow step 2 to verify the source and read both skills.
+Use this instead of steps 3 and 4 in a **new** trial. Keep the same isolated home and store. Follow step 2 to verify the source and read both skills.
 
 ```powershell
 $url = "https://github.com/mattpocock/skills/tree/$rev/skills/productivity"
