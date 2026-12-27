@@ -245,6 +245,8 @@ isolate an error. A query filters the report after scanning.
 
 ## Load a model-specific skill dependency
 
+Starting from scratch? [Try grill-me in a disposable T3 project](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).
+
 Use this when a wrapper calls another skill and you want Agent Profiles to
 supply both bodies for the current model, role and host. A project binding
 points to a package in the local AP store (by default
