@@ -119,8 +119,9 @@ For OpenCode v2.1.3, see the [setup guide and assistant prompt](docs/hosts/openc
 
 To share one skill server between Claude Code and Codex, see
 [automatic routing](docs/mcp.md#one-server-for-claude-code-and-codex).
-Use the 0.53.1 source build for this feature until publication. The older
-published version pinned below does not include automatic routing.
+[Try grill-me in T3 Code](docs/wiki/Grill-me-walkthrough.md) with published
+0.53.1 in a disposable project. The older basic setup below does not include
+automatic routing.
 
 For Claude Code, run these from your Git repository after reviewing the setup
 changes (for a non-Git project, pass `--root /path/to/project` to AP commands):
@@ -149,7 +150,7 @@ and needs no YAML, lock or store migration. Review [security choices](docs/setup
 before adopting shared packages.
 
 From a trusted source checkout, run `npm ci` and `npm pack`, then
-`node bin/agent-profiles.ts init --root /path/to/project --agent claude --mcp --package ./guisam-agent-profiles-0.53.1.tgz`.
+`node bin/agent-profiles.ts init --root /path/to/project --agent claude --mcp --package ./guisam-agent-profiles-0.53.2.tgz`.
 Use the separate registration and verification steps above from the target project.
 
 The npm package is `@guisam/agent-profiles`; the command remains `agent-profiles`.

@@ -1,5 +1,11 @@
 # Versioning and upgrades
 
+## 0.53.2 — Consumer walkthrough (unreleased)
+
+[Try grill-me in T3 Code](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)
+with published 0.53.1. This documentation patch requires no upgrade or
+configuration migration. Use the example only in a disposable project.
+
 ## 0.53.1 — Release documentation (unreleased)
 
 After publication, upgrade to `@guisam/agent-profiles@0.53.1` for automatic
