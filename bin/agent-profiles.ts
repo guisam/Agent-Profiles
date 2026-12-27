@@ -36,6 +36,7 @@ const ADAPTER_COMMANDS = [
 	"resolve",
 	"install",
 	"doctor",
+	"claude-invoke",
 	"claude-model",
 	"gemini-hook",
 	"notice",
@@ -254,6 +255,7 @@ try {
 			reason: { type: "string" },
 			key: { type: "string" },
 			"record-sessions": { type: "boolean" },
+			"auto-route": { type: "boolean" },
 			"invoke-skill": { type: "string", multiple: true },
 			"skills-extension": { type: "boolean" },
 			"record-session": { type: "boolean" },
@@ -267,6 +269,8 @@ try {
 		.map((token) => token.value);
 	const [command] = positionals;
 	resolving = command === "resolve";
+	if (values["auto-route"] && command !== "register")
+		throw new Error("--auto-route requires register");
 	if (values["invoke-skill"] && command !== "mcp")
 		throw new Error("--invoke-skill requires mcp");
 	if (values.upstream && (command !== "outdated" || values.check))
@@ -377,6 +381,7 @@ Commands:
   skills      Inspect bounded skill metadata and source availability (read-only)
   doctor      Validate configuration and report integration status (read-only)
   register <skill> --agent <host:model> ... [--role <id>] [--store <directory>] [--apply] [--json]
+  register --auto-route   Share apinvoke between Claude and Codex and install the Claude hook with --apply
   unregister <skill> [--apply] [--json]       Preview or remove managed native registrations
   uninstall   Remove managed bootstrap blocks; retain configuration
   preset      Inspect, import, or export a local preset directory
@@ -399,6 +404,7 @@ Commands:
   update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
               to another version, or (configuration v3) to @namespace/name@version
   gemini-hook --root <project> [--model <id>]  Print Gemini BeforeModel settings or check a request model
+  claude-invoke   Read the Claude PreToolUse event for automatic skill routing
   claude-model    Read a Claude Code PreToolUse event on stdin for MCP model selection
   notice      The once-a-day update notice; --hook claude for the SessionStart hook
   migrate     Develop isolated migration workspaces and review evidence-linked proposals
@@ -477,7 +483,8 @@ MCP service (stdio; stdout carries the protocol):
       the session's packaged skills over the MCP Skills extension (docs/mcp.md).
   mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>]
       Invocation only: resolve one allowed skill and its signed dependencies.
-      Requires require_approval and a bound model or Codex turn metadata.
+      Requires require_approval. Bind a model or use Codex turn metadata.
+      --host auto uses Codex turn metadata or a matching Claude invocation hook.
 
 Session records (machine-local; see docs/sessions.md):
   sessions [--root <directory>] [--all] [--limit <n>] [--json]
@@ -525,7 +532,7 @@ Examples:
 			"root",
 			"apply",
 			"json",
-			...(remove ? [] : ["agent", "role", "store"]),
+			...(remove ? [] : ["agent", "role", "store", "auto-route"]),
 		];
 		for (const key of seen)
 			if (!allowed.includes(key))
@@ -545,6 +552,7 @@ Examples:
 			root: realpathSync(values.root ?? findRoot()),
 			id: positionals[1],
 			agents: values.agent,
+			autoRoute: values["auto-route"],
 			role: values.role?.[0],
 			storeRoot: values.store,
 			apply: values.apply,
@@ -634,11 +642,13 @@ Examples:
 				2,
 			),
 		);
-	} else if (command === "claude-model") {
+	} else if (command === "claude-model" || command === "claude-invoke") {
 		if (positionals.length !== 1 || seen.size || stdin.isTTY)
-			throw new Error("Usage: agent-profiles claude-model < event.json");
+			throw new Error(`Usage: agent-profiles ${command} < event.json`);
 		const { readClaudeModelHook } = await import("../src/claude-model.ts");
-		console.log(JSON.stringify(await readClaudeModelHook()));
+		console.log(
+			JSON.stringify(await readClaudeModelHook(command === "claude-invoke")),
+		);
 	} else if (command === "notice") {
 		// Session-start notice. With --hook claude it never fails and prints only a
 		// SessionStart hook's user-facing systemMessage (or nothing).
@@ -1112,7 +1122,7 @@ Examples:
 			].includes(command)
 		)
 			throw new Error(
-				"Choose one command: inspect, register, unregister, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, claude-model, gemini-hook, mcp, sessions",
+				"Choose one command: inspect, register, unregister, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, claude-model, claude-invoke, gemini-hook, mcp, sessions",
 			);
 		if (values.package !== undefined && command !== "init")
 			throw new Error("--package is only supported by init");

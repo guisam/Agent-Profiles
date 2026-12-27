@@ -1,4 +1,5 @@
 import { stdin } from "node:process";
+import { recordInvocation } from "./claude-invocation.ts";
 
 // A Claude hook can replace all tool arguments. Never grant tool permission,
 // forward the hook envelope, or retain information between calls.
@@ -53,7 +54,7 @@ export function claudeModelHook(input: unknown) {
 	};
 }
 
-export async function readClaudeModelHook() {
+export async function readClaudeModelHook(invoke = false) {
 	const parts: Buffer[] = [];
 	let size = 0;
 	try {
@@ -62,7 +63,17 @@ export async function readClaudeModelHook() {
 			if (size > 1024 * 1024) return deny("Claude hook input exceeds 1 MiB.");
 			parts.push(chunk);
 		}
-		return claudeModelHook(JSON.parse(Buffer.concat(parts).toString("utf8")));
+		const event = JSON.parse(Buffer.concat(parts).toString("utf8"));
+		if (!invoke) return claudeModelHook(event);
+		if (
+			!record(event) ||
+			event.hook_event_name !== "PreToolUse" ||
+			event.tool_name !== "mcp__apinvoke__resolve" ||
+			!record(event.tool_input)
+		)
+			return deny("Invalid Claude invocation event.");
+		recordInvocation(event, event.tool_input);
+		return {};
 	} catch {
 		return deny("Unable to read Claude hook input.");
 	}

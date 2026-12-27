@@ -92,3 +92,32 @@ test("foreign and edited registrations block the whole operation", {
 		/portable/,
 	);
 });
+
+test("auto-route previews and removes only its own Claude hook", {
+	skip: noKeygen,
+}, (t) => {
+	const f = fixture(t, { policy: { require_approval: true } });
+	approve(f, "1.0.0");
+	const settings = path.join(f.root, ".claude/settings.local.json");
+	const existing = { hooks: { PreToolUse: [{ matcher: "Other", hooks: [] }] } };
+	put(settings, JSON.stringify(existing));
+	const options = {
+		root: f.root,
+		storeRoot: f.store,
+		id: "review",
+		agents: ["claude:fictional-small", "codex:fictional-small"],
+		autoRoute: true,
+	};
+	const preview = nativeRegistration(options);
+	assert.deepEqual(
+		preview.servers.map((s) => s.host),
+		["auto"],
+	);
+	assert.deepEqual(JSON.parse(readFileSync(settings)), existing);
+	const apply = () => nativeRegistration({ ...options, apply: true });
+	apply();
+	assert.equal(JSON.parse(readFileSync(settings)).hooks.PreToolUse.length, 2);
+	assert.deepEqual(apply().files, []);
+	nativeRegistration({ root: f.root, id: "review", remove: true, apply: true });
+	assert.deepEqual(JSON.parse(readFileSync(settings)), existing);
+});
