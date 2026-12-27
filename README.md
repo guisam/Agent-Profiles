@@ -117,6 +117,11 @@ If you switch Gemini models, [opt-in request delivery](docs/wiki/Skill-library.m
 checks the outgoing model and reloads instructions before each request (0.47.0, unreleased).
 For OpenCode v2.1.3, see the [setup guide and assistant prompt](docs/hosts/opencode.md).
 
+To share one skill server between Claude Code and Codex, see
+[automatic routing](docs/mcp.md#one-server-for-claude-code-and-codex).
+Use the 0.53.1 source build for this feature until publication. The older
+published version pinned below does not include automatic routing.
+
 For Claude Code, run these from your Git repository after reviewing the setup
 changes (for a non-Git project, pass `--root /path/to/project` to AP commands):
 
@@ -144,7 +149,7 @@ and needs no YAML, lock or store migration. Review [security choices](docs/setup
 before adopting shared packages.
 
 From a trusted source checkout, run `npm ci` and `npm pack`, then
-`node bin/agent-profiles.ts init --root /path/to/project --agent claude --mcp --package ./guisam-agent-profiles-0.23.9.tgz`.
+`node bin/agent-profiles.ts init --root /path/to/project --agent claude --mcp --package ./guisam-agent-profiles-0.53.1.tgz`.
 Use the separate registration and verification steps above from the target project.
 
 The npm package is `@guisam/agent-profiles`; the command remains `agent-profiles`.
@@ -318,7 +323,7 @@ issue #21.
 
 ## MCP service
 
-[Generate native skill registrations](docs/mcp.md#generate-native-skill-registrations) with egister to expose a signed skill in Claude Code, Codex and Gemini CLI.
+[Generate native skill registrations](docs/mcp.md#generate-native-skill-registrations) with `register` to expose a signed skill in Claude Code, Codex and Gemini CLI.
 
 Use [invocation-only MCP](docs/mcp.md#invocation-only-mcp) to serve selected signed skills and their dependencies without exposing library tools or resources.
 

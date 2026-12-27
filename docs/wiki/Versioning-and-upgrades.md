@@ -1,9 +1,15 @@
 # Versioning and upgrades
 
-## 0.53.0 � Automatic skill routing (unreleased)
+## 0.53.1 — Release documentation (unreleased)
 
-After publication upgrade to `@guisam/agent-profiles@0.53.0`. Existing fixed
-servers continue to work without YAML or lock changes. To opt in, preview
+After publication, upgrade to `@guisam/agent-profiles@0.53.1` for automatic
+routing and corrected UTF-8 documentation. No configuration migration is
+required for this patch. Existing fixed bindings continue to work.
+See the setup steps under 0.53.0 below.
+
+## 0.53.0 — Automatic skill routing (unreleased)
+
+To opt in, preview
 `register <skill> --auto-route --agent codex:<model> --agent claude:<model>`,
 review the signed packages and repeat with `--apply`. Verify the trusted local
 AP installation used by the Claude hook. Configure the printed shared
