@@ -1,9 +1,15 @@
 # Changelog
 
-## 0.53.0 � Automatic skill routing (unreleased)
+## 0.53.1 — Release documentation (unreleased)
 
-After publication upgrade to `@guisam/agent-profiles@0.53.0`. Existing fixed
-servers continue to work without YAML or lock changes. To opt in, preview
+After publication, upgrade to `@guisam/agent-profiles@0.53.1` for automatic
+routing and corrected UTF-8 documentation. No configuration migration is
+required for this patch. Existing fixed bindings continue to work.
+See the setup steps under 0.53.0 below.
+
+## 0.53.0 — Automatic skill routing (unreleased)
+
+To opt in, preview
 `register <skill> --auto-route --agent codex:<model> --agent claude:<model>`,
 review the signed packages and repeat with `--apply`. Verify the trusted local
 AP installation used by the Claude hook. Configure the printed shared
@@ -337,7 +343,7 @@ bootstrap are unchanged. No upgrade or configuration changes are needed.
 - Upgrade the runtime and rerun init for your host; no YAML migration is needed.
   See docs/ap-status.md for invocation and menu-verification limits.
 
-## 0.24.1 � unreleased � refresh live files on demand
+## 0.24.1 — unreleased — refresh live files on demand
 
 - Remove visualizer background polling. **Refresh files** rereads the composed
   project and adapter while retaining valid selections and surfacing errors.
