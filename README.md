@@ -23,7 +23,7 @@ review updates and roll back a selection without maintaining two copies.
 
 ## Watch the demos
 
-These silent videos replay real T3 Code conversations and tool results from Agent Profiles 0.54.1.
+Select a cover to download the MP4. These silent videos replay real T3 Code conversations and tool results from Agent Profiles 0.54.1.
 
 | [Share one skill across agents (43s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/shared-skill.mp4) | [Route two versions of one skill (45s)](https://raw.githubusercontent.com/guisam/Agent-Profiles/3f38da796cea32e847431fdb112412a6ce3d1b77/examples/videos/skill-versions.mp4) |
 | --- | --- |
