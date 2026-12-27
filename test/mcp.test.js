@@ -962,6 +962,17 @@ test("invocation refuses incomplete and mixed modes", () => {
 	];
 	for (const args of [
 		["--invoke-skill", "review"],
+		["--host", "auto"],
+		[
+			"--root",
+			project,
+			"--host",
+			"auto",
+			"--invoke-skill",
+			"review",
+			"--model",
+			"other",
+		],
 		[...common, "--record-sessions"],
 		[...common, "--skills-extension", "--role", "reviewer"],
 		["--root", project, "--host", "claude", "--invoke-skill", "review"],
@@ -1026,4 +1037,79 @@ test("invocation requires signed dependencies and loads them only through their 
 	const denied = await call("review");
 	assert.equal(denied.isError, true);
 	assert.doesNotMatch(textOf(denied), /@example|# 1\./);
+});
+
+test("automatic invocation follows each model and consumes Claude hook identity once", {
+	skip: noKeygen,
+}, async (t) => {
+	const f = fixture(t);
+	const signed = signedFixture(t, { policy: { require_approval: true } });
+	const { installDependencies } = await import("../src/package-lock.ts");
+	const file = path.join(signed.root, ".agent-profiles/agents.yaml");
+	writeFileSync(
+		file,
+		`${readFileSync(file, "utf8")}\nassignments:\n  small:\n    when: {model: fictional-small}\n    versions: {skills.review: 1.1.0}\n`,
+	);
+	installDependencies({ root: signed.root, storeRoot: signed.store });
+	approve(signed, "1.0.0");
+	approve(signed, "1.1.0");
+	f.env.AGENT_PROFILES_TRUST = signed.trust;
+	f.env.CLAUDE_CODE_SESSION_ID = "session";
+	const args = [
+		"--root",
+		signed.root,
+		"--store",
+		signed.store,
+		"--host",
+		"auto",
+		"--invoke-skill",
+		"review",
+	];
+	const call = (client, meta) =>
+		client.callTool({
+			name: "resolve",
+			arguments: { skills: ["review"] },
+			_meta: meta,
+		});
+	const codex = await connect(f, args, f.root, {
+		clientName: "codex-mcp-client",
+	});
+	const claude = await connect(f, args, f.root, { clientName: "claude-code" });
+	const turn = (model) => ({ "x-codex-turn-metadata": { model } });
+	const tool = (id) => ({ "claudecode/toolUseId": id });
+	assert.equal((await call(codex, {})).isError, true);
+	assert.equal((await call(claude, turn("fictional-small"))).isError, true);
+	assert.equal(
+		(await call(codex, { ...turn("fictional-small"), ...tool("a") })).isError,
+		true,
+	);
+	assert.equal((await call(claude, tool("a"))).isError, true);
+	for (const [id, model] of [
+		["a", "fictional-small"],
+		["b", "other"],
+	]) {
+		const hook = spawnSync(process.execPath, [cli, "claude-invoke"], {
+			env: f.env,
+			encoding: "utf8",
+			input: JSON.stringify({
+				hook_event_name: "PreToolUse",
+				tool_name: "mcp__apinvoke__resolve",
+				tool_input: { skills: ["review"] },
+				model,
+				session_id: "session",
+				tool_use_id: id,
+			}),
+		});
+		assert.equal(hook.status, 0, hook.stderr);
+		assert.deepEqual(JSON.parse(hook.stdout), {});
+	}
+	for (const [id, model, expected] of [
+		["b", "other", /# 1\.0\.0/],
+		["a", "fictional-small", /# 1\.1\.0/],
+	]) {
+		assert.match(textOf(await call(codex, turn(model))), expected);
+		assert.match(textOf(await call(claude, tool(id))), expected);
+		assert.equal((await call(claude, tool(id))).isError, true);
+	}
+	assert.match(textOf(await call(codex, turn("other"))), /# 1\.0\.0/);
 });

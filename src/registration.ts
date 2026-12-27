@@ -120,14 +120,83 @@ function plan(root: string, id?: string, targets?: string[]) {
 		changes.push({ file: receipt, before, after });
 	return { changes, owned };
 }
+const hookFile = ".claude/settings.local.json";
+const routeReceipt = ".agent-profiles/auto-route.json";
+const hook = {
+	matcher: "^mcp__apinvoke__resolve$",
+	hooks: [
+		{ type: "command", command: "npx --no agent-profiles claude-invoke" },
+	],
+};
+function record(value: unknown): value is Record<string, unknown> {
+	return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function planRoutes(
+	root: string,
+	changes: FileChange[],
+	id?: string,
+	add = false,
+) {
+	const before = readLocal(root, routeReceipt);
+	const ids: unknown = before ? JSON.parse(before.toString()) : [];
+	if (!Array.isArray(ids) || ids.some((x) => typeof x !== "string"))
+		throw new Error("Invalid automatic routing receipt");
+	for (const name of ids) checkId(name);
+	const routes = new Set<string>(ids);
+	if (!id) routes.clear();
+	else if (add) routes.add(id);
+	else if (!routes.delete(id)) return [];
+	const after = routes.size
+		? Buffer.from(`${JSON.stringify([...routes])}\n`)
+		: null;
+	if (before ? !before.equals(after ?? Buffer.alloc(0)) : after)
+		changes.push({ file: routeReceipt, before, after });
+	if (!before && !after) return [];
+	if (!add && after) return [...routes];
+	const current = readLocal(root, hookFile);
+	const settings: unknown = current ? JSON.parse(current.toString()) : {};
+	if (!record(settings)) throw new Error("Invalid Claude settings");
+	const hooks = settings.hooks ?? {};
+	if (!record(hooks)) throw new Error("Invalid Claude hooks");
+	const groups = hooks.PreToolUse ?? [];
+	if (!Array.isArray(groups))
+		throw new Error("Invalid Claude PreToolUse hooks");
+	const matches = groups.filter((g) => g?.matcher === hook.matcher);
+	if (
+		matches.length &&
+		(!before ||
+			matches.length !== 1 ||
+			JSON.stringify(matches[0]) !== JSON.stringify(hook))
+	)
+		throw new Error("Conflicting or edited apinvoke hook");
+	if (!!matches.length !== !!after) {
+		if (after) groups.push(hook);
+		else groups.splice(groups.indexOf(matches[0]), 1);
+		if (groups.length) hooks.PreToolUse = groups;
+		else delete hooks.PreToolUse;
+		if (Object.keys(hooks).length) settings.hooks = hooks;
+		else delete settings.hooks;
+		changes.push({
+			file: hookFile,
+			before: current,
+			after: Object.keys(settings).length
+				? Buffer.from(`${JSON.stringify(settings, null, 2)}\n`)
+				: null,
+		});
+	}
+	return [...routes];
+}
 export function removeRegistrations(root: string) {
-	return plan(root).changes;
+	const { changes } = plan(root);
+	planRoutes(root, changes);
+	return changes;
 }
 
 export function nativeRegistration(input: {
 	root: string;
 	id: string;
 	agents?: string[];
+	autoRoute?: boolean;
 	storeRoot?: string;
 	role?: string;
 	remove?: boolean;
@@ -167,25 +236,52 @@ export function nativeRegistration(input: {
 		id,
 		remove ? undefined : checks.map((c) => c.host),
 	);
-	const servers = checks.map(({ host, model }) => ({
-		host,
-		command: "agent-profiles",
-		args: [
-			"mcp",
-			"--root",
-			root,
-			"--host",
+	if (
+		input.autoRoute &&
+		(!checks.some((c) => c.host === "codex") ||
+			!checks.some((c) => c.host === "claude") ||
+			checks.some((c) => c.host === "gemini"))
+	)
+		throw new Error("--auto-route requires both Claude and Codex only");
+	const routes =
+		input.autoRoute || remove
+			? planRoutes(root, changes, id, input.autoRoute)
+			: [];
+	if (
+		input.autoRoute &&
+		routes.some(
+			(name) =>
+				!owned.get(name)?.includes("claude") ||
+				!owned.get(name)?.includes("codex"),
+		)
+	)
+		throw new Error("Automatic routes must be registered for Claude and Codex");
+	const targets = input.autoRoute ? [{ host: "auto", model: "" }] : checks;
+	const servers = targets.map(({ host, model }) => {
+		const enabled =
+			host === "auto"
+				? routes
+				: [...owned]
+						.filter(([, agents]) => agents.includes(host))
+						.map(([name]) => name);
+		return {
 			host,
-			...(host === "codex"
-				? []
-				: ["--model", model, "--identity-source", "user"]),
-			...(role ? ["--role", role] : []),
-			...(storeRoot ? ["--store", storeRoot] : []),
-			...[...owned]
-				.filter(([, agents]) => agents.includes(host))
-				.flatMap(([name]) => ["--invoke-skill", name]),
-		],
-	}));
+			command: "agent-profiles",
+			args: [
+				"mcp",
+				"--root",
+				root,
+				"--host",
+				host,
+				...(host === "codex" || host === "auto"
+					? []
+					: ["--model", model, "--identity-source", "user"]),
+				...(role ? ["--role", role] : []),
+				...(storeRoot ? ["--store", storeRoot] : []),
+				...enabled.flatMap((name) => ["--invoke-skill", name]),
+			],
+		};
+	});
 	if (apply) applyChanges(root, changes);
 	return {
 		status: apply ? "applied" : "preview",
@@ -196,8 +292,11 @@ export function nativeRegistration(input: {
 			path: c.file,
 			action: c.after ? (c.before ? "update" : "create") : "remove",
 		})),
-		notice:
-			"Codex and Gemini share .agents/skills. Client settings are unchanged. Configure apinvoke separately and refresh discovery.",
+		notice: input.autoRoute
+			? "Configure this shared apinvoke server separately. The Claude hook requires a trusted local agent-profiles installation. Refresh both clients."
+			: remove
+				? "Refresh discovery and remove the skill from your apinvoke server configuration."
+				: "Codex and Gemini share .agents/skills. Client settings are unchanged. Configure apinvoke separately and refresh discovery.",
 	};
 }
 

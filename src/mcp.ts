@@ -19,6 +19,7 @@ import {
 	serveStdio,
 } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
+import { consumeInvocation } from "./claude-invocation.ts";
 import { formatContext, resolutionOutput } from "./diagnostics.ts";
 import { errorMessage } from "./files.ts";
 import { ownVersion } from "./install.ts";
@@ -359,7 +360,16 @@ function invocationOptions(options: McpOptions) {
 		throw new Error(
 			"--invoke-skill cannot be combined with --skills-extension or --record-sessions",
 		);
-	if (!options.model?.trim() && options.host !== "codex")
+	if (options.host === "auto") {
+		if (
+			options.model !== undefined ||
+			options.family !== undefined ||
+			options.identitySource !== undefined
+		)
+			throw new Error(
+				"Automatic --invoke-skill routing cannot bind model, family or identity source",
+			);
+	} else if (!options.model?.trim() && options.host !== "codex")
 		throw new Error("--invoke-skill requires --model outside Codex");
 	if (
 		!options.invokeSkills?.length ||
@@ -385,7 +395,32 @@ function invocationText(selected: ReturnType<typeof selectors>, id: string) {
 	].join("\n\n");
 }
 
+function invocationSelection(
+	options: McpOptions,
+	skills: string[],
+	client: string | undefined,
+	ctx: ServerContext,
+) {
+	const selected = selectors(options, { skills });
+	if (options.host !== "auto") return codexSelection(selected, client, ctx);
+	const meta = ctx.mcpReq._meta;
+	if (
+		client === "codex-mcp-client" &&
+		meta?.["claudecode/toolUseId"] === undefined
+	)
+		return codexSelection({ ...selected, host: "codex" }, client, ctx);
+	if (client === "claude-code" && meta?.["x-codex-turn-metadata"] === undefined)
+		return {
+			...selected,
+			host: "claude",
+			model: consumeInvocation(meta?.["claudecode/toolUseId"], skills[0]),
+			identitySource: "host" as const,
+		};
+	throw new Error("Unknown or conflicting invocation identity");
+}
 export function createServer(options: McpOptions = {}): McpServer {
+	if (options.host === "auto" && !options.invokeSkills)
+		throw new Error("--host auto requires --invoke-skill");
 	if (options.invokeSkills !== undefined) options = invocationOptions(options);
 	const server = new McpServer(
 		{ name: "agent-profiles", version: ownVersion },
@@ -425,8 +460,9 @@ export function createServer(options: McpOptions = {}): McpServer {
 				if (!allowed.has(id))
 					return failure(new Error("Skill not enabled for invocation."));
 				try {
-					const selected = codexSelection(
-						selectors(options, args),
+					const selected = invocationSelection(
+						options,
+						args.skills,
 						client(ctx)?.name,
 						ctx,
 					);
@@ -924,6 +960,8 @@ export function createServer(options: McpOptions = {}): McpServer {
 export function startMcpServer(options: McpOptions = {}): StdioServerHandle {
 	// The SDK creates servers lazily. Reject unsafe combinations before opening stdio.
 	if (options.invokeSkills !== undefined) options = invocationOptions(options);
+	if (options.host === "auto" && !options.invokeSkills)
+		throw new Error("--host auto requires --invoke-skill");
 	return serveStdio(() => createServer(options), {
 		onerror: (error) =>
 			process.stderr.write(`Agent Profiles MCP: ${errorMessage(error)}\n`),

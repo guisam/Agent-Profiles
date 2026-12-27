@@ -1,5 +1,16 @@
 # Versioning and upgrades
 
+## 0.53.0 — Automatic skill routing (unreleased)
+
+After publication upgrade to `@guisam/agent-profiles@0.53.0`. Existing fixed
+servers continue to work without YAML or lock changes. To opt in, preview
+`register <skill> --auto-route --agent codex:<model> --agent claude:<model>`,
+review the signed packages and repeat with `--apply`. Verify the trusted local
+AP installation used by the Claude hook. Configure the printed shared
+`apinvoke` server and restart both sessions. To revert, unregister the
+automatic entries, register them without the flag and restore the previous
+server commands. Gemini continues to use a fixed binding.
+
 ## 0.52.0 â€” Native registrations (unreleased)
 
 After publication upgrade to `@guisam/agent-profiles@0.52.0`. No YAML or

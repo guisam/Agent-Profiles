@@ -46,8 +46,9 @@ agent-profiles mcp [--root <directory>] [--store <directory>] [--host <id>]
 
 ## Invocation-only MCP
 
-For a native skill registration, start a separate stdio server with a fixed
-project, host and one or more permitted skill IDs. Use a trusted AP installation
+For a manual native skill registration, start a separate stdio server with a fixed
+project, host and one or more permitted skill IDs. For a shared server, see
+[automatic routing](#one-server-for-claude-code-and-codex). Use a trusted AP installation
 outside the project. The examples assume an existing reviewed project.
 
 ```sh
@@ -109,8 +110,8 @@ Configure the suggested stdio server as **apinvoke** in each selected client
 using a trusted installation. Review all listed entry points before enabling
 them. Server arguments include other registrations for the same client.
 Use the same store and trust policy at runtime. Codex supplies turn identity.
-Claude and Gemini need a new server binding when switching models. Registration
-does not edit client settings, grant tool permissions or refresh a running
+By default Claude and Gemini need a new binding when switching models.
+Standard registration does not edit client settings, grant tool permissions or refresh a running
 picker. Check for user-level overrides and restart discovery if needed.
 
 Preview `agent-profiles unregister grill-me` and repeat with `--apply` to
@@ -121,6 +122,37 @@ AP refuses conflicting files and stops when a managed registration was edited.
 Review and back up local changes before restoring generated copies. Empty
 directories may remain.
 
+### One server for Claude Code and Codex
+
+In a trusted project with a local AP installation, preview the hook and shared
+server configuration. Substitute exact model IDs for your clients.
+
+```sh
+agent-profiles register grill-me --auto-route --agent codex:gpt-6.3-astra --agent claude:claude-haiku-5-5
+```
+
+Review the packages and generated files. Repeat with `--apply` to install the
+native entries and a Claude `PreToolUse` hook in `.claude/settings.local.json`.
+The hook runs `npx --no agent-profiles claude-invoke` only for
+`mcp__apinvoke__resolve`. Verify the local executable before enabling the hook.
+Run setup on each machine. Configure the printed command once as the project's
+**apinvoke** MCP server and start fresh sessions. Refresh the server arguments
+when adding or removing skills. Keep `.agent-profiles/auto-route.json` with
+the registration receipts. Removing the last automatic registration also
+removes the managed hook. Use a separate fixed binding for Gemini.
+
+The preview checks the supplied models. They are not an allowlist. Each call
+uses the active model and normal AP assignment and fallback rules. For
+model-specific behavior, configure distinct signed versions for each model.
+The server accepts only enabled skill IDs. Do not bind a model, family or
+identity source with `--host auto`. Codex sends turn metadata. Claude's hook
+writes a single-use model record under `~/.agent-profiles/invocations` keyed
+by a digest of session, tool call and skill. Both processes need the same home
+directory. Records expire after 60 seconds. A later hook clears expired records.
+If identity is missing or conflicting, retry with a fresh call after checking
+the hook and client. Client metadata is a routing signal, not authentication.
+The existing package signature and trust checks still apply.
+
 ### Client validation on Windows
 
 In an isolated CLI test with the generated registrations, Codex, Claude Code
@@ -129,7 +161,11 @@ the approved helper. Gemini CLI 0.74.1 needed headless permission for both
 `activate_skill` and `mcp_apinvoke_resolve`. Use a scoped Gemini policy.
 An earlier PowerShell test passed an unquoted comma list through gemini.ps1
 and inadvertently omitted both tools from the model request. Check tool
-events separately from server connectivity. T3 picker refresh remains unverified.
+events separately from server connectivity. In T3 Code the picker could lag registration
+and removal by about five minutes. With a shared automatic server, the Windows
+walkthrough returned four distinct signed bodies across six calls. Codex
+switched from GPT 6.3 Astra to 6.2 and back. Claude switched from Haiku 5.5
+to Sonnet 5.5 and back. All calls included the same approved dependency.
 
 ## Codex turn identity
 
