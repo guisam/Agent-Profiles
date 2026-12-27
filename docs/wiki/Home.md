@@ -1,5 +1,11 @@
 # Agent Profiles
 
+[Read the public preview](https://github.com/guisam/Agent-Profiles/wiki/Public-preview) and see what setup involves before you begin.
+
+**[Agent Profiles 0.54.0 — Prepare grill-me and its helper in one preview](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)**
+
+Install the CLI, preview a skill locally, and share approved skills between Claude Code and Codex.
+
 Agent Profiles selects additional instructions by model and role, so an agent receives context relevant to its job. Use this wiki to find the right setup guide, configure skills, and learn how to evaluate a change.
 
 Repository guides are the source of truth. This wiki provides navigation and maintained copies of workflow guides. Links to `main` follow committed source; the versioning page distinguishes unpublished working-source additions.
@@ -13,7 +19,7 @@ and the [product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Produc
 
 New to Agent Profiles? Start with [agent-assisted setup](https://github.com/guisam/Agent-Profiles/blob/main/docs/setup.md). It explains how your coding agent can inspect a project, propose a configuration, and apply changes after your approval.
 
-For manual setup, follow the [quick start](https://github.com/guisam/Agent-Profiles/blob/main/README.md#quick-start). The project requires Node 24. Version 0.23.9 is published on npm (verified 2026-11-11); source-only additions may have later version numbers.
+For manual setup, follow the [quick start](https://github.com/guisam/Agent-Profiles/blob/main/README.md#quick-start). The project requires Node 24. For automatic skill routing, install [0.54.0 from npm](https://www.npmjs.com/package/@guisam/agent-profiles/v/0.54.0).
 
 Your first goal is a working configuration for one model and one role. Inspect the resulting context before expanding to more roles or models.
 
