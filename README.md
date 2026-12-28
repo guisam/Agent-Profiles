@@ -95,6 +95,8 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 ## For skill maintainers
 
+To check the maintainer workflow from a Node 24 development checkout, run `npm run test:libraries`. The [four-library acceptance suite](docs/wiki/Maintain-init.md#repeat-the-four-library-acceptance-suite) also supports an optional GitHub replay.
+
 In the 0.66.0 preview, [check existing contribution rules and prior decisions](docs/wiki/Maintain-init.md#find-contribution-guidance-before-submitting) before opening an issue. Try `agent-profiles maintain guidance "grilling confidence labels on questions" --root ../skills` against a local skill library. No AP setup is required there.
 
 In the 0.65.0 preview, [review a contribution on one screen](docs/wiki/Maintain-init.md#review-a-contribution-on-one-screen) with `drift review feedback.json --summary`. Inspect access changes and run conditions first. Add `--personal-variant` to recommend keeping a preference local.

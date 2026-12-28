@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.66.2 — Moderation and testing guidance (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.66.2`. No migration is needed. Local guidance can surface issue and PR limits separately, duplicate rules and testing checklists. The [acceptance commands](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#repeat-the-four-library-acceptance-suite) are for development checkouts.
+
 ## 0.66.1 — Benchmark guidance (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.66.1`. No migration is needed. Guidance groups excerpts under their headings, prioritizes matching sections and includes benchmark requirements and exemptions. Confirm the complete rules in the cited file before running an evaluation.
