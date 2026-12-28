@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { text, unifiedDiff } from "./content-diff.ts";
+import { readLocal } from "./files.ts";
 import { hashRecord, hashTree, readSkillTree } from "./packages.ts";
 import { securitySignals } from "./skill-security.ts";
 
 const fields = ["canonical", "northStar", "adaptation", "target"] as const;
 type Fingerprints = Record<(typeof fields)[number], string | null>;
-type Target = {
+export type Target = {
+	northStarPath?: string;
 	skill: string;
 	client: string;
 	model?: string;
@@ -180,8 +182,29 @@ export function snapshotCanonical(root: string, skill: string) {
 	};
 }
 
-export function snapshotSkill(root: string, target: Target) {
+export function snapshotSkill(
+	root: string,
+	target: Target,
+	drafts?: Map<string, Buffer>,
+) {
 	const { files, canonical, northStar } = snapshotCanonical(root, target.skill);
+	const sidecar = target.northStarPath;
+	let intent = northStar;
+	if (sidecar !== undefined) {
+		directory(sidecar);
+		if (
+			!sidecar.startsWith("workflow/drift/") ||
+			!sidecar.endsWith("/NORTH_STAR.md") ||
+			northStar !== null
+		)
+			throw new Error("Expected one North Star under workflow/drift");
+		const bytes =
+			drafts?.get(sidecar) ?? readLocal(path.resolve(root), sidecar);
+		if (!bytes?.toString().trim())
+			throw new InvalidInput(`${sidecar}: missing or empty North Star`);
+		files.set(sidecar, Buffer.from(bytes));
+		intent = hashTree([{ path: sidecar, bytes }]);
+	}
 	const adapted = tree(root, target.adaptation);
 	for (const f of adapted) files.set(`${target.adaptation}/${f.path}`, f.bytes);
 	return {
@@ -192,9 +215,10 @@ export function snapshotSkill(root: string, target: Target) {
 				target.client,
 				target.model ?? null,
 				target.adaptation,
+				...(sidecar ? [sidecar] : []),
 			]),
 			canonical,
-			northStar,
+			northStar: intent,
 			adaptation: hashTree(adapted),
 		},
 	};
@@ -209,6 +233,16 @@ export function skillDrift(
 	if (!lstatSync(file).isFile())
 		throw new Error("Expected a regular skill-drift.json");
 	const entries: unknown = JSON.parse(readFileSync(file, "utf8"));
+	return compareTargets(root, entries, baseline, focus);
+}
+
+export function compareTargets(
+	root: string,
+	entries: unknown,
+	baseline?: string,
+	focus?: Pick<Target, "skill" | "client" | "model">,
+	drafts?: Map<string, Buffer>,
+): Row[] {
 	if (!Array.isArray(entries) || !entries.length)
 		throw new Error("Expected a nonempty array in skill-drift.json");
 	const seen = new Set<string>();
@@ -265,9 +299,17 @@ export function skillDrift(
 				))
 		)
 			throw new Error("Invalid reviewed file index");
-		const target = { skill, client, model, adaptation };
+		const target = {
+			skill,
+			client,
+			model,
+			adaptation,
+			...(entry.northStarPath !== undefined
+				? { northStarPath: entry.northStarPath }
+				: {}),
+		};
 		try {
-			const snap = snapshotSkill(root, target);
+			const snap = snapshotSkill(root, target, drafts);
 			const current = {
 				...snap.current,
 				files: index(snap.files),
