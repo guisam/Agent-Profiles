@@ -339,3 +339,22 @@ Inspect the diff and commit only the intended files. Keep line endings consisten
 The [companion on main](https://github.com/guisam/agent-profiles-superpowers) already has a custom staged manifest. Initialization detects it and leaves it in place. Follow the [companion guide](https://github.com/guisam/Agent-Profiles/wiki/Maintain-Superpowers) for upstream comparisons.
 
 To try fresh initialization, use a disposable clone at pre-installation commit `132fa50`. Expect four Claude Code mappings across brainstorming, systematic debugging and TDD, three specification drafts and a warning about the retired sequencing experiment. Change the TDD specification to flag both models. Change just the Opus adaptation in a separate test to flag only Opus. Keep released package trees and frozen experiments unchanged in your real repository.
+
+## Compare a candidate with the original skill
+
+In the 0.63.0 development preview, choose the exact original revision you intend to support. Place its SKILL.md inside the review root, separate from the candidate. For example, from the AP checkout with Node 24 run
+
+```sh
+node bin/agent-profiles.ts maintain review canonical/SPECIFICATION.md --root ../my-skills --implementation clients/codex --original canonical/SKILL.md --json
+```
+
+Use forward slashes and a repository-relative path to a regular UTF-8 SKILL.md of at most 1 MiB. The original joins the security scan and appears in full under `untrusted.original`. Check the provenance yourself before sharing the packet. The CLI prepares questions for a reviewer. It does not run a model or assign semantic verdicts. Omit the flag for the existing specification-only comparison.
+
+Ask the reviewer to cite the original, specification and candidate for each finding. Check the skill description as well as its body. Identify uncovered tasks, intentional specialization, lost safeguards and new obligations. Preserve uncertainty where maintainer intent is unclear. A successful structural check leaves these judgments pending.
+
+### Worked example from the Superpowers TDD rehearsal
+
+- **Narrowed scope.** The original covers features, bug fixes, refactoring and behavior changes (lines 17–22). The shared-checkout specification and candidate focus on bug fixes. Confirm whether other tasks retain a separate route before replacing the original.
+- **Inherited expense.** The original already mandates the project suite for a one-file task (lines 185–193). The candidate retains it at line 28. Assess the cost at the source.
+- **Additional work.** The replay procedure compares test hashes. The candidate at lines 21 and 27 requires hashing on every attempt. Decide whether this belongs in routine work or only evidence collection. Referenced test files require separate inspection.
+- **Safety improvement.** The original restart advice at line 37 says to delete premature code. Candidate lines 10–12 protect pre-existing edits and stop for ambiguous ownership. Replay overlapping edits before claiming the protection works.

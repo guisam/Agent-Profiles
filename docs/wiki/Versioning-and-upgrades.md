@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.63.0 — Original skill comparison (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.63.0`. Preview `npx --no agent-profiles maintain author-skill`, repeat with `--apply` for unchanged copies and restart discovery. No migration is required. [Original skill comparison](Maintain-init.md#compare-a-candidate-with-the-original-skill) is optional.
+
 ## 0.62.1 — Policy-aware authoring (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.62.1`. Preview `npx --no agent-profiles maintain author-skill`, then repeat with `--apply` to update unchanged copies. Preserve local edits and restart skill discovery. [Maintainer rules](Maintain-init.md#apply-a-maintainer-policy-before-submission) are optional. No configuration migration is required.

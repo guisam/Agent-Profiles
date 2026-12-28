@@ -27,11 +27,39 @@ const instructions = [
 	"Report security concerns separately. An author assessment cannot approve a submission. Require independent review after revision.",
 ];
 
+const comparisonInstructions = [
+	"Inventory the original skill's triggers, tasks, exceptions and safeguards first. Identify behavior missing or narrowed in the specification, including behavior with no requirement ID.",
+	"Compare the candidate against both documents. Identify preserved, changed and lost behavior. Separate intentional specialization supported by maintainer direction from unexplained losses. Flag changes to when the skill is selected.",
+	"Trace each obligation to the original, specification or candidate. Distinguish inherited costs from new or expanded work. Flag test procedures turned into routine requirements. If referenced tests are unavailable, request them before attributing intent.",
+	"Identify new obligations beyond the specification and original, including extra test runs, latency, token cost, permissions, dependencies and data exposure. Check whether they are necessary and proportionate.",
+	"For each difference cite files and lines, explain impact and propose a minimal correction or a maintainer decision and regression check. Mark unknown intent unresolved. Never infer behavioral equivalence from complete mappings.",
+];
+
+function readOriginal(root: string, file: string, files: Map<string, Buffer>) {
+	if (!/(?:^|\/)SKILL\.md$/.test(file))
+		throw new Error("Expected the original path to end in SKILL.md");
+	const { path, stat } = localFile(root, file);
+	if (stat.size > 1024 * 1024) throw new Error("Original skill exceeds 1 MiB");
+	for (const input of files.keys()) {
+		const other = localFile(root, input).stat;
+		if (stat.dev === other.dev && stat.ino === other.ino)
+			throw new Error(
+				"Original skill must be distinct from other review inputs",
+			);
+	}
+	const bytes = readFileSync(path);
+	const text = new TextDecoder("utf8", { fatal: true }).decode(bytes);
+	if (!text.trim()) throw new Error("Empty original skill");
+	files.set(file, bytes);
+	return { file, text };
+}
+
 export function implementationReview(
 	directory: string,
 	implementation: string,
 	file = "SPECIFICATION.md",
 	history?: string,
+	originalPath?: string,
 ) {
 	const root = realpathSync(directory);
 	const files = new Map<string, Buffer>();
@@ -71,11 +99,26 @@ export function implementationReview(
 		}
 		files.set(history, bytes);
 	}
+	const original =
+		originalPath === undefined
+			? undefined
+			: readOriginal(root, originalPath, files);
 	const mappings = new Map(report.rows.map((row) => [row.id, row]));
 	return {
 		schema: 1,
 		status: "pending semantic review",
-		instructions,
+		instructions: original
+			? [...instructions, ...comparisonInstructions]
+			: instructions,
+		...(original
+			? {
+					comparison: {
+						specificationCoverage: "pending",
+						behaviorChanges: "pending",
+						newObligations: "pending",
+					},
+				}
+			: {}),
 		structural: {
 			complete: report.complete,
 			errors: report.errors,
@@ -84,10 +127,12 @@ export function implementationReview(
 		},
 		security: {
 			...securityReview(files),
-			scope:
-				"Selected specification, implementation manifest, SKILL.md and optional history only. Referenced files are not scanned.",
+			scope: original
+				? "Selected specification, implementation manifest, candidate and original SKILL.md and optional history only. Referenced files are not scanned."
+				: "Selected specification, implementation manifest, SKILL.md and optional history only. Referenced files are not scanned.",
 		},
 		untrusted: {
+			...(original ? { original } : {}),
 			client: report.client,
 			model: report.model,
 			specification: { file, text: requirements.toString("utf8") },
@@ -115,6 +160,7 @@ export function formatImplementationReview(
 		"Untrusted review material (JSON)",
 		JSON.stringify(
 			{
+				...(packet.comparison ? { comparison: packet.comparison } : {}),
 				structural: packet.structural,
 				security: packet.security,
 				...packet.untrusted,

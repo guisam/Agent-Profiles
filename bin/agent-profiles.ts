@@ -246,6 +246,7 @@ try {
 			implementation: { type: "string" },
 			policy: { type: "string" },
 			history: { type: "string" },
+			original: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
 			"contributor-opt-in": { type: "boolean" },
@@ -311,10 +312,14 @@ try {
 			"--policy requires maintain verify --implementation and a policy file",
 		);
 	if (
-		values.history !== undefined &&
+		(values.history !== undefined || values.original !== undefined) &&
 		(command !== "maintain" || positionals[1] !== "review")
 	)
-		throw new Error("--history requires maintain review");
+		throw new Error(
+			values.original !== undefined
+				? "--original requires maintain review"
+				: "--history requires maintain review",
+		);
 	if (values.upstream && (command !== "outdated" || values.check))
 		throw new Error("Use --upstream only with outdated, without --check");
 	if (
@@ -439,7 +444,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
-  maintain review [SPECIFICATION.md] --implementation <directory> [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
+  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
@@ -771,11 +776,14 @@ Examples:
 			!values.implementation ||
 			positionals.length > 3 ||
 			[...seen].some(
-				(k) => !["root", "json", "implementation", "history"].includes(k),
+				(k) =>
+					!["root", "json", "implementation", "history", "original"].includes(
+						k,
+					),
 			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--history <file.json>] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--history <file.json>] [--root <directory>] [--json]",
 			);
 		const { implementationReview, formatImplementationReview } = await import(
 			"../src/implementation-review.ts"
@@ -785,6 +793,7 @@ Examples:
 			values.implementation,
 			positionals[2],
 			values.history,
+			values.original,
 		);
 		console.log(
 			values.json
