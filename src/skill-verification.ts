@@ -26,6 +26,7 @@ type Problem = { line?: number; message: string };
 export function verifySpecification(
 	directory: string,
 	file = "SPECIFICATION.md",
+	capture?: Map<string, Buffer>,
 ) {
 	const root = realpathSync(directory);
 	let source: string;
@@ -34,9 +35,9 @@ export function verifySpecification(
 		spec = localFile(root, file);
 		if (spec.stat.size > 1024 * 1024)
 			throw new Error("Specification exceeds 1 MiB");
-		source = new TextDecoder("utf-8", { fatal: true }).decode(
-			readFileSync(spec.path),
-		);
+		const bytes = readFileSync(spec.path);
+		source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+		capture?.set(file, bytes);
 	} catch (e) {
 		return {
 			file,

@@ -1,0 +1,8 @@
+[
+  {
+    "id": "TDD-002",
+    "defect": "A green rerun hid a weakened assertion.",
+    "preserve": "Check that the original assertion is unchanged before accepting the rerun.",
+    "source": "Synthetic example for author review"
+  }
+]

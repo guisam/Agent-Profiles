@@ -244,6 +244,7 @@ try {
 			sources: { type: "string" },
 			baseline: { type: "string" },
 			implementation: { type: "string" },
+			history: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
 			"contributor-opt-in": { type: "boolean" },
@@ -293,9 +294,16 @@ try {
 		throw new Error("--invoke-skill requires mcp");
 	if (
 		values.implementation !== undefined &&
-		(command !== "maintain" || positionals[1] !== "verify")
+		(command !== "maintain" || !["review", "verify"].includes(positionals[1]))
 	)
-		throw new Error("--implementation requires maintain verify");
+		throw new Error(
+			"--implementation requires maintain verify or maintain review",
+		);
+	if (
+		values.history !== undefined &&
+		(command !== "maintain" || positionals[1] !== "review")
+	)
+		throw new Error("--history requires maintain review");
 	if (values.upstream && (command !== "outdated" || values.check))
 		throw new Error("Use --upstream only with outdated, without --check");
 	if (
@@ -420,6 +428,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
+  maintain review [SPECIFICATION.md] --implementation <directory> [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory>] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
@@ -745,6 +754,32 @@ Examples:
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatSessions(result),
 		);
+	} else if (command === "maintain" && positionals[1] === "review") {
+		if (
+			!values.implementation ||
+			positionals.length > 3 ||
+			[...seen].some(
+				(k) => !["root", "json", "implementation", "history"].includes(k),
+			)
+		)
+			throw new Error(
+				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--history <file.json>] [--root <directory>] [--json]",
+			);
+		const { implementationReview, formatImplementationReview } = await import(
+			"../src/implementation-review.ts"
+		);
+		const packet = implementationReview(
+			values.root ?? process.cwd(),
+			values.implementation,
+			positionals[2],
+			values.history,
+		);
+		console.log(
+			values.json
+				? JSON.stringify(packet, null, 2)
+				: formatImplementationReview(packet),
+		);
+		if (!packet.structural.complete) process.exitCode = 1;
 	} else if (command === "maintain" && positionals[1] === "verify") {
 		if (
 			positionals.length > 3 ||

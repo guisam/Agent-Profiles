@@ -105,6 +105,8 @@ In the 0.58.0 preview, [record a redacted execution](https://github.com/guisam/A
 
 In the 0.59.0 preview, [check an implementation before submission](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#check-an-implementation-before-submission). Try `node bin/agent-profiles.ts maintain verify --root examples/skill-verification --implementation clients/codex` to check the [example mappings](examples/skill-verification/clients/codex/IMPLEMENTATION.yaml). Review the actual behavior separately.
 
+In the 0.60.0 preview, [ask your agent to review the implementation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-an-implementation-against-its-specification) with `maintain review`. The packet pairs each requirement with its mapping, rationale and optional defect history. The reviewer evaluates the instructions and identifies missing evidence.
+
 Start with the [skill drift example](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-drift).
 Record the skill’s purpose, why an adaptation exists and what evidence
 supports it. When the original changes, compare the affected files and
