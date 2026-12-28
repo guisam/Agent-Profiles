@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.58.0 — Requirement execution evidence (unreleased)
+
+[Record an observed run](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#record-one-execution-against-requirements) with `drift evidence` and review it with `drift review --evidence`. Existing feedback and aggregate evidence remain supported without migration. After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.58.0`.
+
 ## 0.57.0 — Requirement-level drift (unreleased)
 
 Run [drift with a reviewed baseline](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#compare-requirements-across-revisions) to see changed IDs and related tests per implementation. No migration or baseline reset is needed. Keep stable IDs in both revisions. After publication, install with `npm install --save-dev --save-exact @guisam/agent-profiles@0.57.0`.
