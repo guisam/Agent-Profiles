@@ -1,6 +1,6 @@
 # Set up maintenance for a skill repository
 
-**0.55.1 preview.** New setups use `SPECIFICATION.md`. The published 0.55.0 CLI uses `NORTH_STAR.md`. See [upgrade instructions](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades). Use Node 24. The generated GitHub workflow installs the same exact CLI version from npm.
+**Agent Profiles 0.55.1** New setups use `SPECIFICATION.md`. Version 0.55.0 used `NORTH_STAR.md`. See [upgrade instructions](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades). Use Node 24. The generated GitHub workflow installs the same exact CLI version from npm.
 
 ## One specification, several implementations
 
@@ -18,15 +18,59 @@ For example, a test-driven development specification could require a test that c
 
 `agent-profiles drift` compares files against reviewed snapshots. It reports the first two signals independently. If the shared requirements and only the Opus instructions change, Opus gets both signals and Sonnet gets only specification drift. A changed mapping or rationale also needs review. A clean report cannot rule out behavioral drift. A single failed run is a reason to investigate. A difference between two models alone does not show a regression over time.
 
-## Preview first
+## Verify requirement mappings
 
-For the preview, run `npm ci` and `npm run build` in the Agent Profiles checkout. Enable the generated workflow only after its pinned version reaches npm. Replace `../my-skills` with the path to its root.
+**0.56.0 preview.** Use the development build for this optional check. Existing free-form specifications and drift workflows still work. To try it from an Agent Profiles checkout with Node 24, run the following command.
 
 ```sh
-node dist/bin/agent-profiles.js maintain init --root ../my-skills
+node bin/agent-profiles.ts maintain verify --root examples/skill-verification
 ```
 
-For the published 0.55.0 workflow, run `npx --yes @guisam/agent-profiles@0.55.0 maintain init` in your skill repository. Add `--json` for the proposed files, warnings, first report and digest. Previewing reads local files and does not run skills or repository scripts.
+The example pairs two requirements with one manual trace review. The verifier only checks structure and file references. It never runs tests, evaluates the model or updates a drift baseline.
+
+```markdown
+# Test-driven development
+
+## Purpose
+
+Make sure a regression test catches the reported defect before the agent fixes it.
+
+## Required behavior
+
+- TDD-001: Observe the test fail for the expected reason before editing production code.
+- TDD-002: Rerun the same test after the fix and observe it pass.
+
+## Acceptance criteria
+
+A redacted trace shows the failing assertion, the production edit and the passing rerun in order. Reject a run that weakened the assertion.
+
+## Tests
+
+- TDD-001: tests/red-green.md
+- TDD-002: tests/red-green.md
+```
+
+Use the headings above with the same capitalization. Include prose under Purpose and Acceptance criteria. In Required behavior, put one rule on each line. Choose an uppercase letter followed by optional uppercase letters or digits, a dash and at least three digits. Keep each ID unique within the specification. Preserve it when rewording or reordering the same obligation. Assign a fresh ID for a different obligation and never recycle retired IDs. The verifier checks one revision at a time.
+
+In Tests, repeat an ID for each distinct test file or manual procedure. Paths are relative to the repository root, including for specifications under `workflow/drift/`. Use forward slashes and nonempty regular files. Links, parent traversal and external URLs are rejected. Keep the specification in UTF-8 within 1 MiB. Replace draft guidance with your own content.
+
+For a generated Superpowers specification, run this command from the development checkout after adapting the example and adding the referenced test under the companion root.
+
+```sh
+node bin/agent-profiles.ts maintain verify workflow/drift/packages/test-driven-development-upstream/7.0.2/SPECIFICATION.md --root ../agent-profiles-superpowers --json
+```
+
+Remove the TDD-002 mapping to see it in `unmapped`. Refer to TDD-999 or a missing file to get a line-specific entry in `errors`. Exit status is 1 for errors or gaps and 0 for complete mappings. A broken reference still fails validation if another file maps the same requirement. Review the tests yourself to determine whether they establish the intended behavior.
+
+## Preview first
+
+Run the following command with Node 24. Replace `../my-skills` with the path to its root.
+
+```sh
+npx --yes @guisam/agent-profiles@0.55.1 maintain init --root ../my-skills
+```
+
+Alternatively, run `npx --yes @guisam/agent-profiles@0.55.1 maintain init` in your skill repository. Add `--json` for the proposed files, warnings, first report and digest. Previewing reads local files and does not run skills or repository scripts.
 
 The command looks for directories containing `SKILL.md` in these arrangements.
 
@@ -68,8 +112,8 @@ Run `maintain init targets.json` with the same root. The file is an input for in
 Repeat the same preview command with `--apply --expect` followed by its digest. For example, replace DIGEST below with the exact value you reviewed.
 
 ```sh
-node dist/bin/agent-profiles.js maintain init --root ../my-skills --apply --expect DIGEST
-node dist/bin/agent-profiles.js drift --root ../my-skills
+npx --yes @guisam/agent-profiles@0.55.1 maintain init --root ../my-skills --apply --expect DIGEST
+npx --yes @guisam/agent-profiles@0.55.1 drift --root ../my-skills
 ```
 
 Inspect the diff and commit only the intended files. Keep line endings consistent across checkouts. A clean report means the files match the snapshot. It cannot establish intent, safety or effectiveness. Changing a draft after setup should trigger review. After review, copy only the accepted row’s `current` object from `drift --json` into its `reviewed` field. Re-running initialization never refreshes these decisions or replaces an existing workflow.

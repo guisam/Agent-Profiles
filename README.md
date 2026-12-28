@@ -97,6 +97,8 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 [Set up skill maintenance](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init`. Write one specification for the outcome every agent must achieve. Review changes to that specification separately from changes to each model’s implementation. Use tests or user reports to check behavior.
 
+In the 0.56.0 preview, run `node bin/agent-profiles.ts maintain verify --root examples/skill-verification` from this checkout to find requirements without mapped tests. The [TDD example](examples/skill-verification/SPECIFICATION.md) maps two stable IDs to a [manual review](examples/skill-verification/tests/red-green.md). The command checks references without running the tests.
+
 Start with the [skill drift example](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-drift).
 Record the skill’s purpose, why an adaptation exists and what evidence
 supports it. When the original changes, compare the affected files and

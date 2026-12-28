@@ -238,9 +238,9 @@ export function maintainInit(options: Options) {
 						drafts.set(
 							specificationPath,
 							Buffer.from(
-								"# Draft skill specification\n\n## Purpose\n\nSource description (review before adoption)\n\n    " +
+								"# Draft skill specification\n\n## Purpose\n\n<!-- Describe the intended outcome. Review this source description first. -->\n\n    " +
 									purpose +
-									"\n\n## Required behavior\n\nList required behaviors and boundaries.\n\n## Acceptance criteria\n\nDescribe observable results that demonstrate success.\n\n## May vary\n\nList permitted client or model differences.\n",
+									"\n\n## Required behavior\n\n<!-- One rule per line, e.g. - TDD-001: Observe the expected failure before the fix. -->\n\n## Acceptance criteria\n\n<!-- Describe observable results that demonstrate success. -->\n\n## May vary\n\nList permitted client or model differences.\n\n## Tests\n\n<!-- One mapping per line, e.g. - TDD-001: tests/red-green.md -->\n",
 							),
 						);
 					}
