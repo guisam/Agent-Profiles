@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.60.0 — Semantic review packets (unreleased)
+
+Use [maintain review](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-an-implementation-against-its-specification) to prepare a requirement-by-requirement review for an authoring agent or maintainer. Existing implementation mappings work unchanged. After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.60.0`.
+
 ## 0.59.0 — Pre-submission implementation verification (unreleased)
 
 [Check an implementation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#check-an-implementation-before-submission) with `maintain verify --implementation`. Existing verification commands require no migration. To opt in, author an `IMPLEMENTATION.yaml` next to the proposed skill. After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.59.0`.

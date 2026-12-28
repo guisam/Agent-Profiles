@@ -70,6 +70,7 @@ export function verifyImplementation(
 	directory: string,
 	implementation: string,
 	specification: Specification,
+	capture?: Map<string, Buffer>,
 ) {
 	const root = realpathSync(directory);
 	const prefix = implementation === "." ? "" : `${implementation}/`;
@@ -89,9 +90,9 @@ export function verifyImplementation(
 		const { path, stat } = localFile(root, name);
 		if (stat.size > 1024 * 1024) throw new Error("Document exceeds 1 MiB");
 		excluded.add(realpathSync(path));
-		const text = new TextDecoder("utf8", { fatal: true }).decode(
-			readFileSync(path),
-		);
+		const bytes = readFileSync(path);
+		const text = new TextDecoder("utf8", { fatal: true }).decode(bytes);
+		capture?.set(name, bytes);
 		if (!text.trim()) throw new Error("Empty document");
 		return text;
 	}
