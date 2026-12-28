@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { parseDocument } from "yaml";
 import * as z from "zod";
+import { checkPolicy } from "./maintainer-policy.ts";
 import { safe } from "./skill-preview.ts";
 import {
 	formatVerification,
@@ -71,10 +72,12 @@ export function verifyImplementation(
 	implementation: string,
 	specification: Specification,
 	capture?: Map<string, Buffer>,
+	validation?: { policy?: string },
 ) {
 	const root = realpathSync(directory);
 	const prefix = implementation === "." ? "" : `${implementation}/`;
 	const errors: string[] = [];
+	let policy: ReturnType<typeof checkPolicy>;
 	const rows: {
 		id: string;
 		strategy: string;
@@ -115,7 +118,9 @@ export function verifyImplementation(
 		if (data.data.specification !== specification.file)
 			errors.push("Manifest specification does not match the selected path");
 		reading = `${prefix}SKILL.md`;
-		const sections = headings(document(reading));
+		const skill = reading;
+		const body = document(reading);
+		const sections = headings(body);
 		reading = "Specification references";
 		for (const rule of specification.requirements)
 			for (const test of rule.tests)
@@ -173,6 +178,10 @@ export function verifyImplementation(
 			}
 			rows.push({ id, ...entry, issues });
 		}
+		if (validation) {
+			reading = "Validation policy";
+			policy = checkPolicy(root, validation.policy, skill, body, rows);
+		}
 	} catch (error) {
 		errors.push(
 			`${reading}: ${error instanceof Error ? error.message : "invalid document"}`,
@@ -185,7 +194,9 @@ export function verifyImplementation(
 		model,
 		rows,
 		errors,
+		...(policy ? { policy } : {}),
 		complete:
+			!policy?.findings.some((f) => f.severity === "error") &&
 			specification.complete &&
 			!errors.length &&
 			rows.every((r) => !r.issues.length),
@@ -203,9 +214,19 @@ export function formatImplementation(
 			(row) =>
 				`${row.id}  ${row.strategy}  ${row.issues.join(", ") || "mapped"}`,
 		),
+		...(r.policy
+			? [
+					`Policy: ${r.policy.source}`,
+					...r.policy.findings.map((f) =>
+						[f.severity.toUpperCase(), f.rule, f.target, f.fix].join(" "),
+					),
+				]
+			: []),
 		r.complete
 			? "Structural checks complete. Behavior and evidence require review."
-			: "Needs work. Resolve the structural gaps before submission.",
+			: r.policy
+				? "Needs work. Resolve errors before submission."
+				: "Needs work. Resolve the structural gaps before submission.",
 	]
 		.map(safe)
 		.join("\n");

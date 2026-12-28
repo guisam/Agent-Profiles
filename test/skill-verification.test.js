@@ -213,3 +213,49 @@ test("semantic review keeps contradictions visible, prior defects scoped and ver
 		/Unknown history requirement/,
 	);
 });
+
+test("maintainer policy distinguishes advisory findings from required fixes and honors the CI policy", (t) => {
+	const { root } = setup(t);
+	const candidate = join(root, "candidate");
+	cpSync("examples/skill-verification", candidate, { recursive: true });
+	mkdirSync(join(candidate, ".agent-profiles"), { recursive: true });
+	const policy = join(candidate, ".agent-profiles", "policy.yaml");
+	const trusted = join(root, "trusted.yaml");
+	const check = (...args) =>
+		spawnSync(
+			process.execPath,
+			[
+				"bin/agent-profiles.ts",
+				"maintain",
+				"verify",
+				"--root",
+				candidate,
+				"--implementation",
+				"clients/codex",
+				...args,
+			],
+			{ encoding: "utf8" },
+		);
+	writeFileSync(
+		policy,
+		"version: 1\nrules:\n  max_skill_lines: {limit: 1, severity: warning}\n",
+	);
+	const warning = check();
+	assert.equal(warning.status, 0, warning.stderr);
+	assert.match(warning.stdout, /WARNING max_skill_lines.*SKILL.md/);
+	writeFileSync(
+		trusted,
+		"version: 1\nrules:\n  require_explicit_rationale: error\n",
+	);
+	const blocked = check("--policy", trusted, "--json");
+	assert.equal(blocked.status, 1);
+	const report = JSON.parse(blocked.stdout);
+	assert.equal(report.complete, false);
+	assert.deepEqual(
+		report.policy.findings.map((f) => [f.rule, f.target, f.severity]),
+		[["require_explicit_rationale", "TDD-001", "error"]],
+	);
+	assert.equal(check("--policy", join(root, "missing.yaml")).status, 1);
+	writeFileSync(policy, "version: 1\nrules: {run: arbitrary}\n");
+	assert.equal(check().status, 1);
+});

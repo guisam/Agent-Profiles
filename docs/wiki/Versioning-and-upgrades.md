@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.62.1 — Policy-aware authoring (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.62.1`. Preview `npx --no agent-profiles maintain author-skill`, then repeat with `--apply` to update unchanged copies. Preserve local edits and restart skill discovery. [Maintainer rules](Maintain-init.md#apply-a-maintainer-policy-before-submission) are optional. No configuration migration is required.
+
 ## 0.61.0 — Bundled authoring skill (unreleased)
 
 [Install the optional authoring skill](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#author-and-revise-a-skill-with-one-prompt) with `maintain author-skill` and review the preview before adding `--apply`. Existing projects need no migration. After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.61.0` and repeat the skill installation to update unchanged copies.
