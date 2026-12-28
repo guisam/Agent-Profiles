@@ -140,6 +140,46 @@ Reported run: claude-code / claude-opus-5-5 / 2026-12-01T09:00:00Z
 
 Use `--json` to inspect `requirementResults`. An explicit unknown has `reported: true`. An omitted ID has `reported: false`. One run cannot establish behavioral drift. Keep each original report with its feedback and revision. If a check fails because the checkout changed, recover the matching revision instead of rebinding an old observation to new files. Review redactions before sharing anything. The form contains a fingerprint, not a signature.
 
+## Check an implementation before submission
+
+**0.59.0 preview.** Use the development checkout with Node 24. The optional implementation check builds on specification validation. It checks the author's mappings without running code, invoking a model or approving a submission.
+
+```sh
+node bin/agent-profiles.ts maintain verify --root examples/skill-verification --implementation clients/codex
+```
+
+For another repository, use `--root ../my-skills` and supply the root-relative specification path after `verify` if it is outside the repository root. Set `--implementation` to the directory containing both `SKILL.md` and `IMPLEMENTATION.yaml`. Use `.` for the root itself. All paths use forward slashes and are relative to the selected root. Put metadata in the proposed revision. Do not edit a published package in place.
+
+The following example is synthetic. No Codex model was evaluated.
+
+```yaml
+specification: SPECIFICATION.md
+client: codex
+model: example-model
+requirements:
+  TDD-001:
+    strategy: explicit
+    section: Reproduce the defect
+  TDD-002:
+    strategy: model-native
+    rationale: This fictional model reran the same test without a second reminder.
+    evidence: evidence/rerun.md
+```
+
+Use the exact specification path and give each ID one strategy. Client and model are author declarations. Confirm the intended target during review.
+
+| Strategy | What the author supplies |
+| --- | --- |
+| explicit | Exact text of a unique Markdown heading in SKILL.md, without the leading hash marks |
+| model-native | Model ID, rationale and local evidence path |
+| harness-native | Rationale and local evidence path for the harness behavior |
+| delegated | Name the skill or tool in delegate and provide rationale and local evidence |
+| unsupported | Explain the gap in rationale. The check remains incomplete |
+
+For example, remove TDD-002 from the map and run the check again. It reports a missing mapping. Restore the entry without its evidence line and it requests a reference. Capture existing redacted evidence separately from the specification, implementation, manifest and test definitions. A nonempty file is only a reference. Check its contents, provenance, target and revision yourself. Review any delegated tool separately.
+
+Add `--json` to get the specification checks, implementation rows and issues. A nonzero exit means the author has work to do. A zero exit confirms structural completeness only. It cannot establish that a heading contains effective instructions, a native claim is true or a dependency is safe. Repeat after edits and request independent review.
+
 ## Preview first
 
 Run the following command with Node 24. Replace `../my-skills` with the path to its root.

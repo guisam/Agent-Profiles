@@ -1,0 +1,11 @@
+specification: SPECIFICATION.md
+client: codex
+model: example-model
+requirements:
+  TDD-001:
+    strategy: explicit
+    section: Reproduce the defect
+  TDD-002:
+    strategy: model-native
+    rationale: This fictional model reran the same test without a second reminder.
+    evidence: evidence/rerun.md
