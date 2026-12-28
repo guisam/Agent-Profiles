@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { contribute } from "../src/contributor-workflow.ts";
+import { contribute, formatContribution } from "../src/contributor-workflow.ts";
 
 const root = "examples/skill-drift";
 const file = `${root}/observation.json`;
@@ -70,4 +72,87 @@ test("evidence gaps stay explicit and invalid counts or routes fail", () => {
 			}),
 		/Invalid contributor evidence/,
 	);
+});
+test("contribution finds the tool decision and preserves the owner's conditional evidence request", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "ap-contribution-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const issues = join(dir, "issues.json");
+	const request =
+		"If loading fails, reply with a transcript and I'll reopen this.";
+	writeFileSync(
+		issues,
+		JSON.stringify([
+			{
+				number: 1,
+				state: "OPEN",
+				title: "Grilling questions stopped",
+				body: "Pi stopped asking interview questions. Try another file.",
+			},
+			{
+				number: 2,
+				state: "CLOSED",
+				title: "Remove the Skill tool dependency from grill-me",
+				body: `Loading a second file. ${Array.from({ length: 120 }, (_, i) => `item${i}`).join(" ")}`,
+				comments: [
+					{
+						author: { login: "owner" },
+						authorAssociation: "OWNER",
+						body: "Long discussion. ".repeat(70) + request,
+					},
+					{ body: "Please send logs.\u001b[31m" },
+				],
+			},
+		]),
+	);
+	for (const observed of [
+		"Pi reported there was no Skill tool and stopped before asking questions.",
+		"When I used grill-me in Pi it told me there wasn't a Skill tool and stopped instead of interviewing me.",
+	]) {
+		const result = contribute(
+			root,
+			{ ...observation, observed, proposal: "Point at the other file." },
+			{ issues, route: "evidence" },
+		);
+		const first = result.guidance.matches[0];
+		assert.equal(first.issue, 2);
+		assert.ok(first.comments[0].body.endsWith(request));
+		assert.match(first.detail, /full comment in --json/);
+		assert.match(result.next, /transcript/i);
+		assert.doesNotMatch(result.next, /logs|attempts/);
+		assert.match(
+			formatContribution(result),
+			/reply with a transcript and I'll reopen this/,
+		);
+		assert.doesNotMatch(JSON.stringify(result), /\\u001b/);
+		assert.equal(result.draft, null);
+	}
+});
+test("plain exports with no requested evidence retain general advice", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "ap-plain-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const issues = join(dir, "issues.json");
+	writeFileSync(
+		issues,
+		JSON.stringify([
+			{
+				number: 4,
+				state: "OPEN",
+				title: "Duplicate filename report",
+				comments: [
+					{
+						author: "legacy",
+						body: "Do not send a transcript.\n> Please provide logs.",
+					},
+				],
+			},
+		]),
+	);
+	const result = contribute(
+		root,
+		{ ...observation, observed: "Duplicate filename report" },
+		{ issues, route: "evidence" },
+	);
+	assert.equal(result.guidance.matches[0].issue, 4);
+	assert.doesNotMatch(result.next, /transcript|logs/);
+	assert.match(result.next, /revision IDs/);
 });

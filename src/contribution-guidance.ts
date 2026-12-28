@@ -12,6 +12,36 @@ const policies = [
 	"docs/SCOPE.md",
 ];
 const folders = [".out-of-scope", "decisions", "docs/decisions", "docs/adr"];
+const commentSchema = z.object({
+	body: z.string(),
+	author: z.object({ login: z.string().optional() }).nullish().catch(undefined),
+	authorAssociation: z.string().nullish().catch(undefined),
+});
+function cleanComment(c: z.infer<typeof commentSchema>) {
+	return {
+		author: c.author?.login ? excerpt(c.author.login, 64) : undefined,
+		association: c.authorAssociation
+			? excerpt(c.authorAssociation, 32)
+			: undefined,
+		body: c.body.split(/\r?\n/).map(safe).join("\n"),
+	};
+}
+type Comment = ReturnType<typeof cleanComment>;
+function preferredComment(comments: Comment[]) {
+	return (
+		comments.findLast((c) => c.association === "OWNER") ??
+		comments.findLast(
+			(c) => c.association === "MEMBER" || c.association === "COLLABORATOR",
+		) ??
+		comments.at(-1)
+	);
+}
+function describeComment(c: Comment) {
+	const label =
+		[c.author, c.association].filter(Boolean).join(" / ") || "author unknown";
+	const body = c.body.replace(/\s+/g, " ").trim();
+	return `Snapshot comment (${label}): ${body.length > 900 ? `${body.slice(0, 360)} … [full comment in --json] … ${body.slice(-480)}` : body}`;
+}
 const issues = z
 	.array(
 		z.object({
@@ -19,7 +49,7 @@ const issues = z
 			title: z.string(),
 			state: z.enum(["OPEN", "CLOSED", "open", "closed"]),
 			body: z.string().nullish(),
-			comments: z.array(z.object({ body: z.string() })).optional(),
+			comments: z.array(commentSchema).optional(),
 		}),
 	)
 	.max(1000);
@@ -29,11 +59,16 @@ const stop = new Set(
 	),
 );
 function words(text: string) {
-	return new Set(
-		(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(
-			(w) => !stop.has(w),
-		),
+	// Keep compound skill names and the named Skill tool distinct from generic words.
+	const lower = text.toLowerCase();
+	const terms = new Set(
+		(lower.match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => !stop.has(w)),
 	);
+	for (const phrase of lower.match(
+		/(?<![\p{L}\p{N}])[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+|\bskill tool\b/gu,
+	) ?? [])
+		terms.add(phrase);
+	return terms;
 }
 // Keep source line offsets while excluding example commands and link destinations.
 function policyLines(markdown: string) {
@@ -73,6 +108,8 @@ type Match = {
 	issue?: number;
 	state?: string;
 	references?: string[];
+	comments?: Comment[];
+	selectedComment?: number;
 };
 export function guidance(
 	directory: string,
@@ -304,13 +341,15 @@ export function guidance(
 			"Only the supplied issue snapshot was searched. Verify current state and comment authors.",
 		);
 		for (const i of data) {
-			const comment = i.comments?.at(-1)?.body;
+			const comments = i.comments?.map(cleanComment) ?? [];
+			const comment = preferredComment(comments);
 			consider(i.title, i.body ?? "", {
 				issue: i.number,
 				state: i.state,
-				detail: comment
-					? `Last comment: ${excerpt(comment, 420)}`
-					: excerpt(i.body ?? ""),
+				...(comment
+					? { comments, selectedComment: comments.indexOf(comment) }
+					: {}),
+				detail: comment ? describeComment(comment) : excerpt(i.body ?? ""),
 			});
 		}
 	} else notices.push("No issue export supplied. GitHub was not searched.");
@@ -319,13 +358,15 @@ export function guidance(
 		const weight = match.terms.reduce(
 			(sum, word) =>
 				sum +
-				(titleTerms.has(word) ? 2 : 1) *
+				(titleTerms.has(word)
+					? (/[ -]/.test(word) ? 5 : 2) / Math.sqrt(50)
+					: 1 / Math.sqrt(50 + size)) *
 					Math.log(1 + (scanned + count) / (frequencies.get(word) ?? 1)),
 			0,
 		);
 		return {
 			...match,
-			score: Math.round((100 * weight) / Math.sqrt(50 + size)),
+			score: Math.round(100 * weight),
 		};
 	});
 	matches.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));

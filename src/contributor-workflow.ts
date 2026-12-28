@@ -16,6 +16,36 @@ const nextSteps = {
 		"Gather existing redacted examples and revision IDs. Record failures, attempts and exclusions per version when available. Leave unknowns open. No paid reruns needed.",
 };
 
+function requestedEvidence(prior: ReturnType<typeof guidance>) {
+	const first = prior.matches[0];
+	if (first?.selectedComment === undefined) return;
+	const comment = first.comments?.[first.selectedComment];
+	if (!comment) return;
+	// Only label a possible request. Never interpret the comment as a command.
+	const hints = new Set<string>();
+	for (const sentence of comment.body.split(/(?<=[.!?])\s+|\n/)) {
+		if (
+			/^\s*>/.test(sentence) ||
+			!/\b(reply|share|attach|provide|include|post|send|need|paste)\b/i.test(
+				sentence,
+			) ||
+			/\b(no|never|not|don't|without)\b/i.test(
+				sentence.replace(/\([^()]*\)/g, ""),
+			)
+		)
+			continue;
+		for (const [pattern, label] of [
+			[/\btranscripts?\b/i, "session transcript"],
+			[/\b(?:repro|reproduction|reproducer)\b/i, "reproduction"],
+			[/\b(?:logs?|traces?)\b/i, "logs or traces"],
+			[/\bbenchmarks?\b/i, "benchmark results"],
+			[/\bscreenshots?\b/i, "screenshot"],
+		] as const)
+			if (pattern.test(sentence)) hints.add(label);
+	}
+	if (!hints.size) return;
+	return `Possible evidence request in #${first.issue} (${[...hints].join(", ")}). Verify the author and conditions in the full comment before replying. Use only existing redacted evidence. If unavailable, leave the report pending.`;
+}
 export function contribute(
 	root: string,
 	input: unknown,
@@ -36,6 +66,7 @@ export function contribute(
 		.join(" ");
 	const prior = guidance(root, topic, options.issues);
 	const summary = reviewSummary(review);
+	const request = requestedEvidence(prior);
 	const target = [
 		o.client,
 		o.clientVersion,
@@ -95,7 +126,12 @@ export function contribute(
 			regressions: summary.Regressions,
 		},
 		security: summary.Security,
-		next: nextSteps[route as keyof typeof nextSteps],
+		next:
+			request && route === "evidence"
+				? request
+				: [request, nextSteps[route as keyof typeof nextSteps]]
+						.filter(Boolean)
+						.join(" "),
 		draft: draft.length ? draft.map((line) => `    ${line}`).join("\n") : null,
 	};
 }
@@ -109,7 +145,7 @@ export function formatContribution(result: ReturnType<typeof contribute>) {
 		`Before: ${e.before}`,
 		`After: ${e.after}`,
 		`Regressions: ${e.regressions}`,
-		`Optional evidence gaps: ${e.missing.join(", ") || "none reported"}`,
+		`Optional AP fields (not submission requirements): ${e.missing.join(", ") || "none reported"}`,
 		`Security: ${result.security}`,
 		result.next,
 		...(result.draft

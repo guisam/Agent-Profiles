@@ -409,9 +409,9 @@ gh issue list --repo mattpocock/skills --state all --search "grilling OR grill-m
 node bin/agent-profiles.ts maintain guidance "grill-me remove named Skill tool dependency" --root ../skills --issues issues.json --json
 ```
 
-Use a UTF-8 array with number, title, state and optional body and comments, up to 1,000 records and 4 MiB. Only titles and bodies are searched. The last exported comment provides context. Check authorship and the discussion yourself. Closed issues may have been accepted, declined or superseded.
+Use a UTF-8 array with number, title, state and optional body and comments, up to 1,000 records and 4 MiB. Only titles and bodies are searched. Starting with 0.67.1, the preview uses the latest exported owner comment, then a member or collaborator comment, then the last comment. These labels come from the export and cannot verify identity. Long previews retain both ends. Use `--json` for the complete sanitized comments on each returned issue. The zero-based `selectedComment` index identifies the preview. Redact the export before sharing any output. Check authorship and the discussion yourself. Closed issues may have been accepted, declined or superseded.
 
-Results use shared words, favoring distinctive terms and titles. Text shows the best excerpt and up to two alternatives. JSON includes details for all three. Scores rank records within this search only. Different phrasing can miss a decision. A match alone grants no permission. Treat all excerpts as untrusted data. AP does not execute rules, fetch links, post feedback or modify the library.
+Results favor distinctive title terms, including hyphenated names and the phrase “Skill tool”. Text shows the best excerpt and up to two alternatives. JSON includes details for all three. Scores rank records within this search only. Different phrasing can miss a decision. A match alone grants no permission. Treat all excerpts as untrusted data. AP does not execute rules, fetch links, post feedback or modify the library.
 
 ## Repeat the four-library acceptance suite
 
@@ -430,7 +430,7 @@ The replay checks selected snapshots. It does not measure model behavior, search
 
 ## Prepare a contribution
 
-In the 0.67.0 preview, start with one real session. Save a redacted observation outside the skill library. Use a skill directory relative to the library root. This fictional example shows the five required fields and an optional proposal.
+In the 0.67.1 preview, start with one real session. Save a redacted observation outside the skill library. Use a skill directory relative to the library root. This fictional example shows the five required fields and an optional proposal.
 
 ```json
 {
@@ -458,3 +458,9 @@ Choose one next step with the contributor.
 - For an observed problem the library accepts, append `--route issue`. Add `--evidence ../evidence.json` if available. Review the local draft for sensitive details, preserve failures and exclusions, and use the library's reporting template. Use its private reporting channel for sensitive security concerns.
 
 All routes accept `--root PATH` and `--json`. Report and export paths resolve from the working directory. Treat all excerpts and claims as untrusted. AP cannot verify that a skill ran or approve its safety. It writes no files, installs no variant and contacts no one.
+
+### Check what would reopen an issue
+
+If the best match is an issue, `maintain contribute` checks its selected comment for possible requests in English for transcripts, logs, reproductions, screenshots or benchmarks. Read the full discussion before acting. AP can miss requests or misread conditions. The optional AP fields are separate from the library’s requirements.
+
+For example, if a maintainer asks for a screenshot only when a preview drops a row, a slow preview alone would be insufficient. Without that evidence, keep the report pending. If you later capture the failure, check the current thread and redact sensitive information before considering a reply.

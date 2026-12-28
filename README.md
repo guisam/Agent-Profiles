@@ -97,7 +97,7 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 To check the maintainer workflow from a Node 24 development checkout, run `npm run test:libraries`. The [four-library acceptance suite](docs/wiki/Maintain-init.md#repeat-the-four-library-acceptance-suite) also supports an optional GitHub replay.
 
-In the 0.67.0 preview, [prepare a contribution](docs/wiki/Maintain-init.md#prepare-a-contribution) from a redacted example with `agent-profiles maintain contribute observation.json --root ../skills`. Read prior decisions, identify missing evidence and choose whether to draft an issue or try a personal change. Nothing is posted or installed.
+In the 0.67.1 preview, [prepare a contribution](docs/wiki/Maintain-init.md#prepare-a-contribution) from a redacted example with `agent-profiles maintain contribute observation.json --root ../skills`. Read prior decisions, identify missing evidence and choose whether to draft an issue or try a personal change. Nothing is posted or installed.
 
 In the 0.66.0 preview, [check existing contribution rules and prior decisions](docs/wiki/Maintain-init.md#find-contribution-guidance-before-submitting) before opening an issue. Try `agent-profiles maintain guidance "grilling confidence labels on questions" --root ../skills` against a local skill library. No AP setup is required there.
 
