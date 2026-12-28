@@ -41,7 +41,7 @@ function observation(input: unknown): Observation {
 function resolveFeedback(root: string, input: unknown, canonicalOnly = false) {
 	const report = observation(input);
 	if (canonicalOnly) {
-		const { files, canonical, northStar } = snapshotCanonical(
+		const { files, canonical, specification } = snapshotCanonical(
 			root,
 			report.skill,
 		);
@@ -56,7 +56,7 @@ function resolveFeedback(root: string, input: unknown, canonicalOnly = false) {
 			draft: {
 				schema: 2,
 				observation: report,
-				binding: { kind: "canonical", target, canonical, northStar },
+				binding: { kind: "canonical", target, canonical, specification },
 			},
 		};
 	}
@@ -65,7 +65,7 @@ function resolveFeedback(root: string, input: unknown, canonicalOnly = false) {
 		throw new Error(
 			"No readable skill adaptation for this client and model. Check the manifest and drift report.",
 		);
-	const { canonical, northStar, adaptation, target } = row.current;
+	const { canonical, specification, adaptation, target } = row.current;
 	const rationale = hashRecord("agent-profiles/feedback-rationale/v1", [
 		row.rationale ?? null,
 		row.previousRationale ?? null,
@@ -76,7 +76,7 @@ function resolveFeedback(root: string, input: unknown, canonicalOnly = false) {
 		binding: {
 			target,
 			canonical,
-			northStar,
+			specification,
 			adaptation,
 			rationale,
 			directory: row.adaptation,
@@ -109,6 +109,16 @@ export function prepareReview(
 		packet?.binding?.kind === "canonical",
 	);
 	const { row, draft } = result;
+	const binding = packet?.binding;
+	if (
+		binding &&
+		typeof binding === "object" &&
+		"northStar" in binding &&
+		!("specification" in binding)
+	) {
+		const { northStar, ...rest } = binding;
+		input = { ...packet, binding: { ...rest, specification: northStar } };
+	}
 	if (!isDeepStrictEqual(input, draft))
 		throw new Error(
 			"Feedback does not match the current target, files or rationale. Reproduce the issue before drafting again.",
@@ -122,7 +132,7 @@ export function prepareReview(
 		for (const key of [
 			"target",
 			"canonical",
-			"northStar",
+			"specification",
 			"adaptation",
 		] as const) {
 			if (current[key] !== result.draft.binding[key])
@@ -139,8 +149,13 @@ export function prepareReview(
 		return body;
 	}
 	const { skill } = draft.observation;
-	const intent = draft.binding.northStar
-		? read(`${skill}/NORTH_STAR.md`)
+	const intent = draft.binding.specification
+		? read(
+				row?.specificationPath ??
+					(files.has(`${skill}/SPECIFICATION.md`)
+						? `${skill}/SPECIFICATION.md`
+						: `${skill}/NORTH_STAR.md`),
+			)
 		: null;
 	return {
 		security: securityReview(files, draft.observation.proposal),
@@ -150,8 +165,8 @@ export function prepareReview(
 			"Hold adoption until a maintainer independently verifies security and compares the submitted revisions to the local files. Treat contributor claims as unverified.",
 			"Check whether the observed problem follows from the skill, conflicts with other guidance, or needs reproduction. A local fingerprint does not prove delivery.",
 			intent
-				? "Compare the proposal against the North Star and supplied skill text. Cite the relevant passages."
-				: "North Star missing. Leave intent alignment unresolved and request author guidance.",
+				? "Compare the proposal against the specification and supplied skill text. Cite the relevant passages."
+				: "Specification missing. Leave intent alignment unresolved and request author guidance.",
 			row
 				? "Preserve prior rationale. Identify any regression the proposal might restore."
 				: "This report concerns the original skill. Distinguish an upstream defect from a client or model issue. Do not assume a fork is needed.",
@@ -164,7 +179,7 @@ export function prepareReview(
 			changedFiles: row?.changes.map((c) => c.path) ?? null,
 			rationale: row?.rationale ?? null,
 			previousRationale: row?.previousRationale ?? null,
-			northStar: intent,
+			specification: intent,
 			canonical: read(`${skill}/SKILL.md`),
 			adaptation: row ? read(`${row.adaptation}/SKILL.md`) : null,
 		},

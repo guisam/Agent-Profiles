@@ -193,7 +193,7 @@ export function maintainInit(options: Options) {
 				model,
 				current,
 				rationale,
-				northStarPath,
+				specificationPath,
 			}) => {
 				if (!current)
 					throw new Error(`Unreadable skill pair: ${skill} / ${adaptation}`);
@@ -212,9 +212,16 @@ export function maintainInit(options: Options) {
 						`Record why and what to preserve for ${adaptation} in the manifest rationale.${evidence}`,
 					);
 				}
-				if (!current.northStar) {
-					northStarPath = `workflow/drift/${skill}/NORTH_STAR.md`;
-					if (!readLocal(root, northStarPath)) {
+				if (!current.specification) {
+					const base = `workflow/drift/${skill}`;
+					const legacy = `${base}/NORTH_STAR.md`;
+					specificationPath = `${base}/SPECIFICATION.md`;
+					if (readLocal(root, legacy)) {
+						if (readLocal(root, specificationPath))
+							throw new Error(`Conflicting specification files under ${base}`);
+						specificationPath = legacy;
+					}
+					if (!readLocal(root, specificationPath)) {
 						const source =
 							readLocal(root, `${skill}/SKILL.md`)?.toString() ?? "";
 						const front = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
@@ -229,16 +236,23 @@ export function maintainInit(options: Options) {
 								)
 							: "Describe the intended outcome.";
 						drafts.set(
-							northStarPath,
+							specificationPath,
 							Buffer.from(
-								"# Proposed North Star\n\nSource description (review before adoption)\n\n    " +
+								"# Draft skill specification\n\n## Purpose\n\nSource description (review before adoption)\n\n    " +
 									purpose +
-									"\n\n## Preserve\n\nList required behaviors and boundaries.\n\n## May vary\n\nList permitted client or model differences.\n",
+									"\n\n## Required behavior\n\nList required behaviors and boundaries.\n\n## Acceptance criteria\n\nDescribe observable results that demonstrate success.\n\n## May vary\n\nList permitted client or model differences.\n",
 							),
 						);
 					}
 				}
-				return { skill, client, model, adaptation, northStarPath, rationale };
+				return {
+					skill,
+					client,
+					model,
+					adaptation,
+					specificationPath,
+					rationale,
+				};
 			},
 		);
 		const snapshots = compareTargets(

@@ -14,7 +14,8 @@ import { join, relative } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
 import { maintainInit } from "../src/maintain.ts";
-import { skillDrift } from "../src/skill-drift.ts";
+import { formatDrift, skillDrift } from "../src/skill-drift.ts";
+import { draftFeedback, prepareReview } from "../src/skill-feedback.ts";
 
 function fixture(t) {
 	const root = mkdtempSync(join(tmpdir(), "ap-maintain-"));
@@ -63,7 +64,7 @@ test("initialize the Superpowers layout without mutating packages, then distingu
 	assert.equal(first.report.length, 4);
 	assert.ok(first.warnings.some((s) => s.includes("sequencing")));
 	assert.equal(
-		first.files.filter((f) => f.file.endsWith("NORTH_STAR.md")).length,
+		first.files.filter((f) => f.file.endsWith("SPECIFICATION.md")).length,
 		3,
 	);
 	assert.ok(
@@ -83,17 +84,40 @@ test("initialize the Superpowers layout without mutating packages, then distingu
 			(row) => !row.reasons.length,
 		),
 	);
-	const star = result.report.find((r) => r.adaptation === opus).northStarPath;
-	writeFileSync(join(root, star), "Keep tests specific.");
+	const target = result.report.find((r) => r.adaptation === opus);
+	const specPath = target.specificationPath;
+	assert.match(
+		readFileSync(join(root, specPath), "utf8"),
+		/## Acceptance criteria/,
+	);
+	writeFileSync(join(root, specPath), "Keep tests specific.");
 	put(opus, "New Opus-only rule.");
 	const changes = skillDrift(root).filter((row) => row.reasons.length);
 	assert.equal(changes.length, 2);
-	assert.ok(changes.every((row) => row.reasons.includes("North Star changed")));
+	assert.ok(
+		changes.every((row) => row.reasons.includes("specification changed")),
+	);
 	assert.deepEqual(
 		changes
 			.filter((r) => r.reasons.includes("adaptation changed"))
 			.map((r) => r.adaptation),
 		[opus],
+	);
+	assert.match(
+		formatDrift(changes),
+		/Specification drift, Implementation drift/,
+	);
+	const input = {
+		...JSON.parse(
+			readFileSync("examples/skill-drift/observation.json", "utf8"),
+		),
+		skill: target.skill,
+		client: target.client,
+		model: target.model,
+	};
+	assert.equal(
+		prepareReview(root, draftFeedback(root, input)).evidence.specification,
+		"Keep tests specific.",
 	);
 	const again = maintainInit({ root });
 	assert.deepEqual(again.files, []);
@@ -119,11 +143,11 @@ test("preserve existing decisions and workflows, reject stale input and links", 
 	assert.equal(readFileSync(join(wf, "skill-drift.yaml"), "utf8"), "custom");
 });
 
-test("custom targets keep the rationale, inline North Star and client identity", (t) => {
+test("custom targets keep the rationale, inline specification and client identity", (t) => {
 	const { root, put } = fixture(t);
 	put("original");
 	put("port");
-	writeFileSync(join(root, "original/NORTH_STAR.md"), "Respect consent.");
+	writeFileSync(join(root, "original/SPECIFICATION.md"), "Respect consent.");
 	const row = {
 		client: "gemini",
 		skill: "original",
