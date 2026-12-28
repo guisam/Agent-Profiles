@@ -93,9 +93,17 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 - **Skills** can share an implementation or use variants you explicitly
   configure. Preparing a skill doesn’t generate model-specific versions.
 
+## Report a skill problem
+
+In the 0.68.0 preview, give your assistant a local skill library and describe what went wrong.
+
+> Help me report a problem with the report skill in ../my-skills using Agent Profiles. I asked Codex for a file report. It combined two files with the same name. I expected separate entries. Check the library rules and tell me what evidence would help. Keep it local. Use `agent-profiles maintain contribute --help` to prepare the input for me.
+
+The assistant can prepare the report in memory. Supply a local issue export if you want it to check previous discussions. [See the contributor walkthrough](docs/wiki/Maintain-init.md#prepare-a-contribution) for setup and privacy details.
+
 ## For skill maintainers
 
-To check the maintainer workflow from a Node 24 development checkout, run `npm run test:libraries`. The [four-library acceptance suite](docs/wiki/Maintain-init.md#repeat-the-four-library-acceptance-suite) also supports an optional GitHub replay.
+To check the maintainer workflow from a Node 24 development checkout, run `npm run test:libraries`. The [four-library acceptance suite](docs/wiki/Maintain-init.md#repeat-the-four-library-acceptance-suite) also supports an optional GitHub replay. These independent checks imply no affiliation or endorsement.
 
 In the 0.66.0 preview, [check existing contribution rules and prior decisions](docs/wiki/Maintain-init.md#find-contribution-guidance-before-submitting) before opening an issue. Try `agent-profiles maintain guidance "grilling confidence labels on questions" --root ../skills` against a local skill library. No AP setup is required there.
 

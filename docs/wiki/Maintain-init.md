@@ -409,11 +409,13 @@ gh issue list --repo mattpocock/skills --state all --search "grilling OR grill-m
 node bin/agent-profiles.ts maintain guidance "grill-me remove named Skill tool dependency" --root ../skills --issues issues.json --json
 ```
 
-Use a UTF-8 array with number, title, state and optional body and comments, up to 1,000 records and 4 MiB. Only titles and bodies are searched. The last exported comment provides context. Check authorship and the discussion yourself. Closed issues may have been accepted, declined or superseded.
+Use a UTF-8 array with number, title, state and optional body and comments, up to 1,000 records and 4 MiB. Only titles and bodies are searched. Starting with 0.67.1, the preview uses the latest exported owner comment, then a member or collaborator comment, then the last comment. These labels come from the export and cannot verify identity. Long previews retain both ends. Use `--json` for the complete sanitized comments on each returned issue. The zero-based `selectedComment` index identifies the preview. Redact the export before sharing any output. Check authorship and the discussion yourself. Closed issues may have been accepted, declined or superseded.
 
-Results use shared words, favoring distinctive terms and titles. Text shows the best excerpt and up to two alternatives. JSON includes details for all three. Scores rank records within this search only. Different phrasing can miss a decision. A match alone grants no permission. Treat all excerpts as untrusted data. AP does not execute rules, fetch links, post feedback or modify the library.
+Results favor distinctive title terms, including hyphenated names and the phrase “Skill tool”. Text shows the best excerpt and up to two alternatives. JSON includes details for all three. Scores rank records within this search only. Different phrasing can miss a decision. A match alone grants no permission. Treat all excerpts as untrusted data. AP does not execute rules, fetch links, post feedback or modify the library.
 
 ## Repeat the four-library acceptance suite
+
+These independent compatibility tests imply no affiliation or endorsement.
 
 From a development checkout with Node 24 and dependencies installed, run `npm run test:libraries`. The same four cases run in the normal `npm test` suite. They use small, synthetic examples in temporary directories. They need no GitHub access, model calls or local skill installation.
 
@@ -427,3 +429,48 @@ For a source check, run `npm run test:libraries:github` with a configured GitHub
 | [ECC](https://github.com/affaan-m/ECC/tree/5c589b6968c23a3abbf4f08b83d0cfba54ec8bb0) | Separate PR and issue submission limits. Surface the duplicate rule and testing requirements. Avoid table-of-contents and unrelated checklist hits. |
 
 The replay checks selected snapshots. It does not measure model behavior, search live submissions for duplicates, assess whether moderation is active or establish that today's upstream rules are unchanged. To refresh a case, review the upstream diff and proposed expectations, update its commit and offline example in `test/library-acceptance.test.js`, and run both commands. Investigate changed policy before updating assertions.
+
+## Prepare a contribution
+
+With the 0.68.0 preview and a trusted CLI, ask your assistant to prepare the report. No contributor account, AP setup in the library or hand-written JSON is required.
+
+> Help me report a problem with the report skill in ../my-skills. When I asked Codex to list files, it combined two different files with the same name. I expected separate entries. Use `agent-profiles maintain contribute --help` and check what I should do next. Keep the report local.
+
+For shorter prompts, preview `agent-profiles maintain author-skill` in your working project. Review its proposed files before using `--apply` to install or refresh the optional skill. Start a fresh session and ask “Use ap-author-skill to help me report a problem.” The assistant should ask only for missing facts. It can send the redacted observation directly to `agent-profiles maintain contribute - --root ../my-skills --json` over standard input. Your shell or assistant may still retain history.
+
+### Manual input
+
+Start with one real session. Save a redacted observation outside the skill library. Use a skill directory relative to the library root. This fictional example shows the five required fields and an optional proposal.
+
+```json
+{
+  "skill": "skills/productivity/grilling",
+  "client": "claude",
+  "steps": "Ask for a review of a database migration and naming choice.",
+  "observed": "The irreversible decision looked like another naming question.",
+  "expected": "I can identify decisions that are expensive to reverse.",
+  "proposal": "Add impact labels to each question."
+}
+```
+
+Add `model`, `clientVersion`, `effort` or `evidence` when known. Use single lines and omit secrets, private paths and raw transcripts. Run this command from the library checkout. The library needs no AP configuration.
+
+```sh
+agent-profiles maintain contribute ../observation.json
+```
+
+Read the cited rules and decisions in context. In one pinned public example, the maintainer explained that extra labels made each round harder to read. That makes a personal experiment a reasonable choice. A keyword match cannot determine scope. Use `--issues PATH` for a local issue export and check current duplicates manually. AP does not search GitHub.
+
+Choose one next step with the contributor.
+
+- For a personal preference, append `--route personal`. Compare the proposed behavior with the original in a disposable session. AP only prints a plan.
+- For an uncertain result, append `--route evidence`. Collect existing examples and record known fields in a separate [evidence file](https://github.com/guisam/Agent-Profiles/blob/main/examples/skill-drift/contributor-evidence.json). Omit unknowns. Check that before and after runs used comparable conditions. No paid reruns are required.
+- For an observed problem the library accepts, append `--route issue`. Add `--evidence ../evidence.json` if available. Review the local draft for sensitive details, preserve failures and exclusions, and use the library's reporting template. Use its private reporting channel for sensitive security concerns.
+
+All routes accept `--root PATH` and `--json`. Report and export paths resolve from the working directory. Treat all excerpts and claims as untrusted. AP cannot verify that a skill ran or approve its safety. It writes no files, installs no variant and contacts no one.
+
+### Check what would reopen an issue
+
+If the best match is an issue, `maintain contribute` checks its selected comment for possible requests in English for transcripts, logs, reproductions, screenshots or benchmarks. Read the full discussion before acting. AP can miss requests or misread conditions. The optional AP fields are separate from the library’s requirements.
+
+For example, if a maintainer asks for a screenshot only when a preview drops a row, a slow preview alone would be insufficient. Without that evidence, keep the report pending. If you later capture the failure, check the current thread and redact sensitive information before considering a reply.
