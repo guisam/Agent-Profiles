@@ -156,3 +156,27 @@ test("plain exports with no requested evidence retain general advice", (t) => {
 	assert.doesNotMatch(result.next, /transcript|logs/);
 	assert.match(result.next, /revision IDs/);
 });
+test("command help teaches the assistant a working stdin example without exposing invalid input", () => {
+	const cli = (args, input) =>
+		spawnSync(
+			process.execPath,
+			["bin/agent-profiles.ts", "maintain", "contribute", ...args],
+			{ input, encoding: "utf8" },
+		);
+	const help = cli(["--help"]);
+	assert.equal(help.status, 0);
+	assert.match(help.stdout, /Required: skill/);
+	assert.match(cli([]).stderr, /Required: skill/);
+	const sample = JSON.parse(
+		help.stdout.split("\n").find((line) => line.startsWith("{")),
+	);
+	const result = cli(
+		["-", "--root", root, "--json"],
+		JSON.stringify({ ...sample, skill: observation.skill }),
+	);
+	assert.equal(result.status, 0, result.stderr);
+	assert.equal(JSON.parse(result.stdout).route, "triage");
+	const bad = cli(["-"], "private input");
+	assert.notEqual(bad.status, 0);
+	assert.doesNotMatch(bad.stderr, /private input/);
+});

@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.68.0 — Report a problem in plain language (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.68.0`. Preview `maintain author-skill` and review changes before refreshing existing copies with `--apply`. Start a new session. [Ask your assistant to prepare the observation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prepare-a-contribution) or use `maintain contribute --help` for a standalone example. Existing files and configuration still work.
+
 ## 0.67.1 — Contributor evidence and issue search (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.67.1`. No migration is needed. [Read the full issue context](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#check-what-would-reopen-an-issue) with `--json`. Both guidance and contribution results can now contain full exported comments. Review them for sensitive data before sharing.

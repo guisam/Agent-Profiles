@@ -415,6 +415,8 @@ Results favor distinctive title terms, including hyphenated names and the phrase
 
 ## Repeat the four-library acceptance suite
 
+These independent compatibility tests imply no affiliation or endorsement.
+
 From a development checkout with Node 24 and dependencies installed, run `npm run test:libraries`. The same four cases run in the normal `npm test` suite. They use small, synthetic examples in temporary directories. They need no GitHub access, model calls or local skill installation.
 
 For a source check, run `npm run test:libraries:github` with a configured GitHub CLI that can read the public repositories. This command downloads ten selected Markdown files at fixed commits using GitHub's API. It applies the same assertions, treats upstream material as data, and removes temporary copies afterward. API errors fail the run. No scripts from those repositories run.
@@ -430,7 +432,15 @@ The replay checks selected snapshots. It does not measure model behavior, search
 
 ## Prepare a contribution
 
-In the 0.67.1 preview, start with one real session. Save a redacted observation outside the skill library. Use a skill directory relative to the library root. This fictional example shows the five required fields and an optional proposal.
+With the 0.68.0 preview and a trusted CLI, ask your assistant to prepare the report. No contributor account, AP setup in the library or hand-written JSON is required.
+
+> Help me report a problem with the report skill in ../my-skills. When I asked Codex to list files, it combined two different files with the same name. I expected separate entries. Use `agent-profiles maintain contribute --help` and check what I should do next. Keep the report local.
+
+For shorter prompts, preview `agent-profiles maintain author-skill` in your working project. Review its proposed files before using `--apply` to install or refresh the optional skill. Start a fresh session and ask “Use ap-author-skill to help me report a problem.” The assistant should ask only for missing facts. It can send the redacted observation directly to `agent-profiles maintain contribute - --root ../my-skills --json` over standard input. Your shell or assistant may still retain history.
+
+### Manual input
+
+Start with one real session. Save a redacted observation outside the skill library. Use a skill directory relative to the library root. This fictional example shows the five required fields and an optional proposal.
 
 ```json
 {
@@ -449,7 +459,7 @@ Add `model`, `clientVersion`, `effort` or `evidence` when known. Use single line
 agent-profiles maintain contribute ../observation.json
 ```
 
-Read the cited rules and decisions in context. In the pinned Matt Pocock example, the maintainer explained that extra labels made each round harder to read. That makes a personal experiment a reasonable choice. A keyword match cannot determine scope. Use `--issues PATH` for a local issue export and check current duplicates manually. AP does not search GitHub.
+Read the cited rules and decisions in context. In one pinned public example, the maintainer explained that extra labels made each round harder to read. That makes a personal experiment a reasonable choice. A keyword match cannot determine scope. Use `--issues PATH` for a local issue export and check current duplicates manually. AP does not search GitHub.
 
 Choose one next step with the contributor.
 

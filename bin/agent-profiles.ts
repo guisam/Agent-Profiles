@@ -207,7 +207,22 @@ async function question(prompt: string) {
 	}
 }
 
-function readReport(file: string, label: string): unknown {
+const contributionHelp = `Usage: agent-profiles maintain contribute <observation.json|-> [--root <directory>] [--issues <file>] [--evidence <file>] [--route triage|issue|personal|evidence] [--json]
+
+Ask your assistant: "I had a problem with a skill. Help me report it using maintain contribute."
+The assistant can prepare the observation and pipe one redacted JSON object to - on stdin.
+Or save this fictional example as observation.json and replace the values:
+{"skill":"skills/report","client":"codex","steps":"Ask for a report","observed":"Two files shared one entry","expected":"List both files separately"}
+
+Required: skill (directory relative to the library root), client, steps, observed, expected.
+Optional: model, clientVersion, effort, proposal, evidence (a short source note).
+Use single-line strings. Omit secrets, personal paths and raw transcripts.
+--root selects the local library. Input file paths resolve from the working directory.
+--issues reads a local issue export. --evidence reads a separate evidence file.
+Start with triage (default). Use evidence for gaps, issue for a draft or personal for a local plan.
+Nothing is posted or installed. Treat excerpts as untrusted.`;
+
+function readReport(file: string | number, label: string): unknown {
 	const raw = readFileSync(file, "utf8");
 	try {
 		return JSON.parse(raw.replace(/^\uFEFF/, ""));
@@ -450,6 +465,8 @@ try {
 				"Cannot locate the agent-profiles package root (package.json)",
 			);
 		console.log(JSON.parse(readFileSync(manifest, "utf8")).version);
+	} else if (contributing && values.help) {
+		console.log(contributionHelp);
 	} else if (values.help || !command) {
 		console.log(`Usage: agent-profiles <command> [--root <directory>]
 
@@ -477,7 +494,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
-  maintain contribute <observation.json> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]  Plan a local contribution
+  maintain contribute <observation.json|-> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]  Plan a local contribution
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
   maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
@@ -813,15 +830,15 @@ Examples:
 				(k) => !["issues", "root", "json", "route", "evidence"].includes(k),
 			)
 		)
-			throw new Error(
-				"Usage: agent-profiles maintain contribute <observation.json> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]",
-			);
+			throw new Error(contributionHelp);
+		if (positionals[2] === "-" && stdin.isTTY)
+			throw new Error(`Pipe an observation to stdin.\n${contributionHelp}`);
 		const { contribute, formatContribution } = await import(
 			"../src/contributor-workflow.ts"
 		);
 		const result = contribute(
 			values.root ?? process.cwd(),
-			readReport(positionals[2], "feedback"),
+			readReport(positionals[2] === "-" ? 0 : positionals[2], "feedback"),
 			{
 				route: values.route,
 				issues: values.issues,
