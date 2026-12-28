@@ -81,3 +81,39 @@ test("refuse linked policy files", (t) => {
 	linkSync(join(root, "other"), join(root, "SCOPE.md"));
 	assert.throws(() => guidance(root, "anything"), /linked/);
 });
+
+test("keep benchmark conditions, lists and exemptions visible without matching link destinations or code", (t) => {
+	const root = fixture(t);
+	mkdirSync(join(root, ".github"));
+	writeFileSync(
+		join(root, ".github/CONTRIBUTING.md"),
+		[
+			"## New skills",
+			"Open an issue for a new skill.",
+			"## Rules need a benchmark",
+			"Only merge with a benchmark on the same task:",
+			"",
+			"1. baseline",
+			"2. current",
+			"3. candidate",
+			"",
+			"- at least 6 runs per arm",
+			"- one existing task to check for regressions",
+			"[README](../README.md#reproduce)",
+			"```sh",
+			"reproduce with unsafe command",
+			"```",
+			"## Other work",
+			"Docs edits do not need a benchmark.",
+		].join("\r\n"),
+	);
+	const text = formatGuidance(
+		guidance(root, "change a rule and supply benchmarks"),
+	);
+	assert.match(text, /same task/);
+	assert.match(text, /3. candidate/);
+	assert.match(text, /6 runs/);
+	assert.match(text, /existing task/);
+	assert.match(text, /Docs edits/);
+	assert.doesNotMatch(text, /README|unsafe command/);
+});

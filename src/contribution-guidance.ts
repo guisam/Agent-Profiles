@@ -35,6 +35,22 @@ function words(text: string) {
 		),
 	);
 }
+// Keep source line offsets while excluding example commands and link destinations.
+function policyLines(markdown: string) {
+	let fence = "";
+	return markdown.split(/\r?\n/).map((line) => {
+		const marker = /^\s*(```+|~~~+)/.exec(line)?.[1];
+		if (fence) {
+			if (marker?.startsWith(fence) && line.trim() === marker) fence = "";
+			return "";
+		}
+		if (marker) {
+			fence = marker;
+			return "";
+		}
+		return line.replace(/\[([^\]\n]*)\]\([^)]*\)/g, "$1");
+	});
+}
 function excerpt(text: string, limit = 150) {
 	const s = safe(text.replace(/\s+/g, " ")).trim();
 	return s.length <= limit ? s : `${s.slice(0, limit - 3)}...`;
@@ -95,8 +111,20 @@ export function guidance(
 		const path = safePath(root, file);
 		if (!lstatSync(path, { throwIfNoEntry: false })) continue;
 		sources.push(file);
-		const lines = read(path, 131072).split(/\r?\n/);
+		const lines = policyLines(read(path, 131072));
 		const selected = new Set<number>();
+		// Keep the applicability of a rule visible and give the closest heading priority.
+		const normalize = (w: string) =>
+			w.replace(/^documentation$/, "docs").replace(/s$/, "");
+		const topicWords = new Set([...terms].map(normalize));
+		const relevance = (line: string) =>
+			[...words(line)].filter((w) => topicWords.has(normalize(w))).length;
+		let heading = -1;
+		const sections = lines.map((line, index) => {
+			if (/^#{2,6}\s/.test(line)) heading = index;
+			return heading;
+		});
+
 		for (const cue of [
 			/pull requests?|collaborators? only|open an issue|submit.*issue/i,
 			/observed failure|real session|actual behavio[u]?r/i,
@@ -104,15 +132,38 @@ export function guidance(
 			/repro(?:duce|duction)?\b/i,
 			/one problem|one issue/i,
 			/no pasted|do not include/i,
+			/(?:merge|require|must|need|show).*benchmark/i,
+			/(?:don't|do not|doesn't|does not|no) (?:need |require )?(?:a )?benchmark/i,
+			/link the issue|one change/i,
 		]) {
 			const i = lines.findIndex((l) => cue.test(l) && !/^\s*#/.test(l));
 			if (i >= 0) selected.add(i);
+		}
+		// Numbers, regression checks and exceptions often live in a separate list.
+		for (const [i, line] of lines.entries()) {
+			if (selected.size >= 14) break;
+			if (
+				/^\s*(?:[-*]|\d+[.)])\s+/.test(line) &&
+				/\b(?:baseline|runs?|regressions?|existing task|a task|break|per arm)\b/i.test(
+					line,
+				)
+			) {
+				selected.add(i);
+				if (/^\s*\d+[.)]/.test(line)) {
+					for (
+						let j = i + 1;
+						j < lines.length && j <= i + 4 && /^\s*\d+[.)]/.test(lines[j]);
+						j++
+					)
+						selected.add(j);
+				}
+			}
 		}
 		// Include a topic-specific rule even when it uses unfamiliar policy language.
 		let best = -1,
 			overlap = 1;
 		for (const [index, line] of lines.entries()) {
-			const score = [...words(line)].filter((w) => terms.has(w)).length;
+			const score = relevance(line);
 			if (score > overlap) {
 				best = index;
 				overlap = score;
@@ -123,8 +174,32 @@ export function guidance(
 			const i = lines.findIndex((l) => l.trim() && !/^\s*#/.test(l));
 			if (i >= 0) selected.add(i);
 		}
-		for (const i of selected)
-			rules.push({ file, line: i + 1, text: excerpt(lines[i], 210) });
+		const rank = new Map<number, number>();
+		for (const i of selected) {
+			const section = sections[i];
+			if (section < 0) continue;
+			selected.add(section);
+			rank.set(section, Math.max(rank.get(section) ?? 0, relevance(lines[i])));
+		}
+		if (selected.size && ![...selected].some((i) => relevance(lines[i])))
+			notices.push(
+				`${file}: general guidance only. No topic words matched the excerpts.`,
+			);
+		const priority = (i: number) => rank.get(sections[i]) ?? 0;
+		for (const i of [...selected].sort(
+			(a, b) => priority(b) - priority(a) || a - b,
+		)) {
+			let text = lines[i];
+			if (/^\s*(?:[-*]|\d+[.)])\s+/.test(text)) {
+				for (
+					let j = i + 1;
+					j < lines.length && /^ {2,}\S/.test(lines[j]) && text.length < 210;
+					j++
+				)
+					text += ` ${lines[j].trim()}`;
+			}
+			rules.push({ file, line: i + 1, text: excerpt(text, 210) });
+		}
 	}
 	let scanned = 0,
 		entries = 0;
