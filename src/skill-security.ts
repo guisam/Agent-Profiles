@@ -41,7 +41,9 @@ export function securitySignals(path: string, bytes?: Buffer) {
 		)
 	)
 		flags.push("executable or active content");
-	if (/(?:^|\/)(?:SKILL|NORTH_STAR|AGENTS|CLAUDE)\.md$/i.test(path))
+	if (
+		/(?:^|\/)(?:SKILL|SPECIFICATION|NORTH_STAR|AGENTS|CLAUDE)\.md$/i.test(path)
+	)
 		flags.push("instruction or intent");
 	if (!bytes) return flags;
 	const body = text(bytes);

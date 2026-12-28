@@ -27,12 +27,32 @@ test("reviewed trees flag client changes locally and shared changes for both", (
 	assert.deepEqual(reasons(), [[], []]);
 	appendFileSync(join(root, "clients/codex/SKILL.md"), "New guidance");
 	assert.deepEqual(reasons(), [["adaptation changed"], []]);
-	rmSync(join(root, "canonical/NORTH_STAR.md"));
+	rmSync(join(root, "canonical/SPECIFICATION.md"));
 	writeFileSync(join(root, "canonical/reference.md"), "Additional resource");
 	assert.deepEqual(reasons(), [
-		["canonical changed", "North Star changed", "adaptation changed"],
-		["canonical changed", "North Star changed"],
+		["canonical changed", "specification changed", "adaptation changed"],
+		["canonical changed", "specification changed"],
 	]);
+});
+
+test("0.55.0 inline specifications keep their reviewed fingerprint and cannot shadow a new one", (t) => {
+	const root = pilot(t);
+	const name = join(root, "canonical/SPECIFICATION.md");
+	writeFileSync(join(root, "canonical/NORTH_STAR.md"), readFileSync(name));
+	assert.throws(() => skillDrift(root), /Choose one specification/);
+	rmSync(name);
+	const file = join(root, "skill-drift.json");
+	const entries = JSON.parse(readFileSync(file, "utf8"));
+	for (const { reviewed } of entries) {
+		delete reviewed.specification;
+		reviewed.northStar =
+			"1128dd7c7f347943ef9e8a33e250f5ff057c6a5a33fe6377ec0c00f53f4be3f3";
+	}
+	writeFileSync(file, JSON.stringify(entries));
+	assert.deepEqual(
+		skillDrift(root).map((r) => r.reasons),
+		[[], []],
+	);
 });
 
 test("a new target needs review, missing files stay visible and paths cannot escape", (t) => {
@@ -60,12 +80,12 @@ test("show the review reason with file changes, only diffing verified bytes", (t
 		baseline = pilot(t);
 	appendFileSync(join(root, "clients/codex/SKILL.md"), "Always ask again.\n");
 	writeFileSync(join(root, "canonical/logo.bin"), Buffer.from([0, 255]));
-	rmSync(join(root, "canonical/NORTH_STAR.md"));
+	rmSync(join(root, "canonical/SPECIFICATION.md"));
 	const [row] = skillDrift(root);
 	assert.deepEqual(
 		row.changes.map((c) => [c.path, c.status]),
 		[
-			["canonical/NORTH_STAR.md", "removed"],
+			["canonical/SPECIFICATION.md", "removed"],
 			["canonical/logo.bin", "added"],
 			["clients/codex/SKILL.md", "changed"],
 		],

@@ -95,7 +95,7 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 ## For skill maintainers
 
-[Preview maintenance setup](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init` in the 0.55.0 development build. Review proposed skill pairs, North Stars and GitHub Actions before writing files.
+[Set up skill maintenance](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init`. Write one specification for the outcome every agent must achieve. Review changes to that specification separately from changes to each model’s implementation. Use tests or user reports to check behavior.
 
 Start with the [skill drift example](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-drift).
 Record the skill’s purpose, why an adaptation exists and what evidence

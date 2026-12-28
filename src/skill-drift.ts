@@ -6,10 +6,10 @@ import { readLocal } from "./files.ts";
 import { hashRecord, hashTree, readSkillTree } from "./packages.ts";
 import { securitySignals } from "./skill-security.ts";
 
-const fields = ["canonical", "northStar", "adaptation", "target"] as const;
+const fields = ["canonical", "specification", "adaptation", "target"] as const;
 type Fingerprints = Record<(typeof fields)[number], string | null>;
 export type Target = {
-	northStarPath?: string;
+	specificationPath?: string;
 	skill: string;
 	client: string;
 	model?: string;
@@ -171,14 +171,21 @@ function tree(root: string, dir: string) {
 
 export function snapshotCanonical(root: string, skill: string) {
 	const source = tree(root, skill);
-	const star = source.find((f) => f.path === "NORTH_STAR.md");
-	if (star && !star.bytes.toString().trim())
-		throw new InvalidInput("empty NORTH_STAR.md");
+	const specs = source.filter(
+		(f) => f.path === "SPECIFICATION.md" || f.path === "NORTH_STAR.md",
+	);
+	if (specs.length > 1)
+		throw new Error(
+			"Choose one specification: SPECIFICATION.md or legacy NORTH_STAR.md",
+		);
+	const [spec] = specs;
+	if (spec && !spec.bytes.toString().trim())
+		throw new InvalidInput(`empty ${spec.path}`);
 	const files = new Map(source.map((f) => [`${skill}/${f.path}`, f.bytes]));
 	return {
 		files,
-		canonical: hashTree(source.filter((f) => f !== star)),
-		northStar: star ? hashTree([star]) : null,
+		canonical: hashTree(source.filter((f) => f !== spec)),
+		specification: spec ? hashTree([spec]) : null,
 	};
 }
 
@@ -187,21 +194,27 @@ export function snapshotSkill(
 	target: Target,
 	drafts?: Map<string, Buffer>,
 ) {
-	const { files, canonical, northStar } = snapshotCanonical(root, target.skill);
-	const sidecar = target.northStarPath;
-	let intent = northStar;
+	const { files, canonical, specification } = snapshotCanonical(
+		root,
+		target.skill,
+	);
+	const sidecar = target.specificationPath;
+	let intent = specification;
 	if (sidecar !== undefined) {
 		directory(sidecar);
 		if (
 			!sidecar.startsWith("workflow/drift/") ||
-			!sidecar.endsWith("/NORTH_STAR.md") ||
-			northStar !== null
+			!(
+				sidecar.endsWith("/SPECIFICATION.md") ||
+				sidecar.endsWith("/NORTH_STAR.md")
+			) ||
+			specification !== null
 		)
-			throw new Error("Expected one North Star under workflow/drift");
+			throw new Error("Expected one specification under workflow/drift");
 		const bytes =
 			drafts?.get(sidecar) ?? readLocal(path.resolve(root), sidecar);
 		if (!bytes?.toString().trim())
-			throw new InvalidInput(`${sidecar}: missing or empty North Star`);
+			throw new InvalidInput(`${sidecar}: missing or empty specification`);
 		files.set(sidecar, Buffer.from(bytes));
 		intent = hashTree([{ path: sidecar, bytes }]);
 	}
@@ -218,7 +231,7 @@ export function snapshotSkill(
 				...(sidecar ? [sidecar] : []),
 			]),
 			canonical,
-			northStar: intent,
+			specification: intent,
 			adaptation: hashTree(adapted),
 		},
 	};
@@ -257,7 +270,19 @@ export function compareTargets(
 			: candidates.filter((e) => e.model === undefined);
 	}
 	return selected.map((entry, i) => {
-		const { skill, client, model, adaptation, reviewed } = entry ?? {};
+		const { skill, client, model, adaptation } = entry ?? {};
+		let reviewed = entry?.reviewed;
+		// Normalize 0.55.0 inputs without changing the files or hashes under review.
+		if (entry?.northStarPath !== undefined) {
+			if (entry.specificationPath !== undefined)
+				throw new Error("Conflicting specification paths");
+			entry = { ...entry, specificationPath: entry.northStarPath };
+		}
+		if (reviewed?.northStar !== undefined) {
+			if (reviewed.specification !== undefined)
+				throw new Error("Conflicting specification fingerprints");
+			reviewed = { ...reviewed, specification: reviewed.northStar };
+		}
 		directory(skill);
 		directory(adaptation);
 		const label = (s: unknown) =>
@@ -274,7 +299,7 @@ export function compareTargets(
 			reviewed !== undefined &&
 			!fields.every(
 				(k) =>
-					(k === "northStar" && reviewed?.[k] === null) ||
+					(k === "specification" && reviewed?.[k] === null) ||
 					(typeof reviewed?.[k] === "string" &&
 						/^[0-9a-f]{64}$/.test(reviewed[k])),
 			)
@@ -304,8 +329,8 @@ export function compareTargets(
 			client,
 			model,
 			adaptation,
-			...(entry.northStarPath !== undefined
-				? { northStarPath: entry.northStarPath }
+			...(entry.specificationPath !== undefined
+				? { specificationPath: entry.specificationPath }
 				: {}),
 		};
 		try {
@@ -320,9 +345,7 @@ export function compareTargets(
 					? ["unreviewed"]
 					: fields
 							.filter((k) => current[k] !== reviewed[k])
-							.map((k) =>
-								k === "northStar" ? "North Star changed" : `${k} changed`,
-							);
+							.map((k) => `${k} changed`);
 			const changes =
 				reviewed &&
 				fields.some((k) => k !== "target" && current[k] !== reviewed[k])
@@ -354,6 +377,19 @@ export function compareTargets(
 	});
 }
 
+function describeDrift(reason: string) {
+	switch (reason) {
+		case "specification changed":
+			return "Specification drift";
+		case "canonical changed":
+			return "Implementation drift (canonical changed)";
+		case "adaptation changed":
+			return "Implementation drift (adaptation changed)";
+		default:
+			return reason;
+	}
+}
+
 export function formatDrift(rows: Row[]) {
 	const lines = [
 		"Skill drift • matching fingerprints do not establish behavior",
@@ -366,7 +402,9 @@ export function formatDrift(rows: Row[]) {
 				r.skill,
 				"->",
 				r.adaptation,
-				r.reasons.length ? `REVIEW — ${r.reasons.join(", ")}` : "unchanged",
+				r.reasons.length
+					? `REVIEW — ${r.reasons.map(describeDrift).join(", ")}`
+					: "unchanged",
 			]
 				.filter(Boolean)
 				.join(" "),

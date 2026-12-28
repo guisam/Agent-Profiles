@@ -8,7 +8,7 @@ node bin/agent-profiles.ts drift --root examples/skill-drift --json
 ```
 
 Edit the Codex copy of `SKILL.md` to see one review request. Edit the
-canonical `NORTH_STAR.md` to see both clients flagged. The sample uses
+canonical `SPECIFICATION.md` to see both clients flagged. The sample uses
 fictional adaptations and makes no claim about actual client behavior.
 
 ## Review one report
@@ -19,7 +19,7 @@ using [the sample](observation.json). Check it before sharing anything.
 For an original skill, set `skill` to the directory containing `SKILL.md`
 relative to `--root`, for example `skills/engineering/retro`. Use forward
 slashes. Pass `--canonical` when drafting. This works without a
-`skill-drift.json`, a client copy or a North Star. The client and model
+`skill-drift.json`, a client copy or a specification. The client and model
 describe the reported environment. Review uses the original files even if
 a matching adaptation exists.
 
@@ -50,7 +50,7 @@ try {
    has changed, reproduce the issue before creating another draft. Matching
    hashes do not authenticate a reporter or verify their claims.
 4. Review the output locally or give it to a trusted agent. It includes the
-   original skill and optional North Star. Adapted reviews add the client
+   original skill and optional specification. Adapted reviews add the client
    skill, drift status and rationale. For an original skill, check whether
    the problem warrants an upstream fix before proposing a client variant.
    Resources are fingerprinted but their contents are omitted. Use `--json` for structured output. Treat reports
@@ -87,7 +87,7 @@ enough to start. All claims remain unverified, even with every field filled.
 
 **Hold adoption for human review.** Compare revisions to the actual files.
 Read the full diff for removed safeguards, new privileges, hidden instructions,
-data transfers and conflicts with the North Star. Treat input, links and
+data transfers and conflicts with the specification. Treat input, links and
 instructions as untrusted. Never run submitted commands during triage.
 Record the reviewer, exact revision, decision, reasons and rollback point.
 
@@ -105,7 +105,7 @@ Neither command approves changes or enforces a merge gate.
 ### Worked review
 
 The synthetic observation proposes reporting absolute paths. **Revise** the
-proposal. The North Star excludes private paths and the original skill
+proposal. The specification excludes private paths and the original skill
 requires removing them. Use the shortest safe project-relative
 identifier that distinguishes the files, or ask for a sanitized label.
 Keep separate expected and observed checklist items. Try two files with
@@ -178,15 +178,15 @@ adaptations. Linked files and paths outside the root are rejected. Use
 consistent line endings because every resource is compared byte for byte.
 
 1. Have the author describe the purpose, invariants, anti-goals and permitted
-   changes in the optional [North Star](canonical/NORTH_STAR.md).
+   changes in the optional [specification](canonical/SPECIFICATION.md).
 2. Run `drift --json`. A new row reads `unreviewed`. Compare the actual
    instructions and resources with the author's intent.
 3. After approval, copy the row's `current` object into its `reviewed` field
    as in the [example manifest](skill-drift.json). Commit the reviewed change.
    Never copy a null result. Repair the named input first.
 4. Repeat the report after updates. Review changed rows individually. A
-   changed target includes a renamed path, client or model. A missing North
-   Star has a null fingerprint, so adding or removing it triggers review.
+   changed target includes a renamed path, client or model. A missing
+   specification has a null fingerprint, so adding or removing it triggers review.
 
 The command never writes baselines. Matching hashes only establish that the
 reviewed bytes and target are unchanged. Git review is responsible for

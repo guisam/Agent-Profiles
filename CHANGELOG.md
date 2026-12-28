@@ -1,8 +1,14 @@
 # Changelog
 
-## 0.55.0 — Maintainer initialization (unreleased)
+## 0.55.1 — Skill specifications (unreleased)
 
-[Preview maintenance setup](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init`. Existing projects need no migration. Use 0.55.0 or later for drift reports that reference separate North Stars through `northStarPath`. Publish the pinned CLI before running generated workflows.
+New setups use `SPECIFICATION.md`, `specificationPath` and `specification`. Update readers of drift and feedback JSON to use these names. [Review the three drift types](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#three-kinds-of-drift).
+
+Existing `NORTH_STAR.md`, `northStarPath`, `reviewed.northStar` and old feedback drafts remain readable. No automatic rewrite. To migrate, first upgrade the CLI and pinned workflow together once 0.55.1 is available. Rename the document and update every affected sidecar path in `skill-drift.json`. Use only one spelling per field. Run `agent-profiles drift --json`, review the path and fingerprint changes, then replace only accepted rows’ `reviewed` values with their non-null `current` objects. Regenerate feedback after a rename.
+
+## 0.55.0 — Maintainer initialization (published 2026-12-27)
+
+[Preview maintenance setup](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init`. Existing projects need no migration. Use 0.55.0 or later for drift reports that reference separate North Stars through `northStarPath`. [Publication workflow](https://github.com/guisam/Agent-Profiles/actions/runs/52202425939) · Upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.55.0`. Run `npx --no agent-profiles maintain init` from your skill repository to preview setup without writing files.
 
 ## 0.54.2 — Example videos (published 2026-12-27)
 
