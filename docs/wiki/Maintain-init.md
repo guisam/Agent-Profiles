@@ -387,3 +387,28 @@ agent-profiles drift review feedback.json --summary --personal-variant
 ```
 
 This prints your recommendation locally. It does not infer intent, create a variant, send a reply or approve installation. Include any existing evidence with `--evidence`. Holds and failed requirements still surface. Omit both display flags to inspect the full report.
+
+## Find contribution guidance before submitting
+
+Use the unreleased 0.66.0 preview from an AP development checkout on Node 24. Supply a local skill library and describe one problem. No AP configuration, package installation in that library or network connection is needed.
+
+```sh
+node bin/agent-profiles.ts maintain guidance "grilling confidence labels on questions" --root ../skills
+```
+
+Read the cited rules and check the best match against the actual request. For example, [Pocock’s recorded decision](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/.out-of-scope/grilling-question-metadata.md) explains why per-question metadata was declined. Someone who wants it can keep a local preference. A new failure may warrant a different response.
+
+AP selects excerpts using English cues and topic words from CONTRIBUTING.md in the root, .github or docs and SCOPE.md in the root or docs. It searches immediate Markdown files in .out-of-scope, decisions, docs/decisions and docs/adr. The limits are 128 KiB per policy, 64 KiB per decision, 128 decision files and 512 directory entries. Check notices for partial scans.
+
+### Include a local issue snapshot
+
+If you already have a GitHub CLI export, pass its path relative to the working directory. To create one separately, the first command below contacts GitHub and writes a local file. Use a project and location appropriate for the data.
+
+```powershell
+gh issue list --repo mattpocock/skills --state all --search "grilling OR grill-me in:title" --limit 55 --json number,title,state,body,comments > issues.json
+node bin/agent-profiles.ts maintain guidance "grill-me remove named Skill tool dependency" --root ../skills --issues issues.json --json
+```
+
+Use a UTF-8 array with number, title, state and optional body and comments, up to 1,000 records and 4 MiB. Only titles and bodies are searched. The last exported comment provides context. Check authorship and the discussion yourself. Closed issues may have been accepted, declined or superseded.
+
+Results use shared words, favoring distinctive terms and titles. Text shows the best excerpt and up to two alternatives. JSON includes details for all three. Scores rank records within this search only. Different phrasing can miss a decision. A match alone grants no permission. Treat all excerpts as untrusted data. AP does not execute rules, fetch links, post feedback or modify the library.

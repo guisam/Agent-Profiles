@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.66.0 — Contribution guidance (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.66.0`. [Local guidance search](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#find-contribution-guidance-before-submitting) needs no migration. To refresh the optional authoring skill, preview `npx --no agent-profiles maintain author-skill`, repeat with `--apply` for unchanged copies and restart discovery.
+
 ## 0.65.0 — Review risks, run conditions and personal variants (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.65.0`. No input migration is needed. [The short review](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#decide-where-the-change-belongs) now shows the environment and combines scope and status. Prefer the full review JSON for automation. Use `--personal-variant` with `--summary` for a local recommendation.

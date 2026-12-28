@@ -249,6 +249,7 @@ try {
 			original: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
+			issues: { type: "string" },
 			summary: { type: "boolean" },
 			"personal-variant": { type: "boolean" },
 			"contributor-opt-in": { type: "boolean" },
@@ -333,6 +334,11 @@ try {
 		throw new Error(
 			"--query, --path and --source-revision require a library command",
 		);
+	if (
+		values.issues !== undefined &&
+		(command !== "maintain" || positionals[1] !== "guidance")
+	)
+		throw new Error("--issues requires maintain guidance");
 	if (values["personal-variant"] && !values.summary)
 		throw new Error("--personal-variant requires drift review --summary");
 	if (
@@ -454,6 +460,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
+  maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
   maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
@@ -780,6 +787,25 @@ Examples:
 		});
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatSessions(result),
+		);
+	} else if (command === "maintain" && positionals[1] === "guidance") {
+		if (
+			positionals.length !== 3 ||
+			[...seen].some((k) => !["issues", "root", "json"].includes(k))
+		)
+			throw new Error(
+				"Usage: agent-profiles maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]",
+			);
+		const { guidance, formatGuidance } = await import(
+			"../src/contribution-guidance.ts"
+		);
+		const result = guidance(
+			values.root ?? process.cwd(),
+			positionals[2],
+			values.issues,
+		);
+		console.log(
+			values.json ? JSON.stringify(result, null, 2) : formatGuidance(result),
 		);
 	} else if (command === "maintain" && positionals[1] === "review") {
 		if (
