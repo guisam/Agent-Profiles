@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.66.1 — Benchmark guidance (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.66.1`. No migration is needed. Guidance groups excerpts under their headings, prioritizes matching sections and includes benchmark requirements and exemptions. Confirm the complete rules in the cited file before running an evaluation.
+
+## 0.66.0 — Contribution guidance (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.66.0`. [Local guidance search](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#find-contribution-guidance-before-submitting) needs no migration. To refresh the optional authoring skill, preview `npx --no agent-profiles maintain author-skill`, repeat with `--apply` for unchanged copies and restart discovery.
+
 ## 0.65.1 — macOS CI scheduling (unreleased)
 
 Routine pull requests run Linux, Windows and cache-disabled tests without allocating a macOS runner. Pushes to main and tags still run macOS tests and package validation on Node 24. For a Mac-specific change, use Actions → CI → Run workflow and select the branch. This is a repository CI change. No installation or configuration migration is needed.
