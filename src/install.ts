@@ -41,7 +41,7 @@ import {
 	resolveInstructions,
 	validateConfiguration,
 } from "./resolve.ts";
-import { statusSkillChanges } from "./status-skill.ts";
+import { bundledSkillChanges, statusSkillChanges } from "./status-skill.ts";
 import { loadTrustPolicy, trustReport } from "./trust.ts";
 
 // Sources run from src/; the published build runs from dist/src/.
@@ -907,6 +907,7 @@ export function uninstall({
 	}
 	changes.push(
 		...statusSkillChanges(root, packageRoot, null),
+		...bundledSkillChanges(root, packageRoot, null, "ap-author-skill"),
 		...removeRegistrations(root),
 	);
 	// Remove only the exact permission rules init added; other settings are untouched.

@@ -190,6 +190,8 @@ try {
 		"src/status-skill.js",
 		"skills/ap-status/SKILL.md",
 		"skills/ap-status/agents/openai.yaml",
+		"skills/ap-author-skill/SKILL.md",
+		"skills/ap-author-skill/agents/openai.yaml",
 		"src/resolve.js",
 		"src/skills.js",
 		"src/discovery-diagnostics.js",
@@ -225,7 +227,7 @@ try {
 		assert.ok(files.has(file), `Missing package file: ${file}`);
 	for (const file of files) {
 		assert.ok(
-			/^(dist\/|docs\/|skills\/ap-status\/|examples\/presets\/|\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
+			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
 				file,
 			),
 			`Unexpected package file: ${file}`,

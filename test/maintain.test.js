@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
-import { maintainInit } from "../src/maintain.ts";
+import { authorSkill, maintainInit } from "../src/maintain.ts";
 import { formatDrift, skillDrift } from "../src/skill-drift.ts";
 import { draftFeedback, prepareReview } from "../src/skill-feedback.ts";
 
@@ -172,4 +172,28 @@ test("leave companion staging and custom upstream logic in place", (t) => {
 		() => maintainInit({ root, apply: true }),
 		/custom maintenance/,
 	);
+});
+
+test("opt-in author skill previews, protects edits and removes only its managed copies", (t) => {
+	const { root, put } = fixture(t);
+	const codex = join(root, ".agents/skills/ap-author-skill/SKILL.md");
+	const claude = join(root, ".claude/skills/ap-author-skill/SKILL.md");
+	const plan = authorSkill(root, false, false);
+	assert.equal(existsSync(codex), false);
+	assert.deepEqual(authorSkill(root, false, true).files, plan.files);
+	for (const file of [codex, claude])
+		assert.deepEqual(
+			readFileSync(file),
+			readFileSync("skills/ap-author-skill/SKILL.md"),
+		);
+	assert.deepEqual(authorSkill(root, false, false).files, []);
+	writeFileSync(codex, "local edit");
+	assert.throws(() => authorSkill(root, false, true), /edited/);
+	authorSkill(root, true, true);
+	assert.equal(readFileSync(codex, "utf8"), "local edit");
+	assert.equal(existsSync(claude), false);
+	assert.throws(() => authorSkill(root, false, true), /already exists/);
+	assert.equal(existsSync(claude), false);
+	put(".gemini/skills/ap-author-skill");
+	assert.throws(() => authorSkill(root, false, false), /Gemini/);
 });
