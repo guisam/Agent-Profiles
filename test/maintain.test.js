@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import test from "node:test";
+import { parse } from "yaml";
+import { maintainInit } from "../src/maintain.ts";
+import { skillDrift } from "../src/skill-drift.ts";
+
+function fixture(t) {
+	const root = mkdtempSync(join(tmpdir(), "ap-maintain-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const put = (
+		dir,
+		content = "---\ndescription: Review user impact.\n---\nCheck the change.",
+	) => {
+		mkdirSync(join(root, dir), { recursive: true });
+		writeFileSync(join(root, dir, "SKILL.md"), content);
+	};
+	return { root, put };
+}
+
+test("initialize the Superpowers layout without mutating packages, then distinguish intent and adaptation drift", (t) => {
+	const { root, put } = fixture(t);
+	const dir = (name) => `packages/${name}/0.1.0`;
+	for (const name of [
+		"brainstorming",
+		"systematic-debugging",
+		"test-driven-development",
+	]) {
+		put(`packages/${name}-upstream/7.0.2`);
+		put(dir(`${name}-sonnet-5-5`));
+	}
+	const opus = dir("test-driven-development-opus-5-5");
+	put(opus);
+	put(dir("brainstorming-sequencing"));
+	const cli = (...args) =>
+		JSON.parse(
+			execFileSync(
+				process.execPath,
+				[
+					"bin/agent-profiles.ts",
+					"maintain",
+					"init",
+					"--root",
+					root,
+					"--json",
+					...args,
+				],
+				{ encoding: "utf8" },
+			),
+		);
+	const first = cli();
+	assert.equal(first.report.length, 4);
+	assert.ok(first.warnings.some((s) => s.includes("sequencing")));
+	assert.equal(
+		first.files.filter((f) => f.file.endsWith("NORTH_STAR.md")).length,
+		3,
+	);
+	assert.ok(
+		first.files.every(
+			(f) => !f.file.startsWith("packages/") && !existsSync(join(root, f.file)),
+		),
+	);
+	const workflow = parse(
+		first.files.find((f) => f.file.endsWith(".yml")).content,
+	);
+	assert.deepEqual(workflow.permissions, { contents: "read" });
+	assert.equal(workflow.jobs.review.steps[1].with["node-version"], 24);
+	const result = cli("--apply", "--expect", first.digest);
+	assert.ok(result.applied);
+	assert.ok(
+		skillDrift(relative(process.cwd(), root)).every(
+			(row) => !row.reasons.length,
+		),
+	);
+	const star = result.report.find((r) => r.adaptation === opus).northStarPath;
+	writeFileSync(join(root, star), "Keep tests specific.");
+	put(opus, "New Opus-only rule.");
+	const changes = skillDrift(root).filter((row) => row.reasons.length);
+	assert.equal(changes.length, 2);
+	assert.ok(changes.every((row) => row.reasons.includes("North Star changed")));
+	assert.deepEqual(
+		changes
+			.filter((r) => r.reasons.includes("adaptation changed"))
+			.map((r) => r.adaptation),
+		[opus],
+	);
+	const again = maintainInit({ root });
+	assert.deepEqual(again.files, []);
+	assert.deepEqual(again.report, skillDrift(root));
+});
+
+test("preserve existing decisions and workflows, reject stale input and links", (t) => {
+	const { root, put } = fixture(t);
+	put("skills/demo");
+	put("clients/codex/demo");
+	const wf = join(root, ".github/workflows");
+	mkdirSync(wf, { recursive: true });
+	writeFileSync(join(wf, "skill-drift.yaml"), "custom");
+	const old = maintainInit({ root });
+	put("skills/demo", "Changed.");
+	assert.throws(
+		() => maintainInit({ root, apply: true, expect: old.digest }),
+		/Preview again/,
+	);
+	assert.equal(existsSync(join(root, "skill-drift.json")), false);
+	symlinkSync(wf, join(root, "workflow"), "junction");
+	assert.throws(() => maintainInit({ root }), /linked/);
+	assert.equal(readFileSync(join(wf, "skill-drift.yaml"), "utf8"), "custom");
+});
+
+test("custom targets keep the rationale, inline North Star and client identity", (t) => {
+	const { root, put } = fixture(t);
+	put("original");
+	put("port");
+	writeFileSync(join(root, "original/NORTH_STAR.md"), "Respect consent.");
+	const row = {
+		client: "gemini",
+		skill: "original",
+		adaptation: "port",
+		rationale: { why: "Earlier omission", preserve: "Ask first" },
+	};
+	const opts = { root, targets: "targets.json" };
+	writeFileSync(join(root, opts.targets), JSON.stringify([row]));
+	const preview = maintainInit(opts);
+	assert.equal(preview.files.length, 2);
+	maintainInit({ ...opts, apply: true, expect: preview.digest });
+	assert.deepEqual(skillDrift(root)[0].rationale, row.rationale);
+	assert.throws(() => maintainInit(opts), /will not be replaced/);
+});
+
+test("leave companion staging and custom upstream logic in place", (t) => {
+	const { root } = fixture(t);
+	mkdirSync(join(root, "workflow/drift"), { recursive: true });
+	writeFileSync(join(root, "workflow/drift/skill-drift.json"), "[]");
+	assert.deepEqual(maintainInit({ root }).files, []);
+	assert.throws(
+		() => maintainInit({ root, apply: true }),
+		/custom maintenance/,
+	);
+});

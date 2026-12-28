@@ -2,7 +2,7 @@
 
 [Read the public preview](https://github.com/guisam/Agent-Profiles/wiki/Public-preview) and see what setup involves before you begin.
 
-**[Agent Profiles 0.54.1 — Prepare grill-me and its helper in one preview](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)**
+**[Agent Profiles 0.54.2 — Prepare grill-me and its helper in one preview](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)**
 
 Install the CLI, preview a skill locally, and share approved skills between Claude Code and Codex.
 
@@ -37,7 +37,7 @@ Download the MP4 files · [Shared skill](https://raw.githubusercontent.com/guisa
 
 New to Agent Profiles? Start with [agent-assisted setup](https://github.com/guisam/Agent-Profiles/blob/main/docs/setup.md). It explains how your coding agent can inspect a project, propose a configuration, and apply changes after your approval.
 
-For manual setup, follow the [quick start](https://github.com/guisam/Agent-Profiles/blob/main/README.md#quick-start). The project requires Node 24. For automatic skill routing, install [0.54.1 from npm](https://www.npmjs.com/package/@guisam/agent-profiles/v/0.54.1).
+For manual setup, follow the [quick start](https://github.com/guisam/Agent-Profiles/blob/main/README.md#quick-start). The project requires Node 24. For automatic skill routing, install [0.54.2 from npm](https://www.npmjs.com/package/@guisam/agent-profiles/v/0.54.2).
 
 Your first goal is a working configuration for one model and one role. Inspect the resulting context before expanding to more roles or models.
 
@@ -51,6 +51,10 @@ For T3 users, see [Using Agent Profiles with T3 Code](Using-Agent-Profiles-with-
 - [Check the selected context](https://github.com/guisam/Agent-Profiles/blob/main/docs/proof.md): inspect what Agent Profiles supplies and understand the measurement boundary.
 
 ## Evaluate and improve
+
+- [Preview maintenance setup](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init` in the 0.55.0 development build. Review proposed skill pairs, North Stars and GitHub Actions before writing files.
+
+- [Maintain Superpowers adaptations](https://github.com/guisam/Agent-Profiles/wiki/Maintain-Superpowers) with the published CLI and GitHub Actions.
 
 For a guided role or basic/premium service decision, start with
 [Qualify an agent](https://github.com/guisam/Agent-Profiles/wiki/Agent-qualification).

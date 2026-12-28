@@ -57,6 +57,7 @@ const ADAPTER_COMMANDS = [
 	"inspect",
 	"sessions",
 	"drift",
+	"maintain",
 ];
 
 let detectAgents!: typeof import("../src/install.ts").detectAgents;
@@ -413,6 +414,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
+  maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
@@ -734,6 +736,27 @@ Examples:
 		});
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatSessions(result),
+		);
+	} else if (command === "maintain") {
+		if (
+			positionals[1] !== "init" ||
+			positionals.length > 3 ||
+			[...seen].some((k) => !["root", "json", "apply", "expect"].includes(k))
+		)
+			throw new Error(
+				"Usage: agent-profiles maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]",
+			);
+		const { maintainInit, formatMaintenance } = await import(
+			"../src/maintain.ts"
+		);
+		const result = maintainInit({
+			root: values.root ?? process.cwd(),
+			targets: positionals[2],
+			apply: values.apply,
+			expect: values.expect,
+		});
+		console.log(
+			values.json ? JSON.stringify(result, null, 2) : formatMaintenance(result),
 		);
 	} else if (command === "drift" && positionals.length > 1) {
 		const [, action, file] = positionals;
@@ -1180,7 +1203,7 @@ Examples:
 			].includes(command)
 		)
 			throw new Error(
-				"Choose one command: inspect, register, unregister, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, drift, outdated, update, notice, claude-model, claude-invoke, gemini-hook, mcp, sessions",
+				"Choose one command: inspect, register, unregister, init, configure, skills, doctor, uninstall, resolve, preset, proof, visualize, add, install, stamp, verify, diff, materialize, library, maintain, drift, outdated, update, notice, claude-model, claude-invoke, gemini-hook, mcp, sessions",
 			);
 		if (values.package !== undefined && command !== "init")
 			throw new Error("--package is only supported by init");

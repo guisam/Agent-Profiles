@@ -1,0 +1,308 @@
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+
+import { applyChanges, errorCode, readLocal, safePath } from "./files.ts";
+import { hashRecord } from "./packages.ts";
+import {
+	compareTargets,
+	formatDrift,
+	skillDrift,
+	type Target,
+} from "./skill-drift.ts";
+import { safe } from "./skill-preview.ts";
+
+const manifest = "skill-drift.json";
+const workflow = ".github/workflows/skill-drift.yml";
+type Options = {
+	root: string;
+	targets?: string;
+	apply?: boolean;
+	expect?: string;
+};
+
+function action() {
+	const pkg = ["../package.json", "../../package.json"]
+		.map((p) => new URL(p, import.meta.url))
+		.find((u) => existsSync(u));
+	if (!pkg) throw new Error("Missing Agent Profiles package");
+	const { version } = JSON.parse(readFileSync(pkg, "utf8"));
+	if (!/^\d+\.\d+\.\d+$/.test(version))
+		throw new Error("Expected a release version");
+	return `name: Skill drift
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Compare reviewed skills
+        working-directory: \${{ runner.temp }}
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ap" --ignore-scripts --no-audit --no-fund --save-exact @guisam/agent-profiles@${version}
+          "$RUNNER_TEMP/ap/node_modules/.bin/agent-profiles" drift --root "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/report.txt"
+          echo '### Skill drift' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' "$RUNNER_TEMP/report.txt" >> "$GITHUB_STEP_SUMMARY"
+`;
+}
+function discover(root: string, warnings: string[]) {
+	const dirs = (dir: string) => {
+		try {
+			return readdirSync(dir ? safePath(root, dir) : root, {
+				withFileTypes: true,
+			})
+				.filter(
+					(e) =>
+						e.isDirectory() &&
+						!e.name.startsWith(".") &&
+						e.name !== "node_modules",
+				)
+				.map((e) => e.name)
+				.sort();
+		} catch (err) {
+			if (errorCode(err) === "ENOENT") return [];
+			throw err;
+		}
+	};
+	const skills = new Set<string>();
+	const targets: Target[] = [];
+	function add(dir: string) {
+		if (!existsSync(safePath(root, `${dir}/SKILL.md`))) return false;
+		skills.add(dir);
+		return true;
+	}
+	const clients = dirs("clients");
+	if (add("canonical"))
+		for (const client of clients) {
+			const adaptation = `clients/${client}`;
+			if (existsSync(safePath(root, `${adaptation}/SKILL.md`)))
+				targets.push({ skill: "canonical", client, adaptation });
+		}
+	for (const name of dirs("skills")) {
+		const skill = `skills/${name}`;
+		if (!add(skill)) continue;
+		for (const client of clients) {
+			const adaptation = `clients/${client}/${name}`;
+			if (existsSync(safePath(root, `${adaptation}/SKILL.md`)))
+				targets.push({ skill, client, adaptation });
+		}
+	}
+	const packages = dirs("packages");
+	const versions = (name: string) =>
+		dirs(`packages/${name}`)
+			.map((v) => `packages/${name}/${v}`)
+			.filter((dir) => existsSync(safePath(root, `${dir}/SKILL.md`)));
+	for (const name of packages.filter((n) => n.endsWith("-upstream"))) {
+		const sources = versions(name);
+		if (sources.length !== 1) {
+			warnings.push(`Choose a canonical version for ${name} in targets.json`);
+			continue;
+		}
+		const skill = sources[0],
+			prefix = name.slice(0, -"upstream".length);
+		skills.add(skill);
+		for (const variant of packages.filter(
+			(n) => n.startsWith(prefix) && n !== name,
+		)) {
+			const suffix = variant.slice(prefix.length);
+			const choices = versions(variant);
+			if (
+				!/^(sonnet|opus|haiku)-\d+(-\d+)*$/.test(suffix) ||
+				choices.length !== 1
+			) {
+				warnings.push(
+					`Skipped ${variant} — supply an explicit mapping to include it.`,
+				);
+				continue;
+			}
+			targets.push({
+				skill,
+				client: "claude-code",
+				model: `claude-${suffix}`,
+				adaptation: choices[0],
+			});
+		}
+	}
+	for (const skill of skills)
+		if (!targets.some((t) => t.skill === skill))
+			warnings.push(`${skill}: no matching client adaptation`);
+	return targets;
+}
+export function maintainInit(options: Options) {
+	const root = realpathSync(options.root);
+	const warnings: string[] = [];
+	const drafts = new Map<string, Buffer>();
+	const existing = readLocal(root, manifest);
+	const companion =
+		!existing && readLocal(root, "workflow/drift/skill-drift.json");
+	if (companion) {
+		if (options.apply || options.targets || options.expect)
+			throw new Error(
+				"Existing custom maintenance installation. Review it in place.",
+			);
+		return {
+			files: [],
+			warnings: [
+				"Existing workflow/drift/skill-drift.json preserved. Inspect the custom workflow before running npm run drift and npm run drift:upstream in the Superpowers companion.",
+			],
+			report: [],
+			digest: null,
+			applied: false,
+		};
+	}
+	let report: ReturnType<typeof skillDrift>;
+	if (existing) {
+		if (options.targets)
+			throw new Error("Existing skill-drift.json will not be replaced");
+		report = skillDrift(root);
+	} else {
+		const input = options.targets ? readLocal(root, options.targets) : null;
+		if (options.targets && !input) throw new Error("Missing targets file");
+		const targets = input
+			? JSON.parse(input.toString())
+			: discover(root, warnings);
+		if (Array.isArray(targets) && targets.length === 0)
+			throw new Error(
+				[
+					"No skill pairs found. Supply targets.json with skill, adaptation and client.",
+					...warnings,
+				].join(" "),
+			);
+		if (
+			input &&
+			Array.isArray(targets) &&
+			targets.some((row) => row?.reviewed !== undefined)
+		)
+			throw new Error(
+				"Supply mappings without reviewed fingerprints. Existing decisions belong in skill-drift.json.",
+			);
+		const initial = compareTargets(root, targets);
+		const planned = initial.map(
+			({
+				skill,
+				adaptation,
+				client,
+				model,
+				current,
+				rationale,
+				northStarPath,
+			}) => {
+				if (!current)
+					throw new Error(`Unreadable skill pair: ${skill} / ${adaptation}`);
+				if (!rationale) {
+					const source = adaptation
+						.split("/")
+						.slice(0, -1)
+						.concat("RATIONALE.md")
+						.join("/");
+					const evidence =
+						adaptation.startsWith("packages/") &&
+						existsSync(safePath(root, source))
+							? ` See ${source}.`
+							: "";
+					warnings.push(
+						`Record why and what to preserve for ${adaptation} in the manifest rationale.${evidence}`,
+					);
+				}
+				if (!current.northStar) {
+					northStarPath = `workflow/drift/${skill}/NORTH_STAR.md`;
+					if (!readLocal(root, northStarPath)) {
+						const source =
+							readLocal(root, `${skill}/SKILL.md`)?.toString() ?? "";
+						const front = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(source);
+						const desc = front?.[1]
+							.match(/^description:[ \t]*(.+)$/m)?.[1]
+							?.trim()
+							.slice(0, 400);
+						const purpose = desc
+							? JSON.stringify(safe(desc)).replace(
+									/[<>&]/g,
+									(c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+								)
+							: "Describe the intended outcome.";
+						drafts.set(
+							northStarPath,
+							Buffer.from(
+								"# Proposed North Star\n\nSource description (review before adoption)\n\n    " +
+									purpose +
+									"\n\n## Preserve\n\nList required behaviors and boundaries.\n\n## May vary\n\nList permitted client or model differences.\n",
+							),
+						);
+					}
+				}
+				return { skill, client, model, adaptation, northStarPath, rationale };
+			},
+		);
+		const snapshots = compareTargets(
+			root,
+			planned,
+			undefined,
+			undefined,
+			drafts,
+		);
+		const entries = planned.map((p, i) => ({
+			...p,
+			reviewed: snapshots[i].current,
+		}));
+		drafts.set(manifest, Buffer.from(`${JSON.stringify(entries, null, 2)}\n`));
+		report = compareTargets(root, entries, undefined, undefined, drafts);
+	}
+	if (
+		!readLocal(root, workflow) &&
+		!readLocal(root, workflow.replace(".yml", ".yaml"))
+	)
+		drafts.set(workflow, Buffer.from(action()));
+	else warnings.push("Existing workflow preserved. Check that it runs drift.");
+	const files = [...drafts].map(([file, content]) => ({
+		file,
+		content: content.toString(),
+	}));
+	const digest = hashRecord("agent-profiles/maintain-init/v1", {
+		root,
+		files,
+		report: JSON.stringify(report),
+		warnings,
+	});
+	if (options.apply) {
+		if (options.expect !== digest)
+			throw new Error("Preview again and pass the matching --expect digest");
+		applyChanges(
+			root,
+			files.map(({ file, content }) => ({
+				file,
+				before: null,
+				after: Buffer.from(content),
+			})),
+			() => {
+				const actual = skillDrift(root);
+				if (JSON.stringify(actual) !== JSON.stringify(report))
+					throw new Error("Inputs changed during initialization");
+			},
+		);
+	} else if (options.expect !== undefined)
+		throw new Error("--expect requires --apply");
+	return { files, warnings, report, digest, applied: !!options.apply };
+}
+
+export function formatMaintenance(result: ReturnType<typeof maintainInit>) {
+	return [
+		result.applied ? "Applied." : "Preview only.",
+		...result.warnings.map(safe),
+		...result.files.map((f) => `Create ${f.file}\n${f.content}`),
+		result.report.length ? formatDrift(result.report) : "",
+		!result.files.length
+			? "Nothing to write."
+			: result.applied
+				? "Run agent-profiles drift to review changes."
+				: "Review the proposed files. Baselines record bytes, not adoption. Repeat with --apply --expect " +
+					result.digest,
+	].join("\n");
+}

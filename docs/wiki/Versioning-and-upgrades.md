@@ -1,6 +1,12 @@
 # Versioning and upgrades
 
-## 0.54.2 — Example videos (unreleased)
+## 0.55.0 — Maintainer initialization (unreleased)
+
+[Preview maintenance setup](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init`. Existing projects need no migration. Use 0.55.0 or later for drift reports that reference separate North Stars through `northStarPath`. Publish the pinned CLI before running generated workflows.
+
+## 0.54.2 — Example videos (published 2026-12-27)
+
+[Publication workflow](https://github.com/guisam/Agent-Profiles/actions/runs/52191805734) · Install with `npm install --save-dev --save-exact @guisam/agent-profiles@0.54.2`.
 
 The [two T3 Code demos](https://github.com/guisam/Agent-Profiles/wiki/Home#watch-the-demos)
 show shared skills and agent-specific versions. No upgrade or configuration change is required.
