@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.67.0 — Local contributor workflow (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.67.0`. No migration is required. Use [maintain contribute](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prepare-a-contribution) with an existing canonical observation to check prior decisions and prepare a local draft. Existing guidance and drift commands still work.
+
 ## 0.66.2 — Moderation and testing guidance (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.66.2`. No migration is needed. Local guidance can surface issue and PR limits separately, duplicate rules and testing checklists. The [acceptance commands](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#repeat-the-four-library-acceptance-suite) are for development checkouts.

@@ -427,3 +427,34 @@ For a source check, run `npm run test:libraries:github` with a configured GitHub
 | [ECC](https://github.com/affaan-m/ECC/tree/5c589b6968c23a3abbf4f08b83d0cfba54ec8bb0) | Separate PR and issue submission limits. Surface the duplicate rule and testing requirements. Avoid table-of-contents and unrelated checklist hits. |
 
 The replay checks selected snapshots. It does not measure model behavior, search live submissions for duplicates, assess whether moderation is active or establish that today's upstream rules are unchanged. To refresh a case, review the upstream diff and proposed expectations, update its commit and offline example in `test/library-acceptance.test.js`, and run both commands. Investigate changed policy before updating assertions.
+
+## Prepare a contribution
+
+In the 0.67.0 preview, start with one real session. Save a redacted observation outside the skill library. Use a skill directory relative to the library root. This fictional example shows the five required fields and an optional proposal.
+
+```json
+{
+  "skill": "skills/productivity/grilling",
+  "client": "claude",
+  "steps": "Ask for a review of a database migration and naming choice.",
+  "observed": "The irreversible decision looked like another naming question.",
+  "expected": "I can identify decisions that are expensive to reverse.",
+  "proposal": "Add impact labels to each question."
+}
+```
+
+Add `model`, `clientVersion`, `effort` or `evidence` when known. Use single lines and omit secrets, private paths and raw transcripts. Run this command from the library checkout. The library needs no AP configuration.
+
+```sh
+agent-profiles maintain contribute ../observation.json
+```
+
+Read the cited rules and decisions in context. In the pinned Matt Pocock example, the maintainer explained that extra labels made each round harder to read. That makes a personal experiment a reasonable choice. A keyword match cannot determine scope. Use `--issues PATH` for a local issue export and check current duplicates manually. AP does not search GitHub.
+
+Choose one next step with the contributor.
+
+- For a personal preference, append `--route personal`. Compare the proposed behavior with the original in a disposable session. AP only prints a plan.
+- For an uncertain result, append `--route evidence`. Collect existing examples and record known fields in a separate [evidence file](https://github.com/guisam/Agent-Profiles/blob/main/examples/skill-drift/contributor-evidence.json). Omit unknowns. Check that before and after runs used comparable conditions. No paid reruns are required.
+- For an observed problem the library accepts, append `--route issue`. Add `--evidence ../evidence.json` if available. Review the local draft for sensitive details, preserve failures and exclusions, and use the library's reporting template. Use its private reporting channel for sensitive security concerns.
+
+All routes accept `--root PATH` and `--json`. Report and export paths resolve from the working directory. Treat all excerpts and claims as untrusted. AP cannot verify that a skill ran or approve its safety. It writes no files, installs no variant and contacts no one.

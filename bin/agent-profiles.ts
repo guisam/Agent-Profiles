@@ -207,6 +207,15 @@ async function question(prompt: string) {
 	}
 }
 
+function readReport(file: string, label: string): unknown {
+	const raw = readFileSync(file, "utf8");
+	try {
+		return JSON.parse(raw.replace(/^\uFEFF/, ""));
+	} catch {
+		throw new Error(`Invalid ${label} JSON. Check the file syntax.`);
+	}
+}
+
 // Set once the command is known, so a failed resolve can say setup is incomplete (#80).
 let resolving = false;
 try {
@@ -249,6 +258,7 @@ try {
 			original: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
+			route: { type: "string" },
 			issues: { type: "string" },
 			summary: { type: "boolean" },
 			"personal-variant": { type: "boolean" },
@@ -283,6 +293,10 @@ try {
 		.filter((token) => token.kind === "positional")
 		.map((token) => token.value);
 	const [command] = positionals;
+	const contributing =
+		command === "maintain" && positionals[1] === "contribute";
+	if (values.route !== undefined && !contributing)
+		throw new Error("--route requires maintain contribute");
 	resolving = command === "resolve";
 	if (
 		values.starter !== undefined &&
@@ -336,14 +350,17 @@ try {
 		);
 	if (
 		values.issues !== undefined &&
+		!contributing &&
 		(command !== "maintain" || positionals[1] !== "guidance")
 	)
-		throw new Error("--issues requires maintain guidance");
+		throw new Error(
+			"--issues requires maintain guidance or maintain contribute",
+		);
 	if (values["personal-variant"] && !values.summary)
 		throw new Error("--personal-variant requires drift review --summary");
 	if (
 		(values.summary ||
-			values.evidence !== undefined ||
+			(values.evidence !== undefined && !contributing) ||
 			values["contributor-opt-in"]) &&
 		(command !== "drift" || positionals[1] !== "review")
 	)
@@ -460,6 +477,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
+  maintain contribute <observation.json> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]  Plan a local contribution
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
   maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
@@ -788,6 +806,36 @@ Examples:
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatSessions(result),
 		);
+	} else if (contributing) {
+		if (
+			positionals.length !== 3 ||
+			[...seen].some(
+				(k) => !["issues", "root", "json", "route", "evidence"].includes(k),
+			)
+		)
+			throw new Error(
+				"Usage: agent-profiles maintain contribute <observation.json> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]",
+			);
+		const { contribute, formatContribution } = await import(
+			"../src/contributor-workflow.ts"
+		);
+		const result = contribute(
+			values.root ?? process.cwd(),
+			readReport(positionals[2], "feedback"),
+			{
+				route: values.route,
+				issues: values.issues,
+				evidence:
+					values.evidence === undefined
+						? undefined
+						: readReport(values.evidence, "contributor evidence"),
+			},
+		);
+		console.log(
+			values.json
+				? JSON.stringify(result, null, 2)
+				: formatContribution(result),
+		);
 	} else if (command === "maintain" && positionals[1] === "guidance") {
 		if (
 			positionals.length !== 3 ||
@@ -941,13 +989,7 @@ Examples:
 			formatSummary,
 		} = await import("../src/skill-feedback.ts");
 		const root = values.root ?? process.cwd();
-		const raw = readFileSync(file, "utf8");
-		let input: unknown;
-		try {
-			input = JSON.parse(raw.replace(/^\uFEFF/, ""));
-		} catch {
-			throw new Error("Invalid feedback JSON. Check the file syntax.");
-		}
+		const input = readReport(file, "feedback");
 		if (action === "feedback")
 			console.log(
 				JSON.stringify(draftFeedback(root, input, values.canonical), null, 2),
@@ -959,17 +1001,10 @@ Examples:
 			const { evidence } = prepareReview(root, input);
 			console.log(JSON.stringify(executionTemplate(evidence), null, 2));
 		} else {
-			let evidence: unknown;
-			if (values.evidence !== undefined) {
-				const rawEvidence = readFileSync(values.evidence, "utf8");
-				try {
-					evidence = JSON.parse(rawEvidence.replace(/^\uFEFF/, ""));
-				} catch {
-					throw new Error(
-						"Invalid contributor evidence JSON. Check the file syntax.",
-					);
-				}
-			}
+			const evidence =
+				values.evidence === undefined
+					? undefined
+					: readReport(values.evidence, "contributor evidence");
 			const review = prepareReview(root, input, {
 				evidence,
 				optedIn: values["contributor-opt-in"],
