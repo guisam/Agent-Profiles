@@ -1,10 +1,16 @@
 # Versioning and upgrades
 
-## 0.55.1 — Skill specifications (unreleased)
+## 0.56.0 — Specification verification (unreleased)
+
+Use [maintain verify](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#verify-requirement-mappings) to check requirement IDs and local test mappings. No migration is required. To opt in, add the documented sections to the existing specification and review its drift report. After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.56.0`. Existing workflows are unchanged.
+
+## 0.55.1 — Skill specifications (published 2026-12-27)
+
+[Publication workflow](https://github.com/guisam/Agent-Profiles/actions/runs/52230058447) · Upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.55.1`.
 
 New setups use `SPECIFICATION.md`, `specificationPath` and `specification`. Update readers of drift and feedback JSON to use these names. [Review the three drift types](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#three-kinds-of-drift).
 
-Existing `NORTH_STAR.md`, `northStarPath`, `reviewed.northStar` and old feedback drafts remain readable. No automatic rewrite. To migrate, first upgrade the CLI and pinned workflow together once 0.55.1 is available. Rename the document and update every affected sidecar path in `skill-drift.json`. Use only one spelling per field. Run `agent-profiles drift --json`, review the path and fingerprint changes, then replace only accepted rows’ `reviewed` values with their non-null `current` objects. Regenerate feedback after a rename.
+Existing `NORTH_STAR.md`, `northStarPath`, `reviewed.northStar` and old feedback drafts remain readable. No automatic rewrite. To migrate, first upgrade the CLI and pinned workflow together to 0.55.1. Rename the document and update every affected sidecar path in `skill-drift.json`. Use only one spelling per field. Run `agent-profiles drift --json`, review the path and fingerprint changes, then replace only accepted rows’ `reviewed` values with their non-null `current` objects. Regenerate feedback after a rename.
 
 ## 0.55.0 — Maintainer initialization (published 2026-12-27)
 
