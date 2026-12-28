@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { executionTemplate } from "../src/contributor-evidence.ts";
 import {
 	draftFeedback,
 	formatReview,
@@ -161,4 +162,70 @@ test("adapted review identifies proposal and lockfile risks without copying cred
 	);
 	assert.match(JSON.stringify(security.findings), /integrity missing/);
 	assert.doesNotMatch(JSON.stringify(security), /test-value/);
+});
+
+test("execution evidence reports gaps and stays bound to the observed model, files and task", (t) => {
+	const { root, input } = pilot(t);
+	const file = join(root, "canonical/SPECIFICATION.md");
+	cpSync("examples/skill-verification/SPECIFICATION.md", file);
+	const observed = { ...input, model: "example-model" };
+	const draft = draftFeedback(root, observed);
+	const form = executionTemplate(prepareReview(root, draft).evidence);
+	assert.deepEqual(
+		form.execution.results.map((r) => r.id),
+		["TDD-001", "TDD-002"],
+	);
+	const first = {
+		...form.execution.results[0],
+		test: "tests/red-green.md",
+		outcome: "fail",
+		observation: "Production edit preceded first failure.",
+	};
+	const evidence = {
+		source: "Synthetic example",
+		environment: "Disposable checkout",
+		execution: {
+			...form.execution,
+			observedAt: "2026-12-01T09:00:00Z",
+			results: [first],
+		},
+	};
+	const report = prepareReview(root, draft, { evidence });
+	assert.equal(report.contributor.status, "contributor reported, unverified");
+	assert.deepEqual(report.requirementResults, [
+		{ id: "TDD-001", outcome: "fail", reported: true },
+		{ id: "TDD-002", outcome: "unknown", reported: false },
+	]);
+	assert.match(formatReview(report), /TDD-002 {2}unknown \(not reported\)/);
+	for (const [results, reason] of [
+		[[first, first], /Duplicate/],
+		[[{ ...first, id: "TDD-999" }], /Unknown execution/],
+		[[{ ...first, test: "other.md" }], /not mapped/],
+		[[{ ...first, outcome: "pass", observation: "" }], /Invalid contributor/],
+	])
+		assert.throws(
+			() =>
+				prepareReview(root, draft, {
+					evidence: {
+						...evidence,
+						execution: { ...evidence.execution, results },
+					},
+				}),
+			reason,
+		);
+	for (const change of [
+		{ model: "another-model" },
+		{ steps: "Different task" },
+	]) {
+		const changed = draftFeedback(root, { ...observed, ...change });
+		assert.throws(
+			() => prepareReview(root, changed, { evidence }),
+			/different feedback/,
+		);
+	}
+	appendFileSync(join(root, "clients/codex/SKILL.md"), "New guidance");
+	assert.throws(
+		() => prepareReview(root, draftFeedback(root, observed), { evidence }),
+		/different feedback/,
+	);
 });

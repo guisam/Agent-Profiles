@@ -89,6 +89,57 @@ With `--json`, inspect each affected row’s `requirementChanges`. Each entry co
 
 An empty list means no ID, rule text or mapping changed. Reordering entries still changes the file fingerprint. Review changes to purpose, acceptance criteria and other prose separately. An absent list means there was no ID comparison. Check `unavailable` for a missing or stale baseline and `requirementsUnavailable` for unstructured or invalid specifications. The default workflow has no baseline and continues to report file-level drift.
 
+## Record one execution against requirements
+
+**0.58.0 preview.** Use an existing redacted trace and the checkout matching the run. The maintainer can see which rule failed and which rules lack evidence. No model call, test execution or upload is involved. The command cannot establish what a model actually received or authenticate a claim.
+
+From the Agent Profiles development checkout, set `$root` to the skill repository. Keep the JSON files outside the tracked skill folders. Use Node 24 and PowerShell 7. This synthetic example assumes the Superpowers TDD mapping above, a completed structured specification and the manual procedure at `tests/red-green.md`.
+
+```powershell
+$root = '../agent-profiles-superpowers'
+$cli = 'bin/agent-profiles.ts'
+$work = New-Item -ItemType Directory (Join-Path $env:TEMP "ap-report-$(New-Guid)")
+@{
+  skill = 'packages/test-driven-development-upstream/7.0.2'
+  client = 'claude-code'
+  model = 'claude-opus-5-5'
+  steps = 'Synthetic trace review for a bug fix.'
+  observed = 'The production edit came first.'
+  expected = 'Demonstrate a failing test first.'
+} | ConvertTo-Json > "$work/observation.json"
+
+node $cli drift feedback "$work/observation.json" --root $root > "$work/feedback.json"
+node $cli drift evidence "$work/feedback.json" --root $root > "$work/run.json"
+```
+
+Include the actual model and, when available, clientVersion and effort in your observation. For an original skill with its own inline specification, add `--canonical` to the feedback command. Use ordinary feedback without execution evidence if you cannot identify the model or matching revision.
+
+Edit the generated run file. Keep its schema and feedback fingerprint. Fill in a redacted source, environment and the time the run occurred with a UTC offset. For each reported ID choose `pass`, `fail` or `unknown` and include one short observation. A test path is optional and must match a declared path for that ID. AP checks the declaration only. Remove entries with no observations. The following commands simulate a partial report.
+
+```powershell
+$run = Get-Content "$work/run.json" -Raw | ConvertFrom-Json
+$run.source = 'Synthetic example only'
+$run.environment = 'Disposable companion checkout'
+$run.execution.observedAt = '2026-12-01T09:00:00Z'
+$run.execution.results = @(
+  @{ id = 'TDD-001'; outcome = 'fail'; test = 'tests/red-green.md'
+     observation = 'Production edit at step 2, first test at step 3.' }
+)
+$run | ConvertTo-Json -Depth 8 > "$work/run.json"
+node $cli drift review "$work/feedback.json" --root $root --evidence "$work/run.json"
+```
+
+The reviewer sees the following summary alongside the existing security review.
+
+```text
+Contributor evidence: contributor reported, unverified
+Reported run: claude-code / claude-opus-5-5 / 2026-12-01T09:00:00Z
+  TDD-001  fail
+  TDD-002  unknown (not reported)
+```
+
+Use `--json` to inspect `requirementResults`. An explicit unknown has `reported: true`. An omitted ID has `reported: false`. One run cannot establish behavioral drift. Keep each original report with its feedback and revision. If a check fails because the checkout changed, recover the matching revision instead of rebinding an old observation to new files. Review redactions before sharing anything. The form contains a fingerprint, not a signature.
+
 ## Preview first
 
 Run the following command with Node 24. Replace `../my-skills` with the path to its root.

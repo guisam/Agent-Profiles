@@ -418,6 +418,7 @@ Commands:
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
+  drift evidence <feedback.json> [--root <directory>]  Draft a requirement-level execution report as JSON
   drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
   outdated    Check local pins, or use --upstream to compare GitHub skill sources (read-only)
   update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
@@ -785,11 +786,11 @@ Examples:
 		if (
 			!file ||
 			positionals.length !== 3 ||
-			(action !== "feedback" && action !== "review") ||
+			!["feedback", "review", "evidence"].includes(action) ||
 			values.baseline !== undefined
 		)
 			throw new Error(
-				"Usage: agent-profiles drift <feedback|review> <file.json> [--root <directory>] [--json]",
+				"Usage: agent-profiles drift <feedback|review|evidence> <file.json> [--root <directory>] [--json]",
 			);
 		const { draftFeedback, prepareReview, formatReview } = await import(
 			"../src/skill-feedback.ts"
@@ -806,7 +807,13 @@ Examples:
 			console.log(
 				JSON.stringify(draftFeedback(root, input, values.canonical), null, 2),
 			);
-		else {
+		else if (action === "evidence") {
+			const { executionTemplate } = await import(
+				"../src/contributor-evidence.ts"
+			);
+			const { evidence } = prepareReview(root, input);
+			console.log(JSON.stringify(executionTemplate(evidence), null, 2));
+		} else {
 			let evidence: unknown;
 			if (values.evidence !== undefined) {
 				const rawEvidence = readFileSync(values.evidence, "utf8");
