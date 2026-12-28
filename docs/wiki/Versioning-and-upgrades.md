@@ -1,14 +1,19 @@
 # Versioning and upgrades
 
-## 0.54.1 — Public preview documentation (unreleased)
+## 0.54.2 — Example videos (unreleased)
 
-[Read the announcement](https://github.com/guisam/Agent-Profiles/wiki/Public-preview)
-and follow the revised README for the published 0.54.0 CLI. This documentation
-revision requires no package upgrade or configuration migration.
+The [two T3 Code demos](https://github.com/guisam/Agent-Profiles/wiki/Home#watch-the-demos)
+show shared skills and agent-specific versions. No upgrade or configuration change is required.
+
+## 0.54.1 — Public preview documentation (published 2026-12-27)
+
+[Read the announcement](https://github.com/guisam/Agent-Profiles/wiki/Public-preview) · [Publication workflow](https://github.com/guisam/Agent-Profiles/actions/runs/52186361553)
+
+The revised README explains how to share a skill between Claude Code and Codex in T3 Code. Install with `npm install --save-dev --save-exact @guisam/agent-profiles@0.54.1`. The walkthrough uses 0.54.0, which has the same CLI behavior. Existing users need no configuration changes or upgrade.
 
 ## 0.54.0 — Prepare local skills (published 2026-12-27)
 
-Install `@guisam/agent-profiles@0.54.0`. Existing projects
+[Verified build](https://github.com/guisam/Agent-Profiles/actions/runs/52169171938) · Upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.54.0`. Existing projects
 need no migration. Review [the shorter grill-me walkthrough](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough)
 before using `library prepare`. Only pass `--starter` for a fresh init.
 Review the additional Claude permission rules when refreshing init.
@@ -20,14 +25,18 @@ Review the additional Claude permission rules when refreshing init.
 with published 0.53.1. This documentation patch requires no upgrade or
 configuration migration. Use the example only in a disposable project.
 
-## 0.53.1 — Release documentation (unreleased)
+## 0.53.1 — Published 2026-12-27
 
-After publication, upgrade to `@guisam/agent-profiles@0.53.1` for automatic
+[Read the release brief](https://github.com/guisam/Agent-Profiles/wiki/Release-0.53.1) · [Verified build](https://github.com/guisam/Agent-Profiles/actions/runs/52149253900)
+
+This npm release includes the changes since 0.31.0. Intermediate headings below record the status at the time of development.
+
+Upgrade to `@guisam/agent-profiles@0.53.1` for automatic
 routing and corrected UTF-8 documentation. No configuration migration is
 required for this patch. Existing fixed bindings continue to work.
 See the setup steps under 0.53.0 below.
 
-## 0.53.0 — Automatic skill routing (unreleased)
+## 0.53.0 — Automatic skill routing (included in 0.53.1)
 
 To opt in, preview
 `register <skill> --auto-route --agent codex:<model> --agent claude:<model>`,

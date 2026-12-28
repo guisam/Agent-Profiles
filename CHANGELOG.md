@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.54.1 — Public preview documentation (unreleased)
+## 0.54.2 — Example videos (unreleased)
+
+The [two T3 Code demos](https://github.com/guisam/Agent-Profiles/wiki/Home#watch-the-demos)
+show shared skills and agent-specific versions. No upgrade or configuration change is required.
+
+## 0.54.1 — Public preview documentation (published 2026-12-27)
 
 [Read the announcement](https://github.com/guisam/Agent-Profiles/wiki/Public-preview)
 and follow the revised README for the published 0.54.0 CLI. This documentation
