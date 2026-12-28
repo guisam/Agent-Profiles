@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { safePath } from "./files.ts";
 import { safe } from "./skill-preview.ts";
 
-function localFile(root: string, name: string) {
+function checkPath(name: string) {
 	if (
 		!name ||
 		name !== safe(name) ||
@@ -10,6 +10,9 @@ function localFile(root: string, name: string) {
 		name.split("/").some((p) => !p || p === ".." || p === ".")
 	)
 		throw new Error("Use a repository-relative path with forward slashes");
+}
+function localFile(root: string, name: string) {
+	checkPath(name);
 	const path = safePath(root, name);
 	const stat = lstatSync(path, { throwIfNoEntry: false });
 	if (!stat?.isFile() || !stat.size)
@@ -17,7 +20,7 @@ function localFile(root: string, name: string) {
 	return { path, stat };
 }
 
-type Requirement = { id: string; description: string; tests: string[] };
+export type Requirement = { id: string; description: string; tests: string[] };
 type Problem = { line?: number; message: string };
 
 export function verifySpecification(
@@ -25,12 +28,6 @@ export function verifySpecification(
 	file = "SPECIFICATION.md",
 ) {
 	const root = realpathSync(directory);
-	const errors: Problem[] = [];
-	const rules = new Map<string, Requirement>();
-	const links: { id: string; path: string; line: number }[] = [];
-	const sections = new Set<string>();
-	const content = new Set<string>();
-	let section = "";
 	let source: string;
 	let spec: ReturnType<typeof localFile>;
 	try {
@@ -53,6 +50,27 @@ export function verifySpecification(
 			complete: false,
 		};
 	}
+	return {
+		file,
+		...parseSpecification(source, (path) => {
+			const { stat } = localFile(root, path);
+			if (stat.dev === spec.stat.dev && stat.ino === spec.stat.ino)
+				throw new Error("A specification cannot test itself");
+		}),
+	};
+}
+
+// Drift uses only the captured specification bytes. Mapped tests may live outside the reviewed snapshot.
+export function parseSpecification(
+	source: string,
+	validateTest?: (path: string) => void,
+) {
+	const errors: Problem[] = [];
+	const rules = new Map<string, Requirement>();
+	const links: { id: string; path: string; line: number }[] = [];
+	const sections = new Set<string>();
+	const content = new Set<string>();
+	let section = "";
 	// This is an opt-in line format. Examples in code blocks must never become rules.
 	let fence = "";
 	let comment = false;
@@ -122,9 +140,8 @@ export function verifySpecification(
 			continue;
 		}
 		try {
-			const { stat } = localFile(root, path);
-			if (stat.dev === spec.stat.dev && stat.ino === spec.stat.ino)
-				throw new Error("A specification cannot test itself");
+			if (validateTest) validateTest(path);
+			else checkPath(path);
 			if (rule.tests.includes(path)) throw new Error("Duplicate mapping");
 			rule.tests.push(path);
 		} catch (e) {
@@ -137,7 +154,6 @@ export function verifySpecification(
 	const requirements = [...rules.values()];
 	const unmapped = requirements.filter((r) => !r.tests.length).map((r) => r.id);
 	return {
-		file,
 		requirements,
 		errors,
 		unmapped,

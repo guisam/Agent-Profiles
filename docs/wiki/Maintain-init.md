@@ -62,6 +62,33 @@ node bin/agent-profiles.ts maintain verify workflow/drift/packages/test-driven-d
 
 Remove the TDD-002 mapping to see it in `unmapped`. Refer to TDD-999 or a missing file to get a line-specific entry in `errors`. Exit status is 1 for errors or gaps and 0 for complete mappings. A broken reference still fails validation if another file maps the same requirement. Review the tests yourself to determine whether they establish the intended behavior.
 
+## Compare requirements across revisions
+
+**0.57.0 preview.** Use a trusted copy of the reviewed skill repository alongside the proposed changes. From the Agent Profiles development checkout, run the following command with Node 24.
+
+```sh
+node bin/agent-profiles.ts drift --root ../my-skills --baseline ../reviewed-skills
+```
+
+The baseline needs the original skill, model implementations and any separate specifications at the same paths. AP compares a row only when the baseline files and target match that row’s reviewed fingerprints. Keep the reviewed manifest under independent code review. A contributor who edits the approved fingerprints can change the comparison.
+
+For example, tighten TDD-001, retire TDD-002 together with its mapping, then add TDD-003 without a test. Both Opus and Sonnet share the specification, so both rows show these changes.
+
+```text
+  TDD-001 modified
+    Review tests: tests/red-green.md
+  TDD-002 removed
+    Former tests: tests/red-green.md
+  TDD-003 added
+    UNMAPPED
+```
+
+Keep the shared procedure while TDD-001 still uses it. Check whether it covers the revised rule and add a check for TDD-003. Run `maintain verify` on the current specification to validate file references. Drift compares the paths declared in each specification. It does not open those paths to check results or prove compliance.
+
+With `--json`, inspect each affected row’s `requirementChanges`. Each entry contains `id`, `status`, `previousTests`, `tests` and `unmapped`. A mapping-only change is `remapped`. A text edit with a mapping change is `modified` with both path lists. Changing an ID counts as removing one requirement and adding another.
+
+An empty list means no ID, rule text or mapping changed. Reordering entries still changes the file fingerprint. Review changes to purpose, acceptance criteria and other prose separately. An absent list means there was no ID comparison. Check `unavailable` for a missing or stale baseline and `requirementsUnavailable` for unstructured or invalid specifications. The default workflow has no baseline and continues to report file-level drift.
+
 ## Preview first
 
 Run the following command with Node 24. Replace `../my-skills` with the path to its root.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.57.0 — Requirement-level drift (unreleased)
+
+Run [drift with a reviewed baseline](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#compare-requirements-across-revisions) to see changed IDs and related tests per implementation. No migration or baseline reset is needed. Keep stable IDs in both revisions. After publication, install with `npm install --save-dev --save-exact @guisam/agent-profiles@0.57.0`.
+
 ## 0.56.0 — Specification verification (unreleased)
 
 Use [maintain verify](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#verify-requirement-mappings) to check requirement IDs and local test mappings. No migration is required. To opt in, add the documented sections to the existing specification and review its drift report. After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.56.0`. Existing workflows are unchanged.
