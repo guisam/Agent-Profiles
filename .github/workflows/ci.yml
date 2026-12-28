@@ -69,6 +69,8 @@ jobs:
         if: matrix.part == 'all' || matrix.part == 'package'
 
   macos:
+    # Reserve hosted Macs for main, tags and explicit manual runs.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: check (macos-26, 24)
     runs-on: macos-26
     steps:
