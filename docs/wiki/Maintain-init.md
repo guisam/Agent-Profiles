@@ -180,6 +180,29 @@ For example, remove TDD-002 from the map and run the check again. It reports a m
 
 Add `--json` to get the specification checks, implementation rows and issues. A nonzero exit means the author has work to do. A zero exit confirms structural completeness only. It cannot establish that a heading contains effective instructions, a native claim is true or a dependency is safe. Repeat after edits and request independent review.
 
+## Apply a maintainer policy before submission
+
+In the 0.62.0 development preview, add `.agent-profiles/policy.yaml` at the selected repository root. Choose one or both rules. The limits below are examples.
+
+```yaml
+version: 1
+rules:
+  max_skill_lines: {limit: 300, severity: warning}
+  require_explicit_rationale: error
+```
+
+Run from a Node 24 development checkout with your skill repository alongside it.
+
+```sh
+node bin/agent-profiles.ts maintain verify --root ../my-skills --implementation clients/codex
+```
+
+The line count includes front matter and blank lines. An explicit mapping needs a nonempty `rationale` in `IMPLEMENTATION.yaml` when that rule is enabled. Explain why the instruction is needed for this target. AP checks presence only. A warning lets verification pass if all other checks succeed. Errors, malformed policies and unknown rules return a nonzero exit. With `--json`, inspect `policy.findings`, `errors` and `complete`.
+
+For CI, run a trusted CLI and append `--policy /trusted/base/policy.yaml` using a separately obtained file from the reviewed base revision. This required file replaces local policy discovery. Relative overrides resolve from the working directory. Keep the workflow and file outside contributor control. Review policy changes separately.
+
+Only `maintain verify --implementation` applies these rules. A missing optional policy leaves existing behavior unchanged. No migration is needed. Verification runs no contributor scripts, assesses no behavior and cannot prevent a PR from being opened. Configure a required CI check for merge enforcement.
+
 ## Review an implementation against its specification
 
 **0.60.0 preview.** Ask your authoring agent to review its work before submitting a change. From the development checkout with Node 24, try the following command.

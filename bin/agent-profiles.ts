@@ -244,6 +244,7 @@ try {
 			sources: { type: "string" },
 			baseline: { type: "string" },
 			implementation: { type: "string" },
+			policy: { type: "string" },
 			history: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
@@ -298,6 +299,16 @@ try {
 	)
 		throw new Error(
 			"--implementation requires maintain verify or maintain review",
+		);
+	if (
+		values.policy !== undefined &&
+		(command !== "maintain" ||
+			positionals[1] !== "verify" ||
+			!values.implementation ||
+			!values.policy)
+	)
+		throw new Error(
+			"--policy requires maintain verify --implementation and a policy file",
 		);
 	if (
 		values.history !== undefined &&
@@ -429,7 +440,7 @@ Commands:
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
   maintain review [SPECIFICATION.md] --implementation <directory> [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
-  maintain verify [SPECIFICATION.md] [--implementation <directory>] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
+  maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
@@ -784,10 +795,12 @@ Examples:
 	} else if (command === "maintain" && positionals[1] === "verify") {
 		if (
 			positionals.length > 3 ||
-			[...seen].some((k) => !["root", "json", "implementation"].includes(k))
+			[...seen].some(
+				(k) => !["root", "json", "implementation", "policy"].includes(k),
+			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--implementation <directory>] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]",
 			);
 		const { verifySpecification, formatVerification } = await import(
 			"../src/skill-verification.ts"
@@ -798,7 +811,13 @@ Examples:
 			const { verifyImplementation, formatImplementation } = await import(
 				"../src/implementation-verification.ts"
 			);
-			const report = verifyImplementation(root, values.implementation, spec);
+			const report = verifyImplementation(
+				root,
+				values.implementation,
+				spec,
+				undefined,
+				{ policy: values.policy },
+			);
 			console.log(
 				values.json
 					? JSON.stringify(report, null, 2)
