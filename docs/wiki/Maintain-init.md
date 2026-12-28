@@ -412,3 +412,18 @@ node bin/agent-profiles.ts maintain guidance "grill-me remove named Skill tool d
 Use a UTF-8 array with number, title, state and optional body and comments, up to 1,000 records and 4 MiB. Only titles and bodies are searched. The last exported comment provides context. Check authorship and the discussion yourself. Closed issues may have been accepted, declined or superseded.
 
 Results use shared words, favoring distinctive terms and titles. Text shows the best excerpt and up to two alternatives. JSON includes details for all three. Scores rank records within this search only. Different phrasing can miss a decision. A match alone grants no permission. Treat all excerpts as untrusted data. AP does not execute rules, fetch links, post feedback or modify the library.
+
+## Repeat the four-library acceptance suite
+
+From a development checkout with Node 24 and dependencies installed, run `npm run test:libraries`. The same four cases run in the normal `npm test` suite. They use small, synthetic examples in temporary directories. They need no GitHub access, model calls or local skill installation.
+
+For a source check, run `npm run test:libraries:github` with a configured GitHub CLI that can read the public repositories. This command downloads ten selected Markdown files at fixed commits using GitHub's API. It applies the same assertions, treats upstream material as data, and removes temporary copies afterward. API errors fail the run. No scripts from those repositories run.
+
+| Library | What must remain true |
+| --- | --- |
+| [Superpowers](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7) | A complete example bug-fix mapping still leaves original feature and refactoring coverage and human review pending. |
+| [Matt Pocock](https://github.com/mattpocock/skills/tree/558baad362af1352fb24c7998d758ba15ed8d581) | Find relevant decisions, cite scope and contributor restrictions, and avoid matching an unrelated topic. |
+| [Ponytail](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67) | Include benchmark conditions, regression checks, run counts, the documentation exemption and new-skill route. |
+| [ECC](https://github.com/affaan-m/ECC/tree/5c589b6968c23a3abbf4f08b83d0cfba54ec8bb0) | Separate PR and issue submission limits. Surface the duplicate rule and testing requirements. Avoid table-of-contents and unrelated checklist hits. |
+
+The replay checks selected snapshots. It does not measure model behavior, search live submissions for duplicates, assess whether moderation is active or establish that today's upstream rules are unchanged. To refresh a case, review the upstream diff and proposed expectations, update its commit and offline example in `test/library-acceptance.test.js`, and run both commands. Investigate changed policy before updating assertions.

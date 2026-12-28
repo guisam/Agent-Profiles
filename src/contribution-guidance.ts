@@ -107,23 +107,70 @@ export function guidance(
 			size: tokens.size,
 		});
 	}
-	for (const file of policies) {
+	// Keep issue and PR thresholds separate. Never excerpt unrelated moderation rows.
+	const pr = /\b(?:prs?|pull requests?)\b/i.test(topic);
+	const issue = /\bissues?\b/i.test(topic);
+	const testing = /\b(?:testing|tests?|evidence|checklist)\b/i.test(topic);
+	const volume =
+		/\b(?:how many|limits?|caps?|burst|moderation|at once|volume)\b/i.test(
+			topic,
+		);
+	const extra = new Map<string, RegExp>();
+	const limits =
+		/^\s*\|\s*(?:burst allowance|severe burst|open[- ](?:issue|pr) cap|trusted contributors)\s*\|/i;
+	if (pr && volume) extra.set(".github/PR_MODERATION.md", limits);
+	if (issue && volume) extra.set(".github/ISSUE_MODERATION.md", limits);
+	if (testing && !issue)
+		extra.set(
+			".github/PULL_REQUEST_TEMPLATE.md",
+			/^\s*[-*]\s*\[.\].*\b(?:testing|tests?|tested)\b/i,
+		);
+	for (const file of [...extra.keys(), ...policies]) {
 		const path = safePath(root, file);
 		if (!lstatSync(path, { throwIfNoEntry: false })) continue;
 		sources.push(file);
 		const lines = policyLines(read(path, 131072));
+		const filter = extra.get(file);
+		if (filter) {
+			let inTests = false;
+			const entries = lines.flatMap((line, i) => {
+				if (/^#+ /.test(line))
+					inTests = /^#+ (?:testing|tests|verification)\b/i.test(line);
+				return (filter === limits || inTests) && filter.test(line)
+					? [{ file, line: i + 1, text: excerpt(line, 210) }]
+					: [];
+			});
+			rules.push(...entries.slice(0, 6));
+			if (!entries.length)
+				notices.push(`Inspect ${file} directly. No matching excerpts found.`);
+			continue;
+		}
+		if (volume && rules.some((r) => extra.get(r.file) === limits)) continue;
 		const selected = new Set<number>();
 		// Keep the applicability of a rule visible and give the closest heading priority.
 		const normalize = (w: string) =>
 			w.replace(/^documentation$/, "docs").replace(/s$/, "");
 		const topicWords = new Set([...terms].map(normalize));
-		const relevance = (line: string) =>
-			[...words(line)].filter((w) => topicWords.has(normalize(w))).length;
+		const relevance = (line: string) => {
+			const tokens = new Set(
+				[...words(line.replace(/`[^`]*`/g, " "))].map(normalize),
+			);
+			return [...tokens].filter((w) => topicWords.has(w)).length;
+		};
 		let heading = -1;
 		const sections = lines.map((line, index) => {
 			if (/^#{2,6}\s/.test(line)) heading = index;
 			return heading;
 		});
+		for (const [i, h] of sections.entries()) {
+			if (
+				h >= 0 &&
+				i !== h &&
+				(/^#+ +table of contents/i.test(lines[h]) ||
+					(!issue && /^#+ +issue submission/i.test(lines[h])))
+			)
+				lines[i] = "";
+		}
 
 		for (const cue of [
 			/pull requests?|collaborators? only|open an issue|submit.*issue/i,
@@ -135,6 +182,10 @@ export function guidance(
 			/(?:merge|require|must|need|show).*benchmark/i,
 			/(?:don't|do not|doesn't|does not|no) (?:need |require )?(?:a )?benchmark/i,
 			/link the issue|one change/i,
+			...(/\b(?:duplicates?|similar|overlap)\b/i.test(topic)
+				? [/\bduplicates?\b/i]
+				: []),
+			...(testing ? [/\btested with\b/i, /\btests? (?:pass|before)\b/i] : []),
 		]) {
 			const i = lines.findIndex((l) => cue.test(l) && !/^\s*#/.test(l));
 			if (i >= 0) selected.add(i);
@@ -144,7 +195,7 @@ export function guidance(
 			if (selected.size >= 14) break;
 			if (
 				/^\s*(?:[-*]|\d+[.)])\s+/.test(line) &&
-				/\b(?:baseline|runs?|regressions?|existing task|a task|break|per arm)\b/i.test(
+				/\b(?:baseline|runs per|regressions?|existing task|a task|break|per arm)\b/i.test(
 					line,
 				)
 			) {
@@ -163,6 +214,7 @@ export function guidance(
 		let best = -1,
 			overlap = 1;
 		for (const [index, line] of lines.entries()) {
+			if (/^\s*#/.test(line)) continue;
 			const score = relevance(line);
 			if (score > overlap) {
 				best = index;
@@ -170,6 +222,7 @@ export function guidance(
 			}
 		}
 		if (best >= 0) selected.add(best);
+		if (!selected.size && extra.size && rules.length) continue;
 		if (!selected.size) {
 			const i = lines.findIndex((l) => l.trim() && !/^\s*#/.test(l));
 			if (i >= 0) selected.add(i);
@@ -193,7 +246,9 @@ export function guidance(
 			if (/^\s*(?:[-*]|\d+[.)])\s+/.test(text)) {
 				for (
 					let j = i + 1;
-					j < lines.length && /^ {2,}\S/.test(lines[j]) && text.length < 210;
+					j < lines.length &&
+					/^ {2,}(?![-*]\s)\S/.test(lines[j]) &&
+					text.length < 210;
 					j++
 				)
 					text += ` ${lines[j].trim()}`;
