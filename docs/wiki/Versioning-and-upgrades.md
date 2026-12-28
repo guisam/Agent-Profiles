@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.64.0 — One-screen review (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.64.0`. Add [--summary](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-a-contribution-on-one-screen) to an existing drift review. No migration or new evidence format is required.
+
 ## 0.63.0 — Original skill comparison (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.63.0`. Preview `npx --no agent-profiles maintain author-skill`, repeat with `--apply` for unchanged copies and restart discovery. No migration is required. [Original skill comparison](Maintain-init.md#compare-a-candidate-with-the-original-skill) is optional.

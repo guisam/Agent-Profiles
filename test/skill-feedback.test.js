@@ -14,7 +14,9 @@ import { executionTemplate } from "../src/contributor-evidence.ts";
 import {
 	draftFeedback,
 	formatReview,
+	formatSummary,
 	prepareReview,
+	reviewSummary,
 } from "../src/skill-feedback.ts";
 
 function pilot(t) {
@@ -196,6 +198,8 @@ test("execution evidence reports gaps and stays bound to the observed model, fil
 		{ id: "TDD-001", outcome: "fail", reported: true },
 		{ id: "TDD-002", outcome: "unknown", reported: false },
 	]);
+	assert.match(reviewSummary(report).Failed, /TDD-001/);
+	assert.match(reviewSummary(report).Unknown, /TDD-002/);
 	assert.match(formatReview(report), /TDD-002 {2}unknown \(not reported\)/);
 	for (const [results, reason] of [
 		[[first, first], /Duplicate/],
@@ -227,5 +231,33 @@ test("execution evidence reports gaps and stays bound to the observed model, fil
 	assert.throws(
 		() => prepareReview(root, draftFeedback(root, observed), { evidence }),
 		/different feedback/,
+	);
+});
+
+test("summary keeps failures, exclusions and uncertainty visible without dumping review material", (t) => {
+	const { root, input } = pilot(t);
+	input.observed = "x".repeat(1800);
+	const draft = draftFeedback(root, input, true);
+	const empty = reviewSummary(prepareReview(root, draft));
+	assert.equal(empty.Before, "Not supplied");
+	assert.match(empty.Next, /evidence/);
+	const evidence = JSON.parse(
+		readFileSync(join(root, "contributor-evidence.json"), "utf8"),
+	);
+	evidence.baseline = {
+		revision: "rev",
+		attempts: 5,
+		excluded: 2,
+		failures: 1,
+	};
+	const summary = reviewSummary(prepareReview(root, draft, { evidence }));
+	assert.match(summary.Before, /1\/3 failed.*2 excluded/);
+	assert.match(summary.After, /2\/2 failed/);
+	assert.match(summary.Security, /pending/i);
+	const lines = formatSummary(summary).split("\n");
+	assert.ok(lines.length <= 22 && lines.every((line) => line.length <= 79));
+	assert.doesNotMatch(
+		lines.join("\n"),
+		/Would you be open|Strip secrets|xxx{100}/,
 	);
 });

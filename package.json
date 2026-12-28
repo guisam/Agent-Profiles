@@ -1,6 +1,6 @@
 {
 	"name": "@guisam/agent-profiles",
-	"version": "0.63.0",
+	"version": "0.64.0",
 	"description": "Repository-local instruction routing for coding agents",
 	"license": "Apache-2.0",
 	"repository": {

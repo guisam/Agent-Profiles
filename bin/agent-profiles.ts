@@ -249,6 +249,7 @@ try {
 			original: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
+			summary: { type: "boolean" },
 			"contributor-opt-in": { type: "boolean" },
 			store: { type: "string" },
 			source: { type: "string", multiple: true },
@@ -332,10 +333,16 @@ try {
 			"--query, --path and --source-revision require a library command",
 		);
 	if (
-		(values.evidence !== undefined || values["contributor-opt-in"]) &&
+		(values.summary ||
+			values.evidence !== undefined ||
+			values["contributor-opt-in"]) &&
 		(command !== "drift" || positionals[1] !== "review")
 	)
-		throw new Error("--evidence and --contributor-opt-in require drift review");
+		throw new Error(
+			values.summary
+				? "--summary requires drift review"
+				: "--evidence and --contributor-opt-in require drift review",
+		);
 	if (
 		values.canonical &&
 		(command !== "drift" || positionals[1] !== "feedback")
@@ -451,7 +458,7 @@ Commands:
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift evidence <feedback.json> [--root <directory>]  Draft a requirement-level execution report as JSON
-  drift review <feedback.json> [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
+  drift review <feedback.json> [--summary] [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
   outdated    Check local pins, or use --upstream to compare GitHub skill sources (read-only)
   update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
               to another version, or (configuration v3) to @namespace/name@version
@@ -897,9 +904,13 @@ Examples:
 			throw new Error(
 				"Usage: agent-profiles drift <feedback|review|evidence> <file.json> [--root <directory>] [--json]",
 			);
-		const { draftFeedback, prepareReview, formatReview } = await import(
-			"../src/skill-feedback.ts"
-		);
+		const {
+			draftFeedback,
+			prepareReview,
+			formatReview,
+			reviewSummary,
+			formatSummary,
+		} = await import("../src/skill-feedback.ts");
 		const root = values.root ?? process.cwd();
 		const raw = readFileSync(file, "utf8");
 		let input: unknown;
@@ -935,7 +946,15 @@ Examples:
 				optedIn: values["contributor-opt-in"],
 			});
 			console.log(
-				values.json ? JSON.stringify(review, null, 2) : formatReview(review),
+				values.json
+					? JSON.stringify(
+							values.summary ? reviewSummary(review) : review,
+							null,
+							2,
+						)
+					: values.summary
+						? formatSummary(reviewSummary(review))
+						: formatReview(review),
 			);
 		}
 	} else if (command === "drift") {
