@@ -151,3 +151,83 @@ test("drift inspects the full changed file without executing it", (t) => {
 		/executable or active content, instruction override \(line 102\)/,
 	);
 });
+test("compare requirements and declared tests by ID only against a reviewed baseline", (t) => {
+	const root = pilot(t),
+		baseline = pilot(t);
+	const spec = "canonical/SPECIFICATION.md";
+	const document = (rules, tests) =>
+		[
+			"## Purpose",
+			"Catch regressions.",
+			"## Required behavior",
+			...rules,
+			"## Acceptance criteria",
+			"Provide a trace.",
+			"## Tests",
+			...tests,
+			"",
+		].join("\n");
+	const rules = [
+		"- TDD-001: Observe red.",
+		"- TDD-002: Observe green.",
+		"- TDD-003: Review.",
+	];
+	const tests = [
+		"- TDD-001: red.md",
+		"- TDD-002: green.md",
+		"- TDD-003: review.md",
+		"- TDD-001: trace.md",
+	];
+	writeFileSync(join(baseline, spec), document(rules, tests));
+	const rows = skillDrift(baseline).map(
+		({ skill, client, adaptation, model, current, rationale }) => ({
+			rationale,
+			skill,
+			client,
+			adaptation,
+			model,
+			reviewed: current,
+		}),
+	);
+	writeFileSync(join(root, "skill-drift.json"), JSON.stringify(rows));
+	writeFileSync(
+		join(root, spec),
+		document([...rules].reverse(), [...tests].reverse()),
+	);
+	const reordered = skillDrift(root, baseline);
+	assert.deepEqual(reordered[0].requirementChanges, []);
+	assert.deepEqual(reordered[0].reasons, ["specification changed"]);
+	writeFileSync(
+		join(root, spec),
+		document(
+			["- TDD-001: Observe expected failure.", rules[2], "- TDD-004: Repeat."],
+			[tests[0]],
+		),
+	);
+	assert.equal(skillDrift(root)[0].requirementChanges, undefined);
+	const report = skillDrift(root, baseline);
+	for (const row of report) {
+		assert.deepEqual(
+			row.requirementChanges.map((c) => [c.id, c.status, c.unmapped]),
+			[
+				["TDD-001", "modified", false],
+				["TDD-002", "removed", false],
+				["TDD-003", "remapped", true],
+				["TDD-004", "added", true],
+			],
+		);
+	}
+	assert.match(formatDrift(report), /Former tests: green.md/);
+	assert.match(formatDrift(report), /Review tests: red.md/);
+	assert.match(formatDrift(report), /TDD-004 added\s+UNMAPPED/);
+	const valid = readFileSync(join(root, spec));
+	writeFileSync(join(root, spec), document([...rules, rules[0]], tests));
+	const ambiguous = skillDrift(root, baseline)[0];
+	assert.equal(ambiguous.requirementChanges, undefined);
+	assert.match(ambiguous.requirementsUnavailable, /structured/);
+	writeFileSync(join(root, spec), valid);
+	appendFileSync(join(baseline, spec), "stale");
+	const stale = skillDrift(root, baseline)[0];
+	assert.equal(stale.requirementChanges, undefined);
+	assert.match(stale.unavailable, /does not match/);
+});

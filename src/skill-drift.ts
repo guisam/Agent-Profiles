@@ -5,6 +5,7 @@ import { text, unifiedDiff } from "./content-diff.ts";
 import { readLocal } from "./files.ts";
 import { hashRecord, hashTree, readSkillTree } from "./packages.ts";
 import { securitySignals } from "./skill-security.ts";
+import { parseSpecification, type Requirement } from "./skill-verification.ts";
 
 const fields = ["canonical", "specification", "adaptation", "target"] as const;
 type Fingerprints = Record<(typeof fields)[number], string | null>;
@@ -26,7 +27,16 @@ type Change = {
 	diff?: string;
 	note?: string;
 };
+type RequirementChange = {
+	id: string;
+	status: "added" | "removed" | "modified" | "remapped";
+	unmapped: boolean;
+	previousTests: string[];
+	tests: string[];
+};
 type Row = Target & {
+	requirementChanges?: RequirementChange[];
+	requirementsUnavailable?: string;
 	current: Review | null;
 	reasons: string[];
 	rationale?: Rationale;
@@ -92,12 +102,68 @@ function excerpt(
 	};
 }
 
+function requirementDiff(
+	target: Target,
+	previous: Map<string, Buffer>,
+	current: Map<string, Buffer>,
+) {
+	function get(files: Map<string, Buffer>) {
+		return target.specificationPath
+			? files.get(target.specificationPath)
+			: (files.get(`${target.skill}/SPECIFICATION.md`) ??
+					files.get(`${target.skill}/NORTH_STAR.md`));
+	}
+	const before = get(previous),
+		after = get(current);
+	if ((!before && !after) || (after && before?.equals(after))) return {};
+	function read(bytes: Buffer | undefined) {
+		if (!bytes) return new Map<string, Requirement>();
+		const source = bytes.length <= 1024 * 1024 ? text(bytes) : null;
+		if (!source) return;
+		const parsed = parseSpecification(source);
+		if (parsed.errors.length) return;
+		return new Map(parsed.requirements.map((r) => [r.id, r]));
+	}
+	const old = read(before),
+		next = read(after);
+	if (!old || !next)
+		return {
+			requirementsUnavailable:
+				"Expected structured specifications on both sides. Check maintain verify and the file diff.",
+		};
+	const requirementChanges: RequirementChange[] = [];
+	for (const id of [...new Set([...old.keys(), ...next.keys()])].sort()) {
+		const a = old.get(id),
+			b = next.get(id);
+		const previousTests = a?.tests.sort() ?? [],
+			tests = b?.tests.sort() ?? [];
+		let status: RequirementChange["status"];
+		if (!a) status = "added";
+		else if (!b) status = "removed";
+		else if (a.description !== b.description) status = "modified";
+		else if (JSON.stringify(previousTests) !== JSON.stringify(tests))
+			status = "remapped";
+		else continue;
+		requirementChanges.push({
+			id,
+			status,
+			previousTests,
+			tests,
+			unmapped: !!b && tests.length === 0,
+		});
+	}
+	return { requirementChanges };
+}
+
 function details(
 	root: string | undefined,
 	target: Target,
 	reviewed: Review,
 	files: Map<string, Buffer>,
-): Pick<Row, "changes" | "unavailable"> {
+): Pick<
+	Row,
+	"changes" | "unavailable" | "requirementChanges" | "requirementsUnavailable"
+> {
 	let previous: Map<string, Buffer> | undefined;
 	let unavailable: string | undefined;
 	if (root) {
@@ -111,7 +177,8 @@ function details(
 			unavailable = "baseline missing or unreadable";
 		}
 	} else
-		unavailable = "pass --baseline with the reviewed directory for excerpts";
+		unavailable =
+			"pass --baseline with the reviewed directory for excerpts and requirement comparisons";
 	const old = previous ? index(previous) : reviewed.files;
 	if (!old) return { changes: [], unavailable };
 	const next = index(files);
@@ -132,7 +199,11 @@ function details(
 			...(previous ? excerpt(previous.get(name), files.get(name)) : {}),
 		});
 	}
-	return { changes, unavailable };
+	return {
+		changes,
+		unavailable,
+		...(previous ? requirementDiff(target, previous, files) : {}),
+	};
 }
 
 function directory(value: unknown): asserts value is string {
@@ -413,6 +484,27 @@ export function formatDrift(rows: Row[]) {
 			lines.push(
 				"  Security review required before adoption. Signals cover current changed files only. Inspect removals and external dependencies separately.",
 			);
+		if (r.requirementsUnavailable)
+			lines.push(
+				`  Requirement comparison unavailable: ${r.requirementsUnavailable}`,
+			);
+		if (r.requirementChanges?.length === 0)
+			lines.push(
+				"  No ID, rule text or test mapping changes. Review other specification edits.",
+			);
+		for (const change of r.requirementChanges ?? []) {
+			const { id, status, previousTests, tests } = change;
+			const retained = new Set(tests);
+			const lost = previousTests.filter((t) => !retained.has(t));
+			lines.push(`  ${id} ${status}`);
+			if (lost.length) lines.push(`    Former tests: ${safe(lost.join(", "))}`);
+			if (status !== "removed")
+				lines.push(
+					tests.length
+						? `    Review tests: ${safe(tests.join(", "))}`
+						: "    UNMAPPED",
+				);
+		}
 		if (r.previousRationale) {
 			lines.push(
 				"  Previously reviewed:",

@@ -99,6 +99,8 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 In the 0.56.0 preview, run `node bin/agent-profiles.ts maintain verify --root examples/skill-verification` from this checkout to find requirements without mapped tests. The [TDD example](examples/skill-verification/SPECIFICATION.md) maps two stable IDs to a [manual review](examples/skill-verification/tests/red-green.md). The command checks references without running the tests.
 
+In the 0.57.0 preview, [compare requirements across revisions](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#compare-requirements-across-revisions) with `drift --baseline` to see which rules changed and which tests to review for each model.
+
 Start with the [skill drift example](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-drift).
 Record the skill’s purpose, why an adaptation exists and what evidence
 supports it. When the original changes, compare the affected files and
