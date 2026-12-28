@@ -5,7 +5,7 @@ description: Author or revise a model-specific SKILL.md and IMPLEMENTATION.yaml 
 
 # Author a skill implementation
 
-Work in the requested skill repository. Use its trusted Agent Profiles CLI (0.62.0 or later) on Node 24. In the commands below replace `agent-profiles` with the available trusted CLI, for example `npx --no agent-profiles` for a local installation. Never install dependencies or execute repository scripts just to review a skill.
+Work in the requested skill repository. Use its trusted Agent Profiles CLI (0.63.0 or later) on Node 24. In the commands below replace `agent-profiles` with the available trusted CLI, for example `npx --no agent-profiles` for a local installation. Never install dependencies or execute repository scripts just to review a skill.
 
 ## Establish the target
 
@@ -59,6 +59,10 @@ Inspect the exit status, `complete`, structural errors and `policy.findings`. Ch
 ```sh
 agent-profiles maintain review SPEC --implementation DIR --json
 ```
+
+For an adaptation, append `--original "canonical/SKILL.md"` to every review, substituting the actual repository-relative path of the agreed source revision. Never guess a baseline, use the candidate itself or fetch one. If it is unavailable, report that original coverage is unresolved. New skills without a predecessor can skip comparison.
+
+Compare the original triggers, tasks, exceptions and safeguards with the specification, including behavior without an ID. Then compare the candidate with both. Report preserved, narrowed, lost and added behavior with file and line citations. Trace costs to their source. Check for test procedures turned into routine obligations. Explain user impact and suggest a check or decision for each difference. Leave unclear intent to the maintainer. Do not silently broaden the candidate or rewrite the specification.
 
 Add `--history PATH` to review only for relevant redacted JSON records with id, defect, preserve and source. Inspect output even on a nonzero exit. Fix candidate mapping errors and rerun. If inputs are unreadable or the CLI is unavailable, identify the blocker and distinguish manual assessment from executed checks.
 

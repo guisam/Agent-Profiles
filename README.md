@@ -95,6 +95,8 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 ## For skill maintainers
 
+In the 0.63.0 preview, [compare an adaptation with the original skill](docs/wiki/Maintain-init.md#compare-a-candidate-with-the-original-skill) to review omitted tasks and unexpected new work.
+
 In the 0.62.1 preview, [configure pre-submission checks](docs/wiki/Maintain-init.md#apply-a-maintainer-policy-before-submission) for skill length and the rationale behind explicit instructions. Choose which findings block verification.
 
 In the 0.61.0 preview, [install the optional authoring skill](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#author-and-revise-a-skill-with-one-prompt) and ask your agent to draft, verify and revise a candidate in one session.
