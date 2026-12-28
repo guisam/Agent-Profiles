@@ -243,6 +243,7 @@ try {
 			external: { type: "boolean", default: false },
 			sources: { type: "string" },
 			baseline: { type: "string" },
+			implementation: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
 			"contributor-opt-in": { type: "boolean" },
@@ -290,6 +291,11 @@ try {
 		throw new Error("--auto-route requires register");
 	if (values["invoke-skill"] && command !== "mcp")
 		throw new Error("--invoke-skill requires mcp");
+	if (
+		values.implementation !== undefined &&
+		(command !== "maintain" || positionals[1] !== "verify")
+	)
+		throw new Error("--implementation requires maintain verify");
 	if (values.upstream && (command !== "outdated" || values.check))
 		throw new Error("Use --upstream only with outdated, without --check");
 	if (
@@ -414,7 +420,7 @@ Commands:
               --destination <absolute-new-child> [--protect-root <absolute-path> ...]
   source      Manage machine-local public GitHub sources and search cached metadata
   library     Search public GitHub sources, preview skills and manage the local store
-  maintain verify [SPECIFICATION.md] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
+  maintain verify [SPECIFICATION.md] [--implementation <directory>] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
@@ -742,24 +748,33 @@ Examples:
 	} else if (command === "maintain" && positionals[1] === "verify") {
 		if (
 			positionals.length > 3 ||
-			[...seen].some((k) => !["root", "json"].includes(k))
+			[...seen].some((k) => !["root", "json", "implementation"].includes(k))
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--implementation <directory>] [--root <directory>] [--json]",
 			);
 		const { verifySpecification, formatVerification } = await import(
 			"../src/skill-verification.ts"
 		);
-		const result = verifySpecification(
-			values.root ?? process.cwd(),
-			positionals[2],
-		);
-		console.log(
-			values.json
-				? JSON.stringify(result, null, 2)
-				: formatVerification(result),
-		);
-		if (!result.complete) process.exitCode = 1;
+		const root = values.root ?? process.cwd();
+		const spec = verifySpecification(root, positionals[2]);
+		if (values.implementation !== undefined) {
+			const { verifyImplementation, formatImplementation } = await import(
+				"../src/implementation-verification.ts"
+			);
+			const report = verifyImplementation(root, values.implementation, spec);
+			console.log(
+				values.json
+					? JSON.stringify(report, null, 2)
+					: formatImplementation(report),
+			);
+			if (!report.complete) process.exitCode = 1;
+		} else {
+			console.log(
+				values.json ? JSON.stringify(spec, null, 2) : formatVerification(spec),
+			);
+			if (!spec.complete) process.exitCode = 1;
+		}
 	} else if (command === "maintain") {
 		if (
 			positionals[1] !== "init" ||

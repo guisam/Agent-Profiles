@@ -103,6 +103,8 @@ In the 0.57.0 preview, [compare requirements across revisions](https://github.co
 
 In the 0.58.0 preview, [record a redacted execution](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#record-one-execution-against-requirements) with `drift evidence`. Review reported outcomes per requirement, including gaps, without paying for a rerun.
 
+In the 0.59.0 preview, [check an implementation before submission](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#check-an-implementation-before-submission). Try `node bin/agent-profiles.ts maintain verify --root examples/skill-verification --implementation clients/codex` to check the [example mappings](examples/skill-verification/clients/codex/IMPLEMENTATION.yaml). Review the actual behavior separately.
+
 Start with the [skill drift example](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-drift).
 Record the skill’s purpose, why an adaptation exists and what evidence
 supports it. When the original changes, compare the affected files and

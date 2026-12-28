@@ -11,7 +11,7 @@ function checkPath(name: string) {
 	)
 		throw new Error("Use a repository-relative path with forward slashes");
 }
-function localFile(root: string, name: string) {
+export function localFile(root: string, name: string) {
 	checkPath(name);
 	const path = safePath(root, name);
 	const stat = lstatSync(path, { throwIfNoEntry: false });
