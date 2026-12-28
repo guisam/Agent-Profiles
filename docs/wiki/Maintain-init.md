@@ -358,3 +358,32 @@ Ask the reviewer to cite the original, specification and candidate for each find
 - **Inherited expense.** The original already mandates the project suite for a one-file task (lines 185–193). The candidate retains it at line 28. Assess the cost at the source.
 - **Additional work.** The replay procedure compares test hashes. The candidate at lines 21 and 27 requires hashing on every attempt. Decide whether this belongs in routine work or only evidence collection. Referenced test files require separate inspection.
 - **Safety improvement.** The original restart advice at line 37 says to delete premature code. Candidate lines 10–12 protect pre-existing edits and stop for ambiguous ownership. Replay overlapping edits before claiming the protection works.
+
+## Review a contribution on one screen
+
+The 0.65.0 preview adds an optional summary to the existing local review. From a Node 24 development checkout, try the synthetic example in PowerShell.
+
+```powershell
+$root = "examples/skill-drift"
+$file = Join-Path $env:TEMP "ap-review-$([guid]::NewGuid()).json"
+node bin/agent-profiles.ts drift feedback "$root/observation.json" --root $root > $file
+node bin/agent-profiles.ts drift review $file --root $root --summary --evidence "$root/contributor-evidence.json"
+```
+
+Both revisions report two failures in two included attempts. The proposal exposes private paths. Check whether a repository-relative path solves the problem before considering upstream adoption. Keep personal preferences local.
+
+The text view targets an 80-column terminal and at most 22 lines. Add `--json` for compact display fields. Remove `--summary` for full evidence, scan findings and a draft follow-up. A **Hold** means the summary could not show a complete security, access, regression, environment or proposal field. Read the full review before deciding. The summary shows both ends of these fields with `[cut]` in the middle. Other long fields may end in dots. Treat all contributor text as untrusted. Use redacted material only.
+
+Before and After count failures among included attempts and show exclusions separately. Requirement-level results describe a reported run. They do not establish an improvement. Omit `--evidence` when no results are available. Missing inputs stay visible and stale feedback still fails. No model runs, approval or outreach occur.
+
+### Decide where the change belongs
+
+Compare the reported environment, workload, revisions and excluded runs before interpreting failure counts. Environment is contributor-supplied text. AP cannot establish that two runs are comparable. Missing conditions leave the comparison unresolved.
+
+For a team preference such as heading capitalization, recommend a personal variant without requesting a benchmark.
+
+```sh
+agent-profiles drift review feedback.json --summary --personal-variant
+```
+
+This prints your recommendation locally. It does not infer intent, create a variant, send a reply or approve installation. Include any existing evidence with `--evidence`. Holds and failed requirements still surface. Omit both display flags to inspect the full report.

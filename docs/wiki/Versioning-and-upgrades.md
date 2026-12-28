@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.65.0 — Review risks, run conditions and personal variants (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.65.0`. No input migration is needed. [The short review](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#decide-where-the-change-belongs) now shows the environment and combines scope and status. Prefer the full review JSON for automation. Use `--personal-variant` with `--summary` for a local recommendation.
+
+## 0.64.0 — One-screen review (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.64.0`. Add [--summary](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-a-contribution-on-one-screen) to an existing drift review. No migration or new evidence format is required.
+
 ## 0.63.0 — Original skill comparison (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.63.0`. Preview `npx --no agent-profiles maintain author-skill`, repeat with `--apply` for unchanged copies and restart discovery. No migration is required. [Original skill comparison](Maintain-init.md#compare-a-candidate-with-the-original-skill) is optional.
