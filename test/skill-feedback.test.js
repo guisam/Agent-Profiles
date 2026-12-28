@@ -261,3 +261,40 @@ test("summary keeps failures, exclusions and uncertainty visible without dumping
 		/Would you be open|Strip secrets|xxx{100}/,
 	);
 });
+
+test("summary exposes changed conditions and holds truncated risk disclosures even for personal variants", (t) => {
+	const { root, input } = pilot(t);
+	const draft = draftFeedback(root, input);
+	const evidence = JSON.parse(
+		readFileSync(join(root, "contributor-evidence.json"), "utf8"),
+	);
+	const summary = (extra = {}, personal = false) =>
+		reviewSummary(
+			prepareReview(root, draft, { evidence: { ...evidence, ...extra } }),
+			personal,
+		);
+	const changed = summary({
+		environment:
+			"Baseline was Codex on five large repos. Candidate was Claude on five tiny repos with no duplicate paths.",
+	});
+	assert.notEqual(changed.Environment, summary().Environment);
+	assert.match(changed.Environment, /Claude.*no duplicate paths/);
+	const local = reviewSummary(prepareReview(root, draft), true);
+	assert.match(local.Decision, /personal variant/i);
+	assert.doesNotMatch(local.Next, /evidence|benchmark/i);
+	for (const key of ["accessChanges", "regressions", "environment"]) {
+		const risk = summary(
+			{
+				[key]: `${"routine details ".repeat(24)}A third party receives private paths.`,
+			},
+			true,
+		);
+		assert.match(risk.Next, /Hold/);
+		const text = formatSummary(risk);
+		assert.match(text, /private paths/);
+		assert.ok(
+			text.split("\n").length <= 22 &&
+				text.split("\n").every((l) => l.length <= 79),
+		);
+	}
+});

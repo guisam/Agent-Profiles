@@ -361,7 +361,7 @@ Ask the reviewer to cite the original, specification and candidate for each find
 
 ## Review a contribution on one screen
 
-The 0.64.0 preview adds an optional summary to the existing local review. From a Node 24 development checkout, try the synthetic example in PowerShell.
+The 0.65.0 preview adds an optional summary to the existing local review. From a Node 24 development checkout, try the synthetic example in PowerShell.
 
 ```powershell
 $root = "examples/skill-drift"
@@ -372,6 +372,18 @@ node bin/agent-profiles.ts drift review $file --root $root --summary --evidence 
 
 Both revisions report two failures in two included attempts. The proposal exposes private paths. Check whether a repository-relative path solves the problem before considering upstream adoption. Keep personal preferences local.
 
-The text view targets an 80-column terminal and at most 22 lines. Add `--json` for compact display fields. Remove `--summary` for full evidence, scan findings and a draft follow-up. The summary clips long text with dots. Treat all contributor text as untrusted. Use redacted material only.
+The text view targets an 80-column terminal and at most 22 lines. Add `--json` for compact display fields. Remove `--summary` for full evidence, scan findings and a draft follow-up. A **Hold** means the summary could not show a complete security, access, regression, environment or proposal field. Read the full review before deciding. The summary shows both ends of these fields with `[cut]` in the middle. Other long fields may end in dots. Treat all contributor text as untrusted. Use redacted material only.
 
 Before and After count failures among included attempts and show exclusions separately. Requirement-level results describe a reported run. They do not establish an improvement. Omit `--evidence` when no results are available. Missing inputs stay visible and stale feedback still fails. No model runs, approval or outreach occur.
+
+### Decide where the change belongs
+
+Compare the reported environment, workload, revisions and excluded runs before interpreting failure counts. Environment is contributor-supplied text. AP cannot establish that two runs are comparable. Missing conditions leave the comparison unresolved.
+
+For a team preference such as heading capitalization, recommend a personal variant without requesting a benchmark.
+
+```sh
+agent-profiles drift review feedback.json --summary --personal-variant
+```
+
+This prints your recommendation locally. It does not infer intent, create a variant, send a reply or approve installation. Include any existing evidence with `--evidence`. Holds and failed requirements still surface. Omit both display flags to inspect the full report.

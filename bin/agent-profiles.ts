@@ -250,6 +250,7 @@ try {
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
 			summary: { type: "boolean" },
+			"personal-variant": { type: "boolean" },
 			"contributor-opt-in": { type: "boolean" },
 			store: { type: "string" },
 			source: { type: "string", multiple: true },
@@ -332,6 +333,8 @@ try {
 		throw new Error(
 			"--query, --path and --source-revision require a library command",
 		);
+	if (values["personal-variant"] && !values.summary)
+		throw new Error("--personal-variant requires drift review --summary");
 	if (
 		(values.summary ||
 			values.evidence !== undefined ||
@@ -458,7 +461,7 @@ Commands:
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift evidence <feedback.json> [--root <directory>]  Draft a requirement-level execution report as JSON
-  drift review <feedback.json> [--summary] [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
+  drift review <feedback.json> [--summary [--personal-variant]] [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
   outdated    Check local pins, or use --upstream to compare GitHub skill sources (read-only)
   update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
               to another version, or (configuration v3) to @namespace/name@version
@@ -945,17 +948,17 @@ Examples:
 				evidence,
 				optedIn: values["contributor-opt-in"],
 			});
-			console.log(
-				values.json
-					? JSON.stringify(
-							values.summary ? reviewSummary(review) : review,
-							null,
-							2,
-						)
-					: values.summary
-						? formatSummary(reviewSummary(review))
-						: formatReview(review),
-			);
+			if (values.summary) {
+				const summary = reviewSummary(review, values["personal-variant"]);
+				console.log(
+					values.json
+						? JSON.stringify(summary, null, 2)
+						: formatSummary(summary),
+				);
+			} else
+				console.log(
+					values.json ? JSON.stringify(review, null, 2) : formatReview(review),
+				);
 		}
 	} else if (command === "drift") {
 		if (positionals.length !== 1)

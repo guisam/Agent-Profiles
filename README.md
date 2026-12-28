@@ -95,7 +95,7 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 ## For skill maintainers
 
-In the 0.64.0 preview, [review a contribution on one screen](docs/wiki/Maintain-init.md#review-a-contribution-on-one-screen) with `drift review feedback.json --summary`. Check reported outcomes, regressions and missing evidence before opening the full report.
+In the 0.65.0 preview, [review a contribution on one screen](docs/wiki/Maintain-init.md#review-a-contribution-on-one-screen) with `drift review feedback.json --summary`. Inspect access changes and run conditions first. Add `--personal-variant` to recommend keeping a preference local.
 
 In the 0.63.0 preview, [compare an adaptation with the original skill](docs/wiki/Maintain-init.md#compare-a-candidate-with-the-original-skill) to review omitted tasks and unexpected new work.
 

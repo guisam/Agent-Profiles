@@ -246,7 +246,10 @@ function brief(value: string, budget = 66) {
 	return fit(clean, budget) === clean ? clean : `${fit(clean, budget - 3)}...`;
 }
 
-export function reviewSummary(review: ReturnType<typeof prepareReview>) {
+export function reviewSummary(
+	review: ReturnType<typeof prepareReview>,
+	personalVariant = false,
+) {
 	const {
 		evidence,
 		contributor,
@@ -280,31 +283,81 @@ export function reviewSummary(review: ReturnType<typeof prepareReview>) {
 	if (!evidence.specification) missing.unshift("specification");
 	if (c.execution && (!c.baseline || !c.candidate))
 		missing.unshift("paired results");
-	const next = !evidence.specification
-		? "Clarify intended behavior with the maintainer."
-		: results?.some((r) => r.outcome === "fail")
-			? "Investigate failed requirements before adoption."
-			: c.candidate?.failures
-				? "Inspect candidate failures and regressions."
-				: !c.baseline ||
-						!c.candidate ||
-						results?.some((r) => r.outcome === "unknown")
-					? "Seek existing evidence for gaps before deciding."
-					: "Verify revisions, comparability and regressions.";
+	// Reserve one line per field, then spend remaining lines on risks first.
+	let spare = results ? 1 : 4;
+	let clipped: string | undefined;
+	function field(value: string, label?: string) {
+		const clean = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim();
+		const first = fit(clean, 66);
+		if (first === clean) return clean;
+		const width = spare > 0 ? 132 : 66;
+		if (spare > 0) spare--;
+		if (fit(clean, width) === clean) return clean;
+		if (!label) return brief(clean, width);
+		clipped ??= label;
+		// A disclosure can be at either end. Never infer safety from a partial field.
+		const tailWidth = width === 132 ? 66 : 36;
+		const head = fit(clean, width - 13 - tailWidth);
+		const tail = [...fit([...clean].reverse().join(""), tailWidth)]
+			.reverse()
+			.join("");
+		return `${head.replace(/\s+\S{0,10}$/u, "")} ...[cut]... ${tail.replace(/^\S{0,10}\s+/u, "")}`;
+	}
+	const access = field(c.accessChanges ?? none, "access");
+	const regressions = field(c.regressions ?? none, "regressions");
+	const securityLine = field(
+		`Pending | ${
+			flags
+				.filter((f) => f !== "instruction or intent")
+				.map((f) =>
+					f === "dependency or package metadata" ? "package metadata" : f,
+				)
+				.join(", ") || "Inspect full scan and provenance."
+		}`,
+		"security",
+	);
+	const environment = field(
+		c.environment ?? "Unknown. Comparability unresolved.",
+		"environment",
+	);
+	const proposal = field(o.proposal ?? none, "proposal");
+	const observed = field(o.observed);
+	function nextStep() {
+		if (clipped)
+			return `Hold | Read full ${clipped} and any other cut fields first.`;
+		if (results?.some((r) => r.outcome === "fail"))
+			return "Investigate failed requirements before adoption.";
+		if (personalVariant)
+			return "Keep local. Review safety before use. No upstream PR needed.";
+		if (!evidence.specification)
+			return "Clarify intended behavior with the maintainer.";
+		if (results?.some((r) => r.outcome === "unknown"))
+			return "Seek existing evidence for unknown requirements.";
+		if (!c.baseline || !c.candidate)
+			return "Preference? Keep local. Defect? Request existing evidence.";
+		if (!c.environment)
+			return "Hold comparison until run conditions are known.";
+		if (c.baseline.excluded || c.candidate.excluded)
+			return "Check excluded runs and match workloads before comparing.";
+		if (c.candidate.failures)
+			return "Inspect candidate failures and regressions.";
+
+		return "Verify comparable models, workloads and revision identities.";
+	}
 	return {
-		Status: "Unverified reports. Human review required.",
+		Status: `Unverified | ${"directory" in evidence.binding ? brief(`Adaptation ${evidence.binding.directory}`, 50) : "Original skill"}`,
 		Target: [
 			brief(o.skill, 22),
 			brief(o.client, 14),
 			brief(o.model ?? "model unknown", 22),
 		].join(" / "),
-		Scope:
-			"directory" in evidence.binding
-				? brief(`Adaptation | ${evidence.binding.directory}`)
-				: "Original skill",
-		Observed: brief(o.observed, 130),
-		Expected: brief(o.expected, results ? 66 : 130),
-		Proposal: brief(o.proposal ?? none),
+		Security: securityLine,
+		Access: access,
+		Regressions: regressions,
+		Observed: observed,
+		Expected: field(o.expected),
+		Proposal: proposal,
+		Environment: environment,
 		Source: brief(c.source ?? o.evidence ?? none),
 		Before: comparison(c.baseline),
 		After: comparison(c.candidate),
@@ -318,8 +371,6 @@ export function reviewSummary(review: ReturnType<typeof prepareReview>) {
 		Preserve: brief(
 			rationale?.preserve ?? "Check the original for lost behavior.",
 		),
-		Regressions: brief(c.regressions ?? none, results ? 66 : 130),
-		Access: brief(c.accessChanges ?? none, results ? 66 : 130),
 		Cost: brief(c.cost ?? none),
 		Missing: brief(
 			contributor.status === "not supplied"
@@ -329,12 +380,11 @@ export function reviewSummary(review: ReturnType<typeof prepareReview>) {
 				: missing.join(", ") ||
 						"No missing form fields. Check claims independently.",
 		),
-		Security: brief(
-			`Pending review | ${flags.filter((f) => f !== "instruction or intent").join(", ") || "Inspect full scan and provenance."}`,
-		),
-		Next: next,
-		Decision: "Shared defect for upstream, or keep as a personal variant?",
-		Details: "Remove --summary for the full review and security findings.",
+		Next: nextStep(),
+		Decision: personalVariant
+			? "Recommend a personal variant. No shared change requested."
+			: "Review upstream | Request evidence | Personal variant | Decline",
+		Details: "Full review: omit --summary and --personal-variant.",
 	};
 }
 
@@ -345,7 +395,11 @@ export function formatSummary(summary: ReturnType<typeof reviewSummary>) {
 			const first = fit(value, 66);
 			if (first === value) return prefix + value;
 			const space = first.lastIndexOf(" ");
-			const split = space > first.length / 2 ? space : first.length;
+			const split =
+				space > 0 &&
+				fit(value.slice(space).trim(), 66) === value.slice(space).trim()
+					? space
+					: first.length;
 			return `${prefix + first.slice(0, split)}\n${" ".repeat(13)}${brief(value.slice(split))}`;
 		})
 		.join("\n");
