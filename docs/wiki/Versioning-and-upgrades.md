@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.65.1 — macOS CI scheduling (unreleased)
+
+Routine pull requests run Linux, Windows and cache-disabled tests without allocating a macOS runner. Pushes to main and tags still run macOS tests and package validation on Node 24. For a Mac-specific change, use Actions → CI → Run workflow and select the branch. This is a repository CI change. No installation or configuration migration is needed.
+
 ## 0.65.0 — Review risks, run conditions and personal variants (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.65.0`. No input migration is needed. [The short review](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#decide-where-the-change-belongs) now shows the environment and combines scope and status. Prefer the full review JSON for automation. Use `--personal-variant` with `--summary` for a local recommendation.
