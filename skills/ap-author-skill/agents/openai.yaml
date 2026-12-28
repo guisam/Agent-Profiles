@@ -1,4 +1,4 @@
 interface:
   display_name: "AP Skill Author"
   short_description: "Author and review a model-specific skill"
-  default_prompt: "Use $ap-author-skill to implement my skill specification for the selected client and model, verify it and revise it before submission."
+  default_prompt: "Use $ap-author-skill to implement my skill specification for the selected client and model, check maintainer policy, verify it and revise it before submission."

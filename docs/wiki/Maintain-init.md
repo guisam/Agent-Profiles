@@ -182,7 +182,7 @@ Add `--json` to get the specification checks, implementation rows and issues. A 
 
 ## Apply a maintainer policy before submission
 
-In the 0.62.0 development preview, add `.agent-profiles/policy.yaml` at the selected repository root. Choose one or both rules. The limits below are examples.
+In the 0.62.1 development preview, add `.agent-profiles/policy.yaml` at the selected repository root. Choose one or both rules. The limits below are examples.
 
 ```yaml
 version: 1
@@ -200,6 +200,12 @@ node bin/agent-profiles.ts maintain verify --root ../my-skills --implementation 
 The line count includes front matter and blank lines. An explicit mapping needs a nonempty `rationale` in `IMPLEMENTATION.yaml` when that rule is enabled. Explain why the instruction is needed for this target. AP checks presence only. A warning lets verification pass if all other checks succeed. Errors, malformed policies and unknown rules return a nonzero exit. With `--json`, inspect `policy.findings`, `errors` and `complete`.
 
 For CI, run a trusted CLI and append `--policy /trusted/base/policy.yaml` using a separately obtained file from the reviewed base revision. This required file replaces local policy discovery. Relative overrides resolve from the working directory. Keep the workflow and file outside contributor control. Review policy changes separately.
+
+Refresh unchanged copies with `maintain author-skill` and then `maintain author-skill --apply` after reviewing the preview. Start a fresh session and try the following prompt.
+
+> Use ap-author-skill to revise clients/codex against SPECIFICATION.md. Apply our maintainer policy, preserve safeguards, and report remaining warnings and evidence gaps. Leave submission to me.
+
+The skill checks policy during verification and repeats that check after edits. Supply a trusted absolute policy path in your request if the CI policy differs. Semantic review cannot clear a failed policy check.
 
 Only `maintain verify --implementation` applies these rules. A missing optional policy leaves existing behavior unchanged. No migration is needed. Verification runs no contributor scripts, assesses no behavior and cannot prevent a PR from being opened. Configure a required CI check for merge enforcement.
 
