@@ -3,12 +3,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type FileChange, readLocal } from "./files.ts";
 
-const ownershipFile = ".agent-profiles/status-skill.json";
-// Installation surfaces only; this does not add resolver-native binding scopes.
-const directories: Record<string, string> = {
-	claude: ".claude/skills/ap-status",
-	codex: ".agents/skills/ap-status",
-};
 const members = ["SKILL.md", "agents/openai.yaml"];
 const digest = (bytes: Buffer) =>
 	createHash("sha256").update(bytes).digest("hex");
@@ -19,6 +13,23 @@ export function statusSkillChanges(
 	packageRoot: string,
 	hosts: string[] | null,
 ): FileChange[] {
+	return bundledSkillChanges(root, packageRoot, hosts, "ap-status");
+}
+
+export function bundledSkillChanges(
+	root: string,
+	packageRoot: string,
+	hosts: string[] | null,
+	id: "ap-status" | "ap-author-skill",
+): FileChange[] {
+	const ownershipFile =
+		id === "ap-status"
+			? ".agent-profiles/status-skill.json"
+			: ".agent-profiles/author-skill.json";
+	const directories: Record<string, string> = {
+		claude: `.claude/skills/${id}`,
+		codex: `.agents/skills/${id}`,
+	};
 	const beforeOwnership = readLocal(root, ownershipFile);
 	const owned: Record<string, string> = beforeOwnership
 		? JSON.parse(beforeOwnership.toString("utf8"))
@@ -59,12 +70,10 @@ export function statusSkillChanges(
 		for (const member of members) {
 			const file = `${directory}/${member}`;
 			const before = readLocal(root, file);
-			const after = readFileSync(
-				path.join(packageRoot, "skills/ap-status", member),
-			);
+			const after = readFileSync(path.join(packageRoot, "skills", id, member));
 			if (before && (!owned[file] || digest(before) !== owned[file]))
 				throw new Error(
-					`${file}: ap-status already exists or was edited; move it aside before init (nothing overwritten)`,
+					`${file}: ${id} already exists or was edited; move it aside before installation (nothing overwritten)`,
 				);
 			if (!before?.equals(after)) changes.push({ file, before, after });
 			owned[file] = digest(after);

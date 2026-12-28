@@ -95,6 +95,10 @@ by `grill-me`. A picker suggestion alone doesn’t establish delivery.
 
 ## For skill maintainers
 
+In the 0.61.0 preview, [install the optional authoring skill](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#author-and-revise-a-skill-with-one-prompt) and ask your agent to draft, verify and revise a candidate in one session.
+
+> Use ap-author-skill to revise clients/codex against SPECIFICATION.md. Check each requirement, fix gaps and show me what still needs independent review.
+
 [Set up skill maintenance](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) with `maintain init`. Write one specification for the outcome every agent must achieve. Review changes to that specification separately from changes to each model’s implementation. Use tests or user reports to check behavior.
 
 In the 0.56.0 preview, run `node bin/agent-profiles.ts maintain verify --root examples/skill-verification` from this checkout to find requirements without mapped tests. The [TDD example](examples/skill-verification/SPECIFICATION.md) maps two stable IDs to a [manual review](examples/skill-verification/tests/red-green.md). The command checks references without running the tests.

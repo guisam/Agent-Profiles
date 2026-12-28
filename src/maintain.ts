@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 
+import { fileURLToPath } from "node:url";
 import { applyChanges, errorCode, readLocal, safePath } from "./files.ts";
 import { hashRecord } from "./packages.ts";
 import {
@@ -9,6 +10,7 @@ import {
 	type Target,
 } from "./skill-drift.ts";
 import { safe } from "./skill-preview.ts";
+import { bundledSkillChanges } from "./status-skill.ts";
 
 const manifest = "skill-drift.json";
 const workflow = ".github/workflows/skill-drift.yml";
@@ -19,12 +21,54 @@ type Options = {
 	expect?: string;
 };
 
-function action() {
+function packageFile() {
 	const pkg = ["../package.json", "../../package.json"]
 		.map((p) => new URL(p, import.meta.url))
 		.find((u) => existsSync(u));
 	if (!pkg) throw new Error("Missing Agent Profiles package");
-	const { version } = JSON.parse(readFileSync(pkg, "utf8"));
+	return pkg;
+}
+
+export function authorSkill(
+	directory: string,
+	remove: boolean,
+	apply: boolean,
+) {
+	const root = realpathSync(directory);
+	if (
+		!remove &&
+		existsSync(safePath(root, ".gemini/skills/ap-author-skill/SKILL.md"))
+	)
+		throw new Error(
+			"Conflicting project Gemini registration for ap-author-skill",
+		);
+	if (
+		!remove &&
+		existsSync(
+			safePath(root, ".agent-profiles/skills/ap-author-skill/SKILL.md"),
+		)
+	)
+		throw new Error(
+			"Conflicting project Agent Profiles skill for ap-author-skill",
+		);
+	const changes = bundledSkillChanges(
+		root,
+		fileURLToPath(new URL(".", packageFile())),
+		remove ? null : ["claude", "codex"],
+		"ap-author-skill",
+	);
+	if (apply) applyChanges(root, changes);
+	return {
+		applied: apply,
+		files: changes.map((c) => ({
+			file: c.file,
+			action: c.after === null ? "Remove" : c.before ? "Update" : "Create",
+		})),
+	};
+}
+
+function action() {
+	const { version } = JSON.parse(readFileSync(packageFile(), "utf8"));
 	if (!/^\d+\.\d+\.\d+$/.test(version))
 		throw new Error("Expected a release version");
 	return `name: Skill drift

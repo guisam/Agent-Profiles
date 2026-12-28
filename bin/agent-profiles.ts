@@ -430,6 +430,7 @@ Commands:
   library     Search public GitHub sources, preview skills and manage the local store
   maintain review [SPECIFICATION.md] --implementation <directory> [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory>] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
+  maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
@@ -810,6 +811,32 @@ Examples:
 			);
 			if (!spec.complete) process.exitCode = 1;
 		}
+	} else if (command === "maintain" && positionals[1] === "author-skill") {
+		if (
+			positionals.length > 3 ||
+			(positionals.length === 3 && positionals[2] !== "remove") ||
+			[...seen].some((k) => !["root", "apply", "json"].includes(k))
+		)
+			throw new Error(
+				"Usage: agent-profiles maintain author-skill [remove] [--root <directory>] [--apply] [--json]",
+			);
+		const { authorSkill } = await import("../src/maintain.ts");
+		const result = authorSkill(
+			values.root ?? process.cwd(),
+			positionals[2] === "remove",
+			!!values.apply,
+		);
+		console.log(
+			values.json
+				? JSON.stringify(result, null, 2)
+				: [
+						result.applied
+							? "Applied."
+							: "Preview only. Repeat with --apply to write changes.",
+						...result.files.map((f) => `${f.action} ${f.file}`),
+						...(!result.files.length ? ["No changes."] : []),
+					].join("\n"),
+		);
 	} else if (command === "maintain") {
 		if (
 			positionals[1] !== "init" ||

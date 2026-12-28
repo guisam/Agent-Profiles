@@ -222,6 +222,33 @@ The packet includes full specification and skill text, author rationale, mapping
 
 With `--json`, inspect `structural`, `security` and `untrusted.requirements`. A successful exit only means the structural checks succeeded. Assessments start pending. Readable inputs with mapping gaps still produce a packet and exit 1. Resolve unreadable inputs or invalid history before retrying. Regenerate after edits and seek independent review.
 
+## Author and revise a skill with one prompt
+
+**0.61.0 preview.** The optional `ap-author-skill` guides your existing agent through drafting an implementation, checking mappings, assessing meaning and revising the candidate. It does not start another model. Your session still uses tokens.
+
+Use Node 24 from the Agent Profiles development checkout. Replace the example root with the repository where you author skills. Preview the project files first.
+
+```sh
+node bin/agent-profiles.ts maintain author-skill --root ../my-skills
+node bin/agent-profiles.ts maintain author-skill --root ../my-skills --apply
+```
+
+After publication, use the installed `agent-profiles` command in place of `node bin/agent-profiles.ts`. Make a trusted CLI available in your authoring session. For a development checkout, tell the agent the absolute path to the CLI. Ordinary project initialization does not install this skill.
+
+The command writes the skill and its UI metadata under `.claude/skills/ap-author-skill` for Claude Code and `.agents/skills/ap-author-skill` for Codex and Gemini. Keep `.agent-profiles/author-skill.json` with the copies so updates can recognize unchanged files. Refresh skill discovery or start a fresh session in the target repository. If a picker does not show the skill, ask your agent to read the installed SKILL.md directly.
+
+### Try a candidate revision
+
+Use a disposable copy of `examples/skill-verification` as the project root for this example. Its model and evidence are fictional.
+
+> Use ap-author-skill to revise clients/codex for example-model against SPECIFICATION.md. Consider history.json. Keep the candidate concise. Verify it, review every rule and correct any gaps you can. Show me the evidence still needed and the security review scope. Leave submission to me.
+
+The example’s model-native claim lacks real execution evidence. An author can add an explicit instruction to rerun the unchanged test after the fix and update TDD-002 to cite that section. Check that the author preserved the original assertion, left the specification intact and distinguished textual support from runtime evidence. Independent approval remains separate.
+
+### Update or remove
+
+Repeat the installation commands after an upgrade. Inspect any ownership conflict before proceeding. To remove both managed copies, preview `maintain author-skill remove` and repeat with `--apply` against the same root. Edited files survive removal. No user-wide settings or model registrations are required.
+
 ## Preview first
 
 Run the following command with Node 24. Replace `../my-skills` with the path to its root.
