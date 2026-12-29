@@ -64,6 +64,7 @@ function assess(row: Row, limits: Rules) {
 	const categories = new Set<keyof Rules>();
 	const unknown: string[] = [];
 	const holds: string[] = [];
+	const existing: string[] = [];
 	if (!row.current) unknown.push("Current files unavailable");
 	if (!row.reviewed) unknown.push("No reviewed revision");
 	if (!row.current?.specification) unknown.push("Missing specification");
@@ -78,9 +79,19 @@ function assess(row: Row, limits: Rules) {
 			...change.securitySignals,
 			...(change.previousSignals ?? []),
 		]);
-		for (const signal of signals)
+		for (const signal of change.existingSignals ?? [])
+			existing.push(`${change.path} — ${signal}`);
+		for (const signal of change.securitySignals)
 			if (signal !== "instruction or intent")
-				holds.push(`${change.path} — ${signal}`);
+				holds.push(
+					`${change.path} — ${change.status === "removed" ? "removed" : row.unavailable || change.status === "unknown" ? "unverified" : "current change"}: ${signal}`,
+				);
+		for (const signal of change.previousSignals ?? [])
+			if (
+				signal !== "instruction or intent" &&
+				!change.securitySignals.includes(signal)
+			)
+				holds.push(`${change.path} — previous: ${signal}`);
 		if (change.status === "unknown")
 			unknown.push("File comparison unavailable");
 		if (
@@ -120,6 +131,7 @@ function assess(row: Row, limits: Rules) {
 		categories: [...categories],
 		unknown: [...new Set(unknown)],
 		holds,
+		existing,
 		reasons: row.reasons,
 		rationale: row.rationale,
 		previousRationale: row.previousRationale,
@@ -164,13 +176,14 @@ export function triageDrift(
 						moderator:
 							routes.size === 1 ? routes.values().next().value : undefined,
 					};
-		if (!ticket) retire.push(key);
+
 		findings.push({
 			key,
 			level,
 			ticket,
 			files: [...new Set(variants.flatMap((v) => v.files))],
 			holds: [...new Set(variants.flatMap((v) => v.holds))],
+			existing: [...new Set(variants.flatMap((v) => v.existing))],
 			variants,
 		});
 	}
@@ -199,13 +212,25 @@ export function formatTriage(report: ReturnType<typeof triageDrift>) {
 		);
 		for (const file of group.files) lines.push(`  ${safe(file)}`);
 		for (const hold of group.holds) lines.push(`  Hold: ${safe(hold)}`);
+		for (const signal of group.existing)
+			lines.push(`  Existing signal (unchanged line): ${safe(signal)}`);
 		for (const v of group.variants) {
 			lines.push(
 				safe(
 					`  ${v.client} ${v.model ?? "*"} (${v.adaptation}) [${v.level}] ${v.reasons.join(", ")}`,
 				),
 			);
-			if (v.rationale)
+			if (v.reasons.includes("rationale changed")) {
+				for (const [label, r] of [
+					["Reviewed", v.previousRationale],
+					["Proposed", v.rationale],
+				] as const)
+					lines.push(
+						safe(
+							`    ${label}: ${r ? `Why: ${r.why} Preserve: ${r.preserve} Evidence: ${r.evidence ?? "missing"}` : "none recorded"}`,
+						),
+					);
+			} else if (v.rationale)
 				lines.push(
 					safe(
 						`    Why: ${v.rationale.why} Preserve: ${v.rationale.preserve} Evidence: ${v.rationale.evidence ?? "unknown"}`,
@@ -219,7 +244,7 @@ export function formatTriage(report: ReturnType<typeof triageDrift>) {
 	}
 	if (report.retire.length)
 		lines.push(
-			`Retire if open: ${report.retire.length > 5 ? `${report.retire.length} keys (see --json)` : report.retire.join(", ")}`,
+			`No drift in tracked variants — check before retiring: ${report.retire.length > 5 ? `${report.retire.length} keys (see --json)` : report.retire.join(", ")}`,
 		);
 	return lines.join("\n");
 }

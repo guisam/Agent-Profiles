@@ -23,6 +23,7 @@ type Review = Fingerprints & { files?: Index; rationale?: Rationale | null };
 type Change = {
 	securitySignals: string[];
 	previousSignals?: string[];
+	existingSignals?: string[];
 	path: string;
 	status: "added" | "removed" | "changed" | "unknown";
 	diff?: string;
@@ -195,12 +196,24 @@ function details(
 			: !Object.hasOwn(old, name)
 				? "added"
 				: "changed";
+		const existingSignals: string[] = [];
 		changes.push({
 			path: name,
 			status,
-			securitySignals: securitySignals(name, files.get(name)),
+			securitySignals: securitySignals(
+				name,
+				files.get(name),
+				triage
+					? { other: previous?.get(name), existing: existingSignals }
+					: undefined,
+			),
+			...(existingSignals.length ? { existingSignals } : {}),
 			...(triage && previous?.has(name)
-				? { previousSignals: securitySignals(name, previous.get(name)) }
+				? {
+						previousSignals: securitySignals(name, previous.get(name), {
+							other: files.get(name),
+						}),
+					}
 				: {}),
 			...(previous ? excerpt(previous.get(name), files.get(name)) : {}),
 		});
@@ -441,7 +454,7 @@ export function compareTargets(
 					changes.changes.push({
 						path: name,
 						status: "unknown",
-						securitySignals: securitySignals(name, bytes),
+						securitySignals: securitySignals(name, bytes, {}),
 					});
 			}
 			return {

@@ -653,15 +653,17 @@ Keep the generated filenames and headers intact. AP reads dated decisions in the
 
 ## Prioritize drift across variants
 
-Available in the 0.78.0 source preview. With Node 24, run this from the AP checkout. Replace the two paths with your current library and a separate copy of the files at the reviewed revision.
+Available in the 0.78.1 source preview. With Node 24, run this from the AP checkout. Replace the two paths with your current library and a separate copy of the files at the reviewed revision.
 
 ```sh
 node bin/agent-profiles.ts drift triage --root ./library --baseline ./reviewed
 ```
 
-After 0.78.0 is published, upgrade with `npm install @guisam/agent-profiles@0.78.0` and run `npx --no agent-profiles drift triage --baseline ../reviewed` from the library. Existing mappings still work. No configuration migration is required.
+After 0.78.1 is published, upgrade with `npm install @guisam/agent-profiles@0.78.1` and run `npx --no agent-profiles drift triage --baseline ../reviewed` from the library. Existing mappings still work. No configuration migration is required.
 
-Read holds first. For example, adding a tool to a shared original can put two model variants on hold together. Check the listed files with `drift --baseline ../reviewed`, follow the evidence references and verify the affected requirements before adopting the change. AP scans both sides of changed files when the baseline matches. A pre-existing signal can trigger a hold, and a clean scan cannot prove safety or behavior.
+Read holds first. For example, adding a tool to a shared original can put two model variants on hold together. Check the listed files with `drift --baseline ../reviewed`, follow the evidence references and verify the affected requirements before adopting the change. AP scans both sides of changed files when the baseline matches. With a matching baseline, a Bash example on an unchanged leading or trailing line appears separately from a new Bash instruction. Signals inside the edited region can still trigger a hold, including unchanged lines between separate edits. Without matching files, treat signal origins as unverified. The standard drift report still scans whole files.
+
+Compare the reviewed and proposed rationale together, especially when a reference disappeared. Inspect the full diff before deciding. The preview uses English wording patterns to flag possible changes to safeguards, including instructions in documentation. It can miss paraphrases and flag harmless examples. It cannot prove safety or behavior.
 
 Optionally pass `--policy ./triage.json` from a trusted location. Entries under skills use the original directory in skill-drift.json. This example routes Codex reviews and raises the bar for specification changes in one skill.
 
@@ -678,10 +680,10 @@ Optionally pass `--policy ./triage.json` from a trusted location. Entries under 
 }
 ```
 
-- **info** suggests no ticket. By default only README.md and CHANGELOG.md edits without security signals or missing inputs qualify.
+- **info** suggests no ticket. By default only README.md and CHANGELOG.md edits without detected instructions, security changes or missing inputs qualify.
 - **review** requests an inspection. Implementation and specification changes always require at least review. Missing evidence references and unavailable file comparisons appear as unknown and prevent an informational result. Evidence links are claims and are never fetched.
 - **hold** recommends pausing adoption. Security signals beyond the generic instruction marker, removed or unmapped requirements, missing specifications and incomplete revision pairs force a hold regardless of policy.
 
 The highest level wins. A moderator is suggested only when every affected variant routes to the same person. Otherwise the maintainer handles the group. Nothing is posted, assigned, approved or blocked automatically.
 
-Use `--json` to compare reviewed and current fingerprints and see the files for each variant. Match the stable drift key within this library to an existing ticket. Replace its findings on each run, including any independent edits to the same original. Check the retire list against open tickets before closing resolved items. Removing a mapping entirely removes it from the preview, so check deletions separately.
+Use `--json` to compare reviewed and current fingerprints and see the files for each variant. Match the stable drift key within this library to an existing ticket. Replace its findings on each run, including any independent edits to the same original. Only skills with no remaining drift across tracked variants appear in the retire list. Keep existing tickets open when the only remaining change is informational. If the original is restored but one variant now waives a required test in its changelog, keep the same ticket and narrow its scope to that variant. Check the retire list against open tickets before closing resolved items. Removing a mapping entirely removes it from the preview, so check deletions separately.
