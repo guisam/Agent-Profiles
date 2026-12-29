@@ -30,11 +30,11 @@ T3 Code is the interface. Each agent discovers its own native entry. AP’s proj
 2. Use the shorter path after step 2. Review the dependency, warnings and fingerprints before applying. Continue at step 5 for disposable signing, locking, registration and the two project MCP connections. Keep the private key outside your project.
 3. In a fresh Claude Code thread and a fresh Codex thread in T3, try the invocation below. Gemini CLI uses a separate fixed binding in this walkthrough.
 
-**Ask your agent to plan setup**
+### Ask your coding agent
 
 > Read the installed grill-me walkthrough. Check my prerequisites and show me the pinned source, the files to review for both skills and where the library, project settings and native entries would live. Stop before installing, signing or changing anything.
 
-**Invoke after setup**
+### Invoke after setup
 
 > Use `$grill-me` through the apinvoke MCP resolve tool. Help me choose Saturday or Sunday for our book club. Both work equally well. Ask one question and give your recommendation. No research or delegation.
 
