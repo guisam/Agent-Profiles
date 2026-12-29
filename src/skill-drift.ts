@@ -22,8 +22,9 @@ type Index = Record<string, string>;
 type Review = Fingerprints & { files?: Index; rationale?: Rationale | null };
 type Change = {
 	securitySignals: string[];
+	previousSignals?: string[];
 	path: string;
-	status: "added" | "removed" | "changed";
+	status: "added" | "removed" | "changed" | "unknown";
 	diff?: string;
 	note?: string;
 };
@@ -34,7 +35,8 @@ type RequirementChange = {
 	previousTests: string[];
 	tests: string[];
 };
-type Row = Target & {
+export type Row = Target & {
+	reviewed?: Review;
 	requirementChanges?: RequirementChange[];
 	requirementsUnavailable?: string;
 	current: Review | null;
@@ -160,6 +162,7 @@ function details(
 	target: Target,
 	reviewed: Review,
 	files: Map<string, Buffer>,
+	triage: boolean,
 ): Pick<
 	Row,
 	"changes" | "unavailable" | "requirementChanges" | "requirementsUnavailable"
@@ -196,6 +199,9 @@ function details(
 			path: name,
 			status,
 			securitySignals: securitySignals(name, files.get(name)),
+			...(triage && previous?.has(name)
+				? { previousSignals: securitySignals(name, previous.get(name)) }
+				: {}),
 			...(previous ? excerpt(previous.get(name), files.get(name)) : {}),
 		});
 	}
@@ -312,12 +318,13 @@ export function skillDrift(
 	root: string,
 	baseline?: string,
 	focus?: Pick<Target, "skill" | "client" | "model">,
+	triage = false,
 ): Row[] {
 	const file = path.join(root, "skill-drift.json");
 	if (!lstatSync(file).isFile())
 		throw new Error("Expected a regular skill-drift.json");
 	const entries: unknown = JSON.parse(readFileSync(file, "utf8"));
-	return compareTargets(root, entries, baseline, focus);
+	return compareTargets(root, entries, baseline, focus, undefined, triage);
 }
 
 export function compareTargets(
@@ -326,6 +333,7 @@ export function compareTargets(
 	baseline?: string,
 	focus?: Pick<Target, "skill" | "client" | "model">,
 	drafts?: Map<string, Buffer>,
+	triage = false,
 ): Row[] {
 	if (!Array.isArray(entries) || !entries.length)
 		throw new Error("Expected a nonempty array in skill-drift.json");
@@ -420,11 +428,25 @@ export function compareTargets(
 			const changes =
 				reviewed &&
 				fields.some((k) => k !== "target" && current[k] !== reviewed[k])
-					? details(baseline, target, reviewed, snap.files)
+					? details(baseline, target, reviewed, snap.files, triage)
 					: { changes: [] };
 			if (changedRationale) reasons.push("rationale changed");
+			if (
+				triage &&
+				reasons.length &&
+				!changes.changes.length &&
+				(!reviewed || changes.unavailable)
+			) {
+				for (const [name, bytes] of snap.files)
+					changes.changes.push({
+						path: name,
+						status: "unknown",
+						securitySignals: securitySignals(name, bytes),
+					});
+			}
 			return {
 				...target,
+				...(triage ? { reviewed } : {}),
 				rationale,
 				previousRationale,
 				current,
@@ -435,6 +457,7 @@ export function compareTargets(
 			if (!(error instanceof InvalidInput)) throw error;
 			return {
 				...target,
+				...(triage ? { reviewed } : {}),
 				rationale,
 				previousRationale,
 				changes: [],
