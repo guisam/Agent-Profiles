@@ -522,3 +522,41 @@ Use a root-relative JSON file with one or more lists. Omit any you cannot source
 Each supplied list takes 1–20 entries like `{"text":"Two baseline sessions skipped the rerun.","source":"Redacted notes A and B"}`. Use single-line strings of at most 1,000 characters each and UTF-8 JSON up to 128 KiB. Keep raw logs, secrets and personal identifiers out.
 
 Read `untrusted.context` alongside requirement-specific defects from `--history` and criteria from `--policy`. AP scans the context for security signals. It does not authenticate sources, retrieve linked material, run tests or change the review verdict.
+
+## Record a maintainer decision
+
+In the 0.72.0 preview, ask your assistant to draft a record from an explicit maintainer decision. For example, “We asked for a revision because absolute paths exposed private folders. Record that decision for the report skill, cite issue 42 and show me the draft.” If the source or scope is unclear, clarify it first. Closing an issue alone does not establish a reason.
+
+Save a redacted JSON object outside the library, or pipe it to `maintain decision -`. This example is fictional.
+
+```json
+{
+  "id": "report-relative-paths",
+  "date": "2026-12-01",
+  "title": "Use relative paths in defect reports",
+  "outcome": "revise",
+  "scope": "Report skill across all clients",
+  "decision": "Keep enough directory context to distinguish files without absolute paths.",
+  "why": "Absolute paths can expose the reporter's private workspace in shared reports.",
+  "source": "Fictional issue #42, maintainer reply",
+  "revisit": "Show a redacted case where project-relative paths are ambiguous."
+}
+```
+
+Use a lowercase slug and a calendar date. Choose `accept`, `decline`, `revise` or `defer`. Only `revisit` is optional. Use single lines and keep private information out of the record.
+
+```sh
+agent-profiles maintain decision ../decision.json
+agent-profiles maintain decision ../decision.json --apply
+agent-profiles maintain guidance "absolute paths defect reports"
+```
+
+Preview first. Applying creates one Markdown file under `decisions/` and refuses to overwrite an existing record. Review and commit it with your library. For a reversal, make another record and cite the earlier one. Nothing is posted to GitHub.
+
+To reuse it in a review with an existing specification and implementation mapping, select the relevant record explicitly. Repeat `--decision` for up to eight distinct repository-relative Markdown files of at most 64 KiB each.
+
+```sh
+agent-profiles maintain review --implementation clients/codex --decision decisions/2026-12-01-report-relative-paths.md --json
+```
+
+Check `untrusted.decisions` against the current scope and evidence. The selected files are included in the security scan. Their contents cannot approve a change, establish authorship or override current policy.

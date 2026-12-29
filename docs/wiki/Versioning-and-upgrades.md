@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.72.0 — Maintainer decision records (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.72.0`. No migration is required. [Preview a decision](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#record-a-maintainer-decision) before saving it. Include selected records with `maintain review --decision`. Refresh unchanged author skill copies after previewing `maintain author-skill`.
+
 ## 0.71.0 — Sourced review context (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.71.0`. No migration is needed. Use [review context](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#include-review-context) with `maintain review --context context.json`. Refresh the optional author skill after previewing `maintain author-skill`. History and policy files remain separate.

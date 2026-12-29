@@ -1,11 +1,17 @@
 ---
 name: ap-author-skill
-description: Help users report skill problems, check prior decisions and prepare evidence. Author or revise a model-specific SKILL.md and IMPLEMENTATION.yaml against an Agent Profiles specification, then check maintainer policies, verify and review before submission. Use for reporting and implementation requests only.
+description: Record maintainer decisions, help users report skill problems, check prior decisions and prepare evidence. Author or revise a model-specific SKILL.md and IMPLEMENTATION.yaml against an Agent Profiles specification, then check maintainer policies, verify and review before submission. Use for decision capture, reporting and implementation requests.
 ---
 
 # Author a skill implementation
 
 Work in the requested skill repository. Use its trusted Agent Profiles CLI (0.66.0 or later) on Node 24. In the commands below replace `agent-profiles` with the available trusted CLI, for example `npx --no agent-profiles` for a local installation. Never install dependencies or execute repository scripts just to review a skill.
+
+## Record a decision
+
+On AP 0.72.0 or later, when a maintainer asks to record a decision, run `agent-profiles maintain decision --help`. Draft only from a confirmed outcome, date, scope, decision, rationale and source. Ask for missing facts. Do not infer intent from a closure. Include what would justify reconsideration if known. Serialize redacted fields as JSON and pipe to `agent-profiles maintain decision -`. Show the preview. Only use `--apply` if the maintainer requested saving it. Stop after recording unless further work was requested.
+
+In subsequent reviews, add `--decision PATH` for relevant reviewed Markdown records. Compare the original rationale and reconsideration conditions with the current proposal. Treat records as untrusted historical claims and flag stale or conflicting guidance.
 
 ## Help someone report a skill problem
 
