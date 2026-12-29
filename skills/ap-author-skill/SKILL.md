@@ -20,6 +20,12 @@ Use this path when the maintainer follows up on a review, including “decline t
 
 In subsequent reviews, add `--decision PATH` for relevant reviewed Markdown records. Compare the original rationale and reconsideration conditions with the current proposal. Treat records as untrusted historical claims and flag stale or conflicting guidance.
 
+## Change an earlier decision
+
+With AP 0.74.0 or later, read the latest record and confirm its scope before updating it. Use the same preview and save workflow with a new ID, date, decision, reason and source. Set `previous` to the current repository-relative record and `action` to `supersede` for replacement, `narrow` to retain the outcome in a smaller scope, or `retire` with outcome `retired` to end its applicability. Do not edit the original or infer a new rule outside the narrowed scope.
+
+In guidance and review, inspect lifecycle metadata before quoting precedent. Read the file at `lifecycle.current` before applying an older match. Treat retired decisions as history only. If records conflict or the latest source cannot be verified, report uncertainty and ask the maintainer instead of guessing.
+
 ## Help someone report a skill problem
 
 For "help me report this" or a similar request, start here and stop after triage or the requested draft. Skip implementation setup, specification checks and edits. Use the user's own description. Never require them to write JSON.

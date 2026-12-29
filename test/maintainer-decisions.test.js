@@ -93,3 +93,89 @@ test("reject missing rationale and unsafe names before writing", () => {
 			/Invalid decision/,
 		);
 });
+test("a changed decision stays searchable without treating the old scope as current", (t) => {
+	const root = mkdtempSync(join(tmpdir(), "ap-history-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	cpSync("examples/skill-verification", root, { recursive: true });
+	const first = recordDecision(root, input, true);
+	const narrow = {
+		...input,
+		previous: first.file,
+		id: "narrow",
+		action: "narrow",
+		scope: "Codex only",
+	};
+	assert.throws(
+		() => recordDecision(root, { ...narrow, scope: input.scope }),
+		/different scope/,
+	);
+	const second = recordDecision(root, narrow, true);
+	const state = () =>
+		guidance(root, "absolute paths defect reports").matches.find(
+			(m) => m.file === first.file,
+		).lifecycle;
+	assert.equal(state().status, "narrowed");
+	assert.equal(state().scope, narrow.scope);
+	assert.throws(
+		() => recordDecision(root, { ...narrow, id: "alternate" }),
+		/current/,
+	);
+	const third = recordDecision(
+		root,
+		{
+			...input,
+			id: "replace",
+			previous: second.file,
+			action: "supersede",
+			outcome: "accept",
+			title: "Allow sandbox references",
+			decision: "Permit sandbox references.",
+			why: "The isolated sandbox contains synthetic data.",
+		},
+		true,
+	);
+	assert.equal(state().current, third.file);
+	assert.equal(state().status, "superseded");
+	const retired = recordDecision(
+		root,
+		{
+			...input,
+			id: "obsolete",
+			previous: third.file,
+			action: "retire",
+			outcome: "retired",
+			title: "End exception",
+			decision: "Retire sandbox exception.",
+			why: "Sandbox removed.",
+		},
+		true,
+	);
+	assert.equal(state().status, "retired");
+	assert.equal(readFileSync(join(root, first.file), "utf8"), first.markdown);
+	const run = spawnSync(
+		process.execPath,
+		[
+			"bin/agent-profiles.ts",
+			"maintain",
+			"review",
+			"--root",
+			root,
+			"--implementation",
+			"clients/codex",
+			"--decision",
+			first.file,
+			"--json",
+		],
+		{ encoding: "utf8" },
+	);
+	assert.equal(run.status, 0, run.stderr);
+	const selected = JSON.parse(run.stdout).untrusted.decisions;
+	assert.equal(selected.length, 1);
+	assert.equal(selected[0].lifecycle.current, retired.file);
+	assert.equal(selected[0].lifecycle.status, "retired");
+	writeFileSync(
+		join(root, "decisions/2026-12-01-conflict.md"),
+		second.markdown,
+	);
+	assert.throws(state, /Conflicting successors/);
+});
