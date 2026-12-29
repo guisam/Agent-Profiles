@@ -223,12 +223,20 @@ try {
 		"docs/trust.md",
 		"examples/presets/release-review/preset.yaml",
 		"examples/maintainer-policies/minimalist.yaml",
+		"examples/skill-verification/SPECIFICATION.md",
+		"examples/skill-verification/clients/codex/IMPLEMENTATION.yaml",
+		"examples/skill-verification/clients/codex/SKILL.md",
+		"examples/skill-verification/context.json",
+		"examples/skill-verification/decision.json",
+		"examples/skill-verification/evidence/rerun.md",
+		"examples/skill-verification/history.json",
+		"examples/skill-verification/tests/red-green.md",
 		...versionedFiles,
 	].map(built))
 		assert.ok(files.has(file), `Missing package file: ${file}`);
 	for (const file of files) {
 		assert.ok(
-			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|examples\/maintainer-policies\/minimalist\.yaml$|\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
+			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|examples\/skill-verification\/|examples\/maintainer-policies\/minimalist\.yaml$|\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
 				file,
 			),
 			`Unexpected package file: ${file}`,

@@ -1,8 +1,12 @@
 # Versioning and upgrades
 
-## 0.74.0 — Decision lifecycle (unreleased)
+## 0.74.1 — Getting started from npm (release candidate)
 
-After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.74.0`. Existing AP records need no migration. Refresh the optional author skill after previewing `maintain author-skill`. [Link a new decision](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#change-a-decision-without-erasing-history) to the current one. Upgrade reviewers before relying on lifecycle status because older clients do not follow these links.
+After publication, run `npm install --save-dev --save-exact @guisam/agent-profiles@0.74.1` in your project. No configuration migration or skill re-registration is required. Follow the [consumer walkthrough](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough) or [verify the packaged maintainer example](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#verify-requirement-mappings). Earlier packages omit the verification fixture.
+
+## 0.74.0 — Decision lifecycle (published)
+
+Upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.74.0`. Existing AP records need no migration. Refresh the optional author skill after previewing `maintain author-skill`. [Link a new decision](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#change-a-decision-without-erasing-history) to the current one. Upgrade reviewers before relying on lifecycle status because older clients do not follow these links.
 
 ## 0.73.0 — Conversational review decisions (unreleased)
 

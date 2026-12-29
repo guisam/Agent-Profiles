@@ -1,6 +1,19 @@
 # Set up maintenance for a skill repository
 
-**Agent Profiles 0.55.1** New setups use `SPECIFICATION.md`. Version 0.55.0 used `NORTH_STAR.md`. See [upgrade instructions](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades). Use Node 24. The generated GitHub workflow installs the same exact CLI version from npm.
+New setups use `SPECIFICATION.md`. Version 0.55.0 used `NORTH_STAR.md`. See [upgrade instructions](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades). Use Node 24. The generated GitHub workflow installs the same exact CLI version from npm.
+
+## Start from npm
+
+From a trusted project with a package.json and Node 24, install the current release locally. Use the same installation for preview and apply.
+
+```sh
+npm install --save-dev --save-exact @guisam/agent-profiles@latest
+npx --no -- agent-profiles --version
+```
+
+**For an existing skill library**, jump to [Preview first](#preview-first). Replace the sample path with your library. AP needs an original and an adaptation before it can compare them.
+
+**For the fictional example**, use 0.74.1 or later once published. Earlier npm releases omit the files. If your version is older, use the [repository example](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-verification) in a checkout instead. For the checkout commands below, run `npm ci` at the repository root first. Examples using `node bin/agent-profiles.ts` require that checkout.
 
 ## One specification, several implementations
 
@@ -20,7 +33,17 @@ For example, a test-driven development specification could require a test that c
 
 ## Verify requirement mappings
 
-**0.56.0 preview.** Use the development build for this optional check. Existing free-form specifications and drift workflows still work. To try it from an Agent Profiles checkout with Node 24, run the following command.
+Use the bundled example from your npm project (0.74.1 or later) to check the specification, the Codex adaptation and its history.
+
+```sh
+npx --no agent-profiles maintain verify --root node_modules/@guisam/agent-profiles/examples/skill-verification
+npx --no agent-profiles maintain verify --root node_modules/@guisam/agent-profiles/examples/skill-verification --implementation clients/codex
+npx --no agent-profiles maintain review --root node_modules/@guisam/agent-profiles/examples/skill-verification --implementation clients/codex --history history.json
+```
+
+Expect two mapped requirements and a pending semantic review. To see a failure, copy the example directory outside node_modules, remove `evidence/rerun.md` from the copy and rerun the second command with the copied root. TDD-002 should report missing evidence.
+
+**Checkout alternative.** Existing free-form specifications and drift workflows still work. To try it from an Agent Profiles checkout with Node 24, run the following command.
 
 ```sh
 node bin/agent-profiles.ts maintain verify --root examples/skill-verification
@@ -142,7 +165,7 @@ Use `--json` to inspect `requirementResults`. An explicit unknown has `reported:
 
 ## Check an implementation before submission
 
-**0.59.0 preview.** Use the development checkout with Node 24. The optional implementation check builds on specification validation. It checks the author's mappings without running code, invoking a model or approving a submission.
+For npm, use the second command in [Verify requirement mappings](#verify-requirement-mappings). The following command is for a development checkout with Node 24. The optional implementation check builds on specification validation. It checks the author's mappings without running code, invoking a model or approving a submission.
 
 ```sh
 node bin/agent-profiles.ts maintain verify --root examples/skill-verification --implementation clients/codex
@@ -211,7 +234,7 @@ In 0.70.0, both `maintain verify --implementation` and `maintain review` apply t
 
 ## Review an implementation against its specification
 
-**0.60.0 preview.** Ask your authoring agent to review its work before submitting a change. From the development checkout with Node 24, try the following command.
+For npm, use the third command in [Verify requirement mappings](#verify-requirement-mappings). Ask your authoring agent to review its work before submitting a change. From the development checkout with Node 24, try the following command.
 
 ```sh
 node bin/agent-profiles.ts maintain review --root examples/skill-verification --implementation clients/codex --history history.json
@@ -262,7 +285,7 @@ node bin/agent-profiles.ts maintain author-skill --root ../my-skills
 node bin/agent-profiles.ts maintain author-skill --root ../my-skills --apply
 ```
 
-After publication, use the installed `agent-profiles` command in place of `node bin/agent-profiles.ts`. Make a trusted CLI available in your authoring session. For a development checkout, tell the agent the absolute path to the CLI. Ordinary project initialization does not install this skill.
+For a local npm installation, use `npx --no agent-profiles` in place of `node bin/agent-profiles.ts`. Make a trusted CLI available in your authoring session. For a development checkout, tell the agent the absolute path to the CLI. Ordinary project initialization does not install this skill.
 
 The command writes the skill and its UI metadata under `.claude/skills/ap-author-skill` for Claude Code and `.agents/skills/ap-author-skill` for Codex and Gemini. Keep `.agent-profiles/author-skill.json` with the copies so updates can recognize unchanged files. Refresh skill discovery or start a fresh session in the target repository. If a picker does not show the skill, ask your agent to read the installed SKILL.md directly.
 
@@ -283,10 +306,10 @@ Repeat the installation commands after an upgrade. Inspect any ownership conflic
 Run the following command with Node 24. Replace `../my-skills` with the path to its root.
 
 ```sh
-npx --yes @guisam/agent-profiles@0.55.1 maintain init --root ../my-skills
+npx --no agent-profiles maintain init --root ../my-skills
 ```
 
-Alternatively, run `npx --yes @guisam/agent-profiles@0.55.1 maintain init` in your skill repository. Add `--json` for the proposed files, warnings, first report and digest. Previewing reads local files and does not run skills or repository scripts.
+If AP is installed in the skill repository itself, run `npx --no agent-profiles maintain init` there. Add `--json` for the proposed files, warnings, first report and digest. Previewing reads local files and does not run skills or repository scripts.
 
 The command looks for directories containing `SKILL.md` in these arrangements.
 
@@ -328,8 +351,8 @@ Run `maintain init targets.json` with the same root. The file is an input for in
 Repeat the same preview command with `--apply --expect` followed by its digest. For example, replace DIGEST below with the exact value you reviewed.
 
 ```sh
-npx --yes @guisam/agent-profiles@0.55.1 maintain init --root ../my-skills --apply --expect DIGEST
-npx --yes @guisam/agent-profiles@0.55.1 drift --root ../my-skills
+npx --no agent-profiles maintain init --root ../my-skills --apply --expect DIGEST
+npx --no agent-profiles drift --root ../my-skills
 ```
 
 Inspect the diff and commit only the intended files. Keep line endings consistent across checkouts. A clean report means the files match the snapshot. It cannot establish intent, safety or effectiveness. Changing a draft after setup should trigger review. After review, copy only the accepted row’s `current` object from `drift --json` into its `reviewed` field. Re-running initialization never refreshes these decisions or replaces an existing workflow.
