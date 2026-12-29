@@ -291,6 +291,7 @@ test("original skill review surfaces untrusted scope beyond mapped IDs without a
 	const packet = JSON.parse(run.stdout);
 	assert.equal(packet.structural.complete, true);
 	assert.deepEqual(packet.untrusted.original, { file: original, text: source });
+	assert.equal(packet.behavioralScope.status, "advisory");
 	assert.equal(packet.comparison.specificationCoverage, "pending");
 	assert.equal(packet.comparison.newObligations, "pending");
 	assert.ok(
@@ -315,4 +316,37 @@ test("original skill review surfaces untrusted scope beyond mapped IDs without a
 		() => implementationReview(root, impl, undefined, undefined, "../SKILL.md"),
 		/relative/,
 	);
+});
+test("scope prompts distinguish new obligations from inherited rules and examples", (t) => {
+	const { root } = setup(t);
+	cpSync("examples/skill-verification", root, { recursive: true });
+	const impl = "clients/codex",
+		file = join(root, impl, "SKILL.md");
+	const review = (original) =>
+		implementationReview(root, impl, undefined, undefined, original);
+	assert.equal(review().behavioralScope.status, "unknown");
+	const base = readFileSync(file, "utf8");
+	writeFileSync(join(root, "SKILL.md"), `${base}\nAlways check the result.\n`);
+	const moved = `${base}\n## Review\n- Always check the result.\n~~~md\nAlways end with a recap.\n~~~\n> Always run tests.\nA summary is not required to finish.\n`;
+	writeFileSync(file, moved);
+	assert.deepEqual(review("SKILL.md").behavioralScope.signals, []);
+	writeFileSync(
+		file,
+		`${moved}If details are missing, first ask for an outline.\nStop once the main question is resolved.\nAlways end with a four-part summary.\n`,
+	);
+	const packet = review("SKILL.md");
+	assert.equal(packet.structural.complete, true);
+	assert.deepEqual(
+		packet.behavioralScope.signals.map((x) => x.kind),
+		["additional step", "stopping condition", "required output"],
+	);
+	assert.equal(
+		packet.behavioralScope.signals.at(-1).line,
+		moved.split("\n").length + 2,
+	);
+	assert.match(
+		formatImplementationReview(packet),
+		/clients\/codex\/SKILL.md:\d+.*required output/,
+	);
+	assert.equal(packet.comparison.newObligations, "pending");
 });

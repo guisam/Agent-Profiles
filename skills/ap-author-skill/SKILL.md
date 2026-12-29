@@ -79,6 +79,8 @@ agent-profiles maintain review SPEC --implementation DIR --json
 
 For an adaptation, append `--original "canonical/SKILL.md"` to every review, substituting the actual repository-relative path of the agreed source revision. Never guess a baseline, use the candidate itself or fetch one. If it is unavailable, report that original coverage is unresolved. New skills without a predecessor can skip comparison.
 
+When the review includes behavioralScope, inspect the cited candidate lines against the original and specification. Explain which steps became mandatory, who benefits and what evidence would justify the extra work. Treat the wording prompts as leads only. Review the full change even when no lines match.
+
 Compare the original triggers, tasks, exceptions and safeguards with the specification, including behavior without an ID. Then compare the candidate with both. Report preserved, narrowed, lost and added behavior with file and line citations. Trace costs to their source. Check for test procedures turned into routine obligations. Explain user impact and suggest a check or decision for each difference. Leave unclear intent to the maintainer. Do not silently broaden the candidate or rewrite the specification.
 
 Add `--history PATH` to review only for relevant redacted JSON records with id, defect, preserve and source. Inspect output even on a nonzero exit. Fix candidate mapping errors and rerun. If inputs are unreadable or the CLI is unavailable, identify the blocker and distinguish manual assessment from executed checks.

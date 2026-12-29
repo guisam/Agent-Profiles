@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import * as z from "zod";
+import { behavioralScope } from "./behavioral-scope.ts";
 import { verifyImplementation } from "./implementation-verification.ts";
 import { safe } from "./skill-preview.ts";
 import { securityReview } from "./skill-security.ts";
@@ -106,6 +107,7 @@ export function implementationReview(
 	const mappings = new Map(report.rows.map((row) => [row.id, row]));
 	return {
 		schema: 1,
+		behavioralScope: behavioralScope(original?.text, skill.toString("utf8")),
 		status: "pending semantic review",
 		instructions: original
 			? [...instructions, ...comparisonInstructions]
@@ -153,6 +155,12 @@ export function formatImplementationReview(
 ) {
 	return [
 		"Author review • pending semantic review",
+		`Behavioral scope • ${packet.behavioralScope.status}`,
+		packet.behavioralScope.note,
+		...packet.behavioralScope.signals.map(
+			(s) =>
+				`${safe(packet.untrusted.implementation.file)}:${s.line}  ${s.kind} — ${s.question}`,
+		),
 		...packet.instructions,
 		packet.structural.complete
 			? "Structural checks complete."

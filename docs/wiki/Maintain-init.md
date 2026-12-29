@@ -474,3 +474,19 @@ All routes accept `--root PATH` and `--json`. Report and export paths resolve fr
 If the best match is an issue, `maintain contribute` checks its selected comment for possible requests in English for transcripts, logs, reproductions, screenshots or benchmarks. Read the full discussion before acting. AP can miss requests or misread conditions. The optional AP fields are separate from the library’s requirements.
 
 For example, if a maintainer asks for a screenshot only when a preview drops a row, a slow preview alone would be insufficient. Without that evidence, keep the report pending. If you later capture the failure, check the current thread and redact sensitive information before considering a reply.
+
+## Review behavioral scope
+
+In the 0.69.0 preview, compare the candidate with a trusted original from the same checkout.
+
+```sh
+agent-profiles maintain review --implementation clients/codex --original canonical/SKILL.md
+```
+
+The ordinary review prerequisites still apply, including the specification and implementation mapping. Add `--json` to read `behavioralScope.signals`. Each line number refers to the candidate SKILL.md.
+
+For example, a proposed instruction to always end with a four-part recap may satisfy every mapped requirement. Ask whether a one-question task needs the full recap. Request an existing example where the extra format helped, or consider making it conditional.
+
+The review compares normalized prose lines and shows up to twelve English wording matches for mandatory instructions, added steps, output requirements and stopping conditions. It ignores matching lines moved between sections, fenced examples and quoted lines. Rephrasing can produce false positives. Deleted instructions, changed context and implicit obligations may go unnoticed. Without an original, scope is unknown.
+
+These prompts do not measure behavior, estimate cost or change verification results. Read the full diff before deciding.

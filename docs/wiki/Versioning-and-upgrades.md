@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.69.0 — Behavioral scope review (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.69.0`. No configuration migration is required. Use `--original` to [review behavioral scope](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-behavioral-scope). JSON consumers receive an additional `behavioralScope` field. To refresh the optional author skill, preview `maintain author-skill` before using `--apply`.
+
 ## 0.68.0 — Report a problem in plain language (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.68.0`. Preview `maintain author-skill` and review changes before refreshing existing copies with `--apply`. Start a new session. [Ask your assistant to prepare the observation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prepare-a-contribution) or use `maintain contribute --help` for a standalone example. Existing files and configuration still work.
