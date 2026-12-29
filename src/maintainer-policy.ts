@@ -5,19 +5,38 @@ import * as z from "zod";
 import { safePath } from "./files.ts";
 
 const severity = z.enum(["warning", "error"]);
-const schema = z.strictObject({
-	version: z.literal(1),
-	rules: z
-		.strictObject({
-			max_skill_lines: z
-				.strictObject({ limit: z.number().int().positive(), severity })
-				.optional(),
-			require_explicit_rationale: severity.optional(),
-		})
-		.refine((r) => Object.keys(r).length > 0),
+const criterion = z.strictObject({
+	id: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/),
+	severity,
+	instruction: z
+		.string()
+		.trim()
+		.min(1)
+		.max(2000)
+		.regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u),
 });
+const schema = z
+	.strictObject({
+		version: z.literal(1),
+		rules: z
+			.strictObject({
+				max_skill_lines: z
+					.strictObject({ limit: z.number().int().positive(), severity })
+					.optional(),
+				require_explicit_rationale: severity.optional(),
+			})
+			.refine((r) => Object.keys(r).length > 0)
+			.optional(),
+		review_criteria: z
+			.array(criterion)
+			.min(1)
+			.max(32)
+			.refine((items) => new Set(items.map((c) => c.id)).size === items.length)
+			.optional(),
+	})
+	.refine((p) => p.rules || p.review_criteria);
 type Finding = {
-	rule: keyof z.infer<typeof schema>["rules"];
+	rule: keyof NonNullable<z.infer<typeof schema>["rules"]>;
 	target: string;
 	severity: z.infer<typeof severity>;
 	fix: string;
@@ -47,10 +66,10 @@ export function checkPolicy(
 	const parsed = schema.safeParse(doc.toJS({ maxAliasCount: 0 }));
 	if (!parsed.success)
 		throw new Error(
-			"Expected version 1 with nonempty rules. Use max_skill_lines with a positive integer limit and severity, or require_explicit_rationale. Severity must be warning or error.",
+			"Expected version 1 with nonempty rules or review_criteria. Each criterion needs a unique ID, warning or error severity and a one-line instruction.",
 		);
 	const { max_skill_lines: max, require_explicit_rationale: rationale } =
-		parsed.data.rules;
+		parsed.data.rules ?? {};
 	const findings: Finding[] = [];
 	if (max) {
 		const lines = body
@@ -74,5 +93,16 @@ export function checkPolicy(
 					fix: "Explain this explicit mapping in IMPLEMENTATION.yaml using rationale.",
 				});
 		}
-	return { source: override ?? local, findings };
+	return {
+		source: override ?? local,
+		findings,
+		...(parsed.data.review_criteria
+			? {
+					reviewCriteria: parsed.data.review_criteria.map((c) => ({
+						...c,
+						assessment: "pending" as const,
+					})),
+				}
+			: {}),
+	};
 }

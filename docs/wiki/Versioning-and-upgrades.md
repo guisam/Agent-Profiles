@@ -1,8 +1,8 @@
 # Versioning and upgrades
 
-## 0.69.0 — Behavioral scope review (unreleased)
+## 0.70.0 — Maintainer-defined review criteria (unreleased)
 
-After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.69.0`. No configuration migration is required. Use `--original` to [review behavioral scope](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-behavioral-scope). JSON consumers receive an additional `behavioralScope` field. To refresh the optional author skill, preview `maintain author-skill` before using `--apply`.
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.70.0`. Existing version 1 rules remain valid. Review now applies structural policy too. Use the same trusted override for verification and review. The experimental 0.69.0 wording signals were replaced before release by [optional project criteria](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-behavioral-scope). Refresh the optional author skill after previewing `maintain author-skill`. Upgrade older clients before adding `review_criteria`.
 
 ## 0.68.0 — Report a problem in plain language (unreleased)
 

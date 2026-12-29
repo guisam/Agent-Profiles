@@ -291,7 +291,7 @@ test("original skill review surfaces untrusted scope beyond mapped IDs without a
 	const packet = JSON.parse(run.stdout);
 	assert.equal(packet.structural.complete, true);
 	assert.deepEqual(packet.untrusted.original, { file: original, text: source });
-	assert.equal(packet.behavioralScope.status, "advisory");
+	assert.equal(packet.untrusted.policy, undefined);
 	assert.equal(packet.comparison.specificationCoverage, "pending");
 	assert.equal(packet.comparison.newObligations, "pending");
 	assert.ok(
@@ -317,36 +317,59 @@ test("original skill review surfaces untrusted scope beyond mapped IDs without a
 		/relative/,
 	);
 });
-test("scope prompts distinguish new obligations from inherited rules and examples", (t) => {
+test("maintainer criteria stay pending, with a trusted override and independent structural enforcement", (t) => {
 	const { root } = setup(t);
 	cpSync("examples/skill-verification", root, { recursive: true });
 	const impl = "clients/codex",
 		file = join(root, impl, "SKILL.md");
-	const review = (original) =>
-		implementationReview(root, impl, undefined, undefined, original);
-	assert.equal(review().behavioralScope.status, "unknown");
-	const base = readFileSync(file, "utf8");
-	writeFileSync(join(root, "SKILL.md"), `${base}\nAlways check the result.\n`);
-	const moved = `${base}\n## Review\n- Always check the result.\n~~~md\nAlways end with a recap.\n~~~\n> Always run tests.\nA summary is not required to finish.\n`;
-	writeFileSync(file, moved);
-	assert.deepEqual(review("SKILL.md").behavioralScope.signals, []);
+	writeFileSync(join(root, "SKILL.md"), readFileSync(file));
 	writeFileSync(
 		file,
-		`${moved}If details are missing, first ask for an outline.\nStop once the main question is resolved.\nAlways end with a four-part summary.\n`,
+		`${readFileSync(file, "utf8")}\nAlways end with a four-part summary.\n`,
 	);
-	const packet = review("SKILL.md");
+	const review = () =>
+		implementationReview(root, impl, undefined, undefined, "SKILL.md");
+	assert.equal(review().untrusted.policy, undefined);
+	mkdirSync(join(root, ".agent-profiles"), { recursive: true });
+	const local = join(root, ".agent-profiles/policy.yaml");
+	const entry =
+		'  - {id: concise, severity: error, instruction: "Check whether a recap helps."}\n';
+	const config = `version: 1\nreview_criteria:\n${entry}`;
+	writeFileSync(local, config);
+	const packet = review();
 	assert.equal(packet.structural.complete, true);
-	assert.deepEqual(
-		packet.behavioralScope.signals.map((x) => x.kind),
-		["additional step", "stopping condition", "required output"],
-	);
-	assert.equal(
-		packet.behavioralScope.signals.at(-1).line,
-		moved.split("\n").length + 2,
-	);
+	assert.equal(packet.untrusted.policy.reviewCriteria[0].assessment, "pending");
 	assert.match(
 		formatImplementationReview(packet),
-		/clients\/codex\/SKILL.md:\d+.*required output/,
+		/Pending review \(error\): concise/,
 	);
-	assert.equal(packet.comparison.newObligations, "pending");
+	writeFileSync(
+		local,
+		`${config}rules:\n  max_skill_lines: {limit: 1, severity: error}\n`,
+	);
+	assert.equal(review().structural.complete, false);
+	const run = spawnSync(
+		process.execPath,
+		[
+			"bin/agent-profiles.ts",
+			"maintain",
+			"review",
+			"--root",
+			root,
+			"--implementation",
+			impl,
+			"--policy",
+			"examples/maintainer-policies/minimalist.yaml",
+			"--json",
+		],
+		{ encoding: "utf8" },
+	);
+	assert.equal(run.status, 0, run.stderr);
+	const result = JSON.parse(run.stdout);
+	assert.deepEqual(
+		result.untrusted.policy.reviewCriteria.map((c) => c.id),
+		["preserve-discretion", "proportional-output", "justify-complexity"],
+	);
+	writeFileSync(local, config + entry);
+	assert.equal(review().structural.complete, false);
 });

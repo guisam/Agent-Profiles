@@ -1,6 +1,6 @@
 {
 	"name": "@guisam/agent-profiles",
-	"version": "0.69.0",
+	"version": "0.70.0",
 	"description": "Repository-local instruction routing for coding agents",
 	"license": "Apache-2.0",
 	"repository": {
@@ -36,6 +36,7 @@
 		".agent-profiles/skills/testing/SKILL.md",
 		"docs/",
 		"examples/presets/",
+		"examples/maintainer-policies/",
 		"CHANGELOG.md",
 		"CONTRIBUTING.md"
 	],
