@@ -67,7 +67,11 @@ const comparisonInstructions = [
 	"For each difference cite files and lines, explain impact and propose a minimal correction or a maintainer decision and regression check. Mark unknown intent unresolved. Never infer behavioral equivalence from complete mappings.",
 ];
 
-function readOriginal(root: string, file: string, files: Map<string, Buffer>) {
+export function readOriginal(
+	root: string,
+	file: string,
+	files: Map<string, Buffer>,
+) {
 	if (!/(?:^|\/)SKILL\.md$/.test(file))
 		throw new Error("Expected the original path to end in SKILL.md");
 	const { path, stat } = localFile(root, file);

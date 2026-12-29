@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.75.0 — Specification interview (unreleased)
+
+Prepare a read-only interview packet with `maintain bootstrap path/to/SKILL.md`. Refresh the optional `ap-author-skill` to guide the conversation. No configuration migration required.
+
 ## 0.74.1 — Onboarding (unreleased)
 
 Separate consumer setup from maintainer verification. Ship the complete skill-verification example and check its files during packaging. No configuration changes required.

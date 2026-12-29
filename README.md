@@ -56,6 +56,8 @@ Look for two mapped requirements. The first points to an instruction. The second
 
 > In the installed skill-verification example, compare clients/codex/SKILL.md and clients/codex/IMPLEMENTATION.yaml with SPECIFICATION.md. Explain how TDD-002 is covered, what evidence is missing and how you would test it. Leave the files and approval status unchanged.
 
+For a single original with no adaptation yet, [draft a specification with a maintainer interview](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#draft-a-specification-from-one-skill) using the 0.75.0 preview.
+
 For your own library, [pair an original skill with an adaptation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) using `npx --no agent-profiles maintain init` from that library after installing AP there. Record why the instructions differ and what must stay true. Review drift when either changes. The installed guide is in `node_modules/@guisam/agent-profiles/docs/wiki/Maintain-init.md`.
 
 - [Set review criteria](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-behavioral-scope) and [review submissions](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-a-contribution-on-one-screen).

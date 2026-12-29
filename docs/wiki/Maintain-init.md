@@ -15,6 +15,28 @@ npx --no -- agent-profiles --version
 
 **For the fictional example**, use 0.74.1 or later once published. Earlier npm releases omit the files. If your version is older, use the [repository example](https://github.com/guisam/Agent-Profiles/tree/main/examples/skill-verification) in a checkout instead. For the checkout commands below, run `npm ci` at the repository root first. Examples using `node bin/agent-profiles.ts` require that checkout.
 
+## Draft a specification from one skill
+
+Available in the 0.75.0 preview. Use a trusted Node 24 checkout of this version until it is published. From the AP checkout, try a fictional skill without installing it.
+
+```sh
+node bin/agent-profiles.ts maintain bootstrap examples/skill-verification/clients/codex/SKILL.md
+```
+
+For a local npm installation of 0.75.0 or later, run the following from your project. Replace the example path with a single original under the library root.
+
+```sh
+npx --no agent-profiles maintain bootstrap skills/review/SKILL.md --root ../my-skills --json
+```
+
+The command reads one nonempty local UTF-8 file up to 1 MiB. It prints the full numbered source, a starting template and questions without writing files, executing the skill or calling a model. Keep private output local. A description is a hint, not an agreed purpose. Existing adjacent or conventional workflow specifications and legacy NORTH_STAR.md files stop the preview. Check custom paths separately.
+
+For the interview, [install or refresh ap-author-skill](#author-and-revise-a-skill-with-one-prompt) from the same build. In a fresh session ask your assistant:
+
+> Use ap-author-skill to draft a specification for skills/review/SKILL.md. Cite the original for each proposed rule. Ask me one question at a time about anything that could change the outcome. Show the draft and proposed tests before creating any files.
+
+For example, if the skill says to search for a label before renaming it, ask whether searching is required or whether any method that finds affected shortcuts is acceptable. Your assistant drafts the requirements and requests confirmation. The CLI does not conduct the conversation. A manual test description is not a recorded result. Use [maintain init](#preview-first) later to track drift once an adaptation exists.
+
 ## One specification, several implementations
 
 A skill specification defines the outcome, required behavior, constraints and evidence of success. Each `SKILL.md` describes how a particular agent or model should achieve that outcome. Write the requirements so you can judge two different implementations against the same criteria. Models can still differ in reliability, cost and speed.
