@@ -427,8 +427,20 @@ export function formatContext(
 			"",
 			"Use the dependency bodies supplied here for this model and role. Treat calls from a skill to its listed dependency as requests to follow that included body. Do not invoke a same-named native skill or load another copy.",
 			...result.skillLinks.map(
-				({ owner, dependency }: { owner: string; dependency: string }) =>
-					`- ${clean(owner)} requires ${clean(dependency)}`,
+				({
+					owner,
+					dependency,
+					policy,
+					selectedBy,
+					version,
+				}: {
+					owner: string;
+					dependency: string;
+					policy: string;
+					selectedBy: string;
+					version: string;
+				}) =>
+					`- ${clean(owner)} requires ${clean(dependency)}@${clean(version)} (${clean(policy)}, ${clean(selectedBy)})`,
 			),
 		);
 	}

@@ -661,6 +661,10 @@ export function validateConfiguration({
 		"skills",
 	);
 	const skillDependencies = new Map<string, string[]>();
+	const dependencyPolicies = new Map<
+		string,
+		Map<string, "canonical" | "strict">
+	>();
 	const hosts = integrations.filter((adapter) => adapter.skills);
 	const hostOf = (source: YamlMap) =>
 		hosts.find((adapter) => adapter.id === source.get("host"));
@@ -675,7 +679,9 @@ export function validateConfiguration({
 				source,
 				`skills.${id}`,
 				["package", "version"],
-				config.get("version") === 3 ? ["revision", "requires"] : ["requires"],
+				config.get("version") === 3
+					? ["revision", "requires", "dependency_fallback"]
+					: ["requires", "dependency_fallback"],
 			);
 			if (source.has("requires")) {
 				const ids = skillFiles(
@@ -684,6 +690,19 @@ export function validateConfiguration({
 					(dep) => dep,
 				);
 				if (ids.length) skillDependencies.set(id, ids);
+			}
+			if (source.has("dependency_fallback")) {
+				const key = `skills.${id}.dependency_fallback`;
+				const configured = mapping(source.get("dependency_fallback"), key);
+				const policies = new Map<string, "canonical" | "strict">();
+				for (const [dep, mode] of configured) {
+					if (!skillDependencies.get(id)?.includes(dep))
+						fail(key, `undeclared dependency: ${dep}`);
+					if (mode !== "canonical" && mode !== "strict")
+						fail(`${key}.${dep}`, "expected canonical or strict");
+					policies.set(dep, mode);
+				}
+				dependencyPolicies.set(id, policies);
 			}
 			bindPackage(
 				`skills.${id}`,
@@ -1137,6 +1156,7 @@ export function validateConfiguration({
 		roles,
 		roleSkills,
 		skillDependencies,
+		dependencyPolicies,
 		workflowLinks,
 	};
 }
@@ -1607,7 +1627,13 @@ function resolveCore(
 	}
 	// Dependencies are binding IDs. Each version has already been selected for this assignment.
 	const activated = new Set<string>();
-	const skillLinks: { owner: string; dependency: string }[] = [];
+	const skillLinks: {
+		owner: string;
+		dependency: string;
+		policy: "canonical" | "strict";
+		selectedBy: string;
+		version: string;
+	}[] = [];
 	function activate(id: string) {
 		if (activated.has(id)) return;
 		for (const dep of validated.skillDependencies.get(id) ?? []) {
@@ -1619,8 +1645,29 @@ function resolveCore(
 					`skills.${id}.requires`,
 					`both skills must use instruction delivery: ${dep}`,
 				);
+			const policy =
+				validated.dependencyPolicies.get(id)?.get(dep) ?? "canonical";
+			// selectPackages already checked every selector, including the active role.
+			// A default or generic assignment is not an exact host/model match.
+			const chosen = selectedPackages.get(`skills.${dep}`)?.output.package;
+			if (!chosen)
+				fail(`skills.${id}.requires`, `missing package selection for ${dep}`);
+			if (
+				policy === "strict" &&
+				(!chosen.selectors.host || !chosen.selectors.model)
+			)
+				fail(
+					`skills.${id}.dependency_fallback.${dep}`,
+					`strict requires an assignment matching both host and model for ${dep} (${host ?? "unknown host"}, ${model ?? "unknown model"}). Configure a matching assignment before activation.`,
+				);
 			activate(dep);
-			skillLinks.push({ owner: id, dependency: dep });
+			skillLinks.push({
+				owner: id,
+				dependency: dep,
+				policy,
+				selectedBy: chosen.selectedBy,
+				version: chosen.version,
+			});
 		}
 		activated.add(id);
 	}

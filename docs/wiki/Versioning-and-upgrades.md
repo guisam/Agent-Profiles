@@ -1,5 +1,35 @@
 # Versioning and upgrades
 
+## 0.76.0 — Dependency selection preview (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.76.0`. Existing assignments and dependency defaults work without changes. Upgrade all consuming clients before opting into the new field.
+
+For v2 or v3 packaged instruction skills, configure fallback on the calling skill for each direct dependency. This v2 fragment assumes both packages are installed, approved and available to the active role and that the model is configured.
+
+```yaml
+skills:
+  brainstorming:
+    package: "@example/brainstorming"
+    version: "1.0.0"
+    requires: [writing-plans]
+    dependency_fallback:
+      writing-plans: strict
+  writing-plans:
+    package: "@example/writing-plans"
+    version: "1.0.0"
+assignments:
+  codex-planner:
+    when: { host: codex, model: gpt-6.3-astra }
+    versions: { skills.writing-plans: "1.1.0" }
+```
+
+- **canonical** (default) preserves normal assignment selection. If no assignment matches, the binding default is used. Choose the reviewed canonical version for that default.
+- **strict** requires the selected assignment to explicitly match both host and model. A role-only, host-only or model-only selection cannot satisfy it. This checks routing metadata, not whether the body is optimized for the model. The policy applies when the caller loads its dependency, not when requesting the planner alone.
+
+Refresh the lock with `npx --no agent-profiles install --offline` after editing bindings. Inspect `npx --no agent-profiles resolve --host codex --identity-source user --model gpt-6.3-astra --skill brainstorming --json`. Check each skillLinks entry for the owner, dependency, policy, selectedBy and version. Switching to an unassigned model should block strict activation. A rejected selection never retries another package. Invocation still requires approvals.
+
+Only canonical and strict are accepted in this preview. Confirmation, native delegation and organization-level overrides remain open in [#206](https://github.com/guisam/Agent-Profiles/issues/206).
+
 ## 0.75.2 — Author installation and specification scope (unreleased)
 
 After publication, install with `npm install --save-dev --save-exact @guisam/agent-profiles@0.75.2`. Preview `npx --no agent-profiles maintain author-skill` in the target library, then repeat with `--apply` to refresh managed copies after review. Start a fresh session. Existing settings still work. Refresh the bundled skill even if you tried an earlier preview. If you installed the standalone author skill first, retry init with this build. It preserves an intact managed installation. If other configuration files remain without agents.yaml, inspect and restore your configuration before proceeding. [Draft from one original](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#draft-a-specification-from-one-skill).
