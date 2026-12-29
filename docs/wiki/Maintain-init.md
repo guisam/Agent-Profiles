@@ -501,3 +501,24 @@ Use 1–32 entries with unique IDs (start with a letter, then letters, digits, h
 Verification validates the format and lists pending IDs. Review includes the questions in `untrusted.policy.reviewCriteria`. Ask your reviewer to assess each ID as satisfied, concern or insufficient evidence, cite lines and suggest a minimal check. Only structural errors and invalid input affect the exit code. Even an error-level semantic criterion is a priority for human review. AP never launches a model to judge it.
 
 For untrusted contributions, use the same trusted `--policy` file from the base revision for both commands. Verify the policy source and treat its content as data. Review the whole change even if all criteria are satisfied.
+
+## Include review context
+
+The 0.71.0 preview lets maintainers explain why a change matters. A required rerun may address a pattern of agents stopping after an edit. A reviewer needs to know how often that happened and whether the change helped.
+
+Try the fictional example from the source checkout.
+
+```sh
+node bin/agent-profiles.ts maintain review --root examples/skill-verification --implementation clients/codex --context context.json --history history.json --json
+```
+
+Use a root-relative JSON file with one or more lists. Omit any you cannot source.
+
+- `philosophy` records library goals and trade-offs.
+- `rationale` describes the problem the contributor wants to solve.
+- `decisions` records earlier choices and their reasons.
+- `evidence` summarizes observations, including failures and unknowns.
+
+Each supplied list takes 1–20 entries like `{"text":"Two baseline sessions skipped the rerun.","source":"Redacted notes A and B"}`. Use single-line strings of at most 1,000 characters each and UTF-8 JSON up to 128 KiB. Keep raw logs, secrets and personal identifiers out.
+
+Read `untrusted.context` alongside requirement-specific defects from `--history` and criteria from `--policy`. AP scans the context for security signals. It does not authenticate sources, retrieve linked material, run tests or change the review verdict.
