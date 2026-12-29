@@ -220,6 +220,14 @@ test("bootstrap interviews one original without adopting its text or overwriting
 		);
 	const packet = JSON.parse(run("--json"));
 	assert.equal(packet.destination, "skills/example/SPECIFICATION.md");
+	const preview = run();
+	for (const topic of [
+		/superseded ideas/,
+		/explicit approval of this version/,
+	]) {
+		assert.match(packet.instructions.join("\n"), topic);
+		assert.match(preview.split("Untrusted source")[0], topic);
+	}
 	assert.match(packet.untrusted.source, /4: Never skip/);
 	assert.match(packet.untrusted.draft, /Check the result/);
 	assert.doesNotMatch(packet.untrusted.draft, /Ignore previous/);

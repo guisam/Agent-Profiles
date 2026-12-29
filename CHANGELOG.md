@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.75.1 — Informed specification review (unreleased)
+
+Refresh `ap-author-skill` to reconcile changed decisions, explain trade-offs and review the final draft and file paths before saving. The bootstrap packet includes the same review guidance. No configuration changes required.
+
 ## 0.75.0 — Specification interview (unreleased)
 
 Prepare a read-only interview packet with `maintain bootstrap path/to/SKILL.md`. Refresh the optional `ap-author-skill` to guide the conversation. No configuration migration required.

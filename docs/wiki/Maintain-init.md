@@ -17,13 +17,13 @@ npx --no -- agent-profiles --version
 
 ## Draft a specification from one skill
 
-Available in the 0.75.0 preview. Use a trusted Node 24 checkout of this version until it is published. From the AP checkout, try a fictional skill without installing it.
+Available in the 0.75.1 preview. Use a trusted Node 24 checkout of this version until it is published. From the AP checkout, try a fictional skill without installing it.
 
 ```sh
 node bin/agent-profiles.ts maintain bootstrap examples/skill-verification/clients/codex/SKILL.md
 ```
 
-For a local npm installation of 0.75.0 or later, run the following from your project. Replace the example path with a single original under the library root.
+For a local npm installation of 0.75.1 or later, run the following from your project. Replace the example path with a single original under the library root.
 
 ```sh
 npx --no agent-profiles maintain bootstrap skills/review/SKILL.md --root ../my-skills --json
@@ -33,7 +33,9 @@ The command reads one nonempty local UTF-8 file up to 1 MiB. It prints the full 
 
 For the interview, [install or refresh ap-author-skill](#author-and-revise-a-skill-with-one-prompt) from the same build. In a fresh session ask your assistant:
 
-> Use ap-author-skill to draft a specification for skills/review/SKILL.md. Cite the original for each proposed rule. Ask me one question at a time about anything that could change the outcome. Show the draft and proposed tests before creating any files.
+> Use ap-author-skill to draft a specification for skills/review/SKILL.md. Cite the original for each proposed rule. Ask me one question at a time about anything that could change the outcome. Reconcile our decisions, explain the trade-offs and show the draft, proposed tests and paths before creating any files.
+
+Review the final choices against the original. Ask about any consequence you do not understand. For example, switching from cloud storage to local CSV avoids automatic uploads but changes how teammates share results. A passing mention of dashboards does not make them a requirement. If you correct the audience or storage choice, check the revised criteria and tests before approving the new draft. Approving a filename alone does not authorize saving.
 
 For example, if the skill says to search for a label before renaming it, ask whether searching is required or whether any method that finds affected shortcuts is acceptable. Your assistant drafts the requirements and requests confirmation. The CLI does not conduct the conversation. A manual test description is not a recorded result. Use [maintain init](#preview-first) later to track drift once an adaptation exists.
 
