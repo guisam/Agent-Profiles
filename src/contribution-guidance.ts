@@ -1,6 +1,7 @@
 import { lstatSync, opendirSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import * as z from "zod";
+import { decisionIndex } from "./decision-lifecycle.ts";
 import { safePath } from "./files.ts";
 import { safe } from "./skill-preview.ts";
 
@@ -100,6 +101,7 @@ function read(path: string, max: number) {
 }
 
 type Match = {
+	lifecycle?: ReturnType<ReturnType<typeof decisionIndex>>;
 	score: number;
 	terms: string[];
 	title: string;
@@ -293,6 +295,7 @@ export function guidance(
 			rules.push({ file, line: i + 1, text: excerpt(text, 210) });
 		}
 	}
+	const lookup = decisionIndex(root);
 	let scanned = 0,
 		entries = 0;
 	outer: for (const folder of folders) {
@@ -309,6 +312,7 @@ export function guidance(
 				const file = `${folder}/${e.name}`;
 				const body = read(safePath(root, file), 65536).replace(/\r\n?/g, "\n");
 				scanned++;
+				const lifecycle = lookup(file);
 				const title = body.match(/^#\s+(.+)$/m)?.[1] ?? e.name;
 				const reason =
 					body.match(
@@ -318,7 +322,11 @@ export function guidance(
 					"";
 				consider(title, body, {
 					file: safe(file),
-					detail: excerpt(reason),
+					lifecycle,
+					detail:
+						lifecycle && lifecycle.status !== "current"
+							? `Historical rationale: ${excerpt(reason)}`
+							: excerpt(reason),
 					references: [...new Set(body.match(/#\d+\b/g) ?? [])].slice(0, 5),
 				});
 			}
@@ -393,6 +401,13 @@ export function formatGuidance(r: ReturnType<typeof guidance>) {
 		...r.matches.flatMap((m, index) => [
 			`${m.file ?? `#${m.issue} ${m.state}`}  ${m.title}`,
 			`Matched: ${excerpt(m.terms.join(", "), 95)}`,
+			...(m.lifecycle
+				? [
+						safe(
+							`${m.lifecycle.status} | latest: ${m.lifecycle.current} | ${m.lifecycle.outcome} | ${m.lifecycle.scope}`,
+						),
+					]
+				: []),
 			...(index === 0 ? [m.detail, m.references?.join(" ") ?? ""] : []),
 		]),
 		...(!r.matches.length

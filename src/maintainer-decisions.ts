@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import * as z from "zod";
+import { decisionIndex, recordPath } from "./decision-lifecycle.ts";
 import { safePath } from "./files.ts";
 import { localFile } from "./skill-verification.ts";
 
@@ -20,13 +21,15 @@ const schema = z.strictObject({
 		.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 	date: z.iso.date(),
 	title: line.max(150),
-	outcome: z.enum(["accept", "decline", "revise", "defer"]),
+	outcome: z.enum(["accept", "decline", "revise", "defer", "retired"]),
 	scope: line,
 	decision: line,
 	why: line,
 	source: line,
 	revisit: line.optional(),
 	reply: line.optional(),
+	action: z.enum(["supersede", "narrow", "retire"]).optional(),
+	previous: z.string().regex(recordPath).optional(),
 });
 
 function plain(text: string) {
@@ -50,6 +53,31 @@ export function recordDecision(
 	const d = parsed.data;
 	const file = `decisions/${d.date}-${d.id}.md`;
 	const target = safePath(realpathSync(directory), file);
+	if (
+		Boolean(d.action) !== Boolean(d.previous) ||
+		(d.action === "retire") !== (d.outcome === "retired")
+	)
+		throw new Error(
+			"Supply action and previous together. Only retire uses outcome retired.",
+		);
+	if (d.previous) {
+		const prior = decisionIndex(realpathSync(directory))(d.previous);
+		if (
+			prior?.status !== "current" ||
+			file === d.previous ||
+			d.date < prior.date
+		)
+			throw new Error(
+				"Choose a current, distinct decision from the same or an earlier date.",
+			);
+		if (
+			d.action === "narrow" &&
+			(d.outcome !== prior.outcome || plain(d.scope) === prior.scope)
+		)
+			throw new Error(
+				"Narrowing requires a different scope and the same outcome.",
+			);
+	}
 	const markdown = [
 		`# ${plain(d.title)}`,
 		"",
@@ -57,6 +85,7 @@ export function recordDecision(
 		"",
 		`**Scope** ${plain(d.scope)}`,
 		"",
+		...(d.previous ? [`**Lifecycle** ${d.action} ${d.previous}`, ""] : []),
 		plain(d.decision),
 		"",
 		"## Why",
@@ -86,6 +115,9 @@ export function readDecisions(
 ) {
 	if (paths.length > 8 || new Set(paths).size !== paths.length)
 		throw new Error("Select up to eight distinct decisions.");
+	const lookup = paths.some((p) => recordPath.test(p))
+		? decisionIndex(root)
+		: undefined;
 	return paths.map((file) => {
 		if (!file.endsWith(".md")) throw new Error("Expected a Markdown decision.");
 		const { path, stat } = localFile(root, file);
@@ -95,6 +127,7 @@ export function readDecisions(
 		const text = new TextDecoder("utf8", { fatal: true }).decode(bytes);
 		if (!text.trim()) throw new Error("Empty decision.");
 		files.set(file, bytes);
-		return { file, text };
+		const lifecycle = lookup?.(file);
+		return { file, text, ...(lifecycle ? { lifecycle } : {}) };
 	});
 }

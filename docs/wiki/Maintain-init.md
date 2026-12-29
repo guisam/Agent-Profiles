@@ -572,3 +572,32 @@ In the 0.73.0 preview, install or refresh the optional author skill in the proje
 The assistant reuses facts from the discussion, asks about missing details and prepares the JSON in memory. It can cite a dated local review when there is no public thread. Check the outcome, scope and rationale before sharing the file. The command creates Markdown under `decisions/` only with `--apply`. It does not close the issue, send a message, commit files or update policy.
 
 The optional single-line `reply` input is returned separately as `replyDraft` in JSON. AP omits it from the saved record. Your conversation or terminal may retain it. Review both outputs for sensitive information.
+
+## Change a decision without erasing history
+
+With the 0.74.0 preview, ask the author skill to update a recorded decision. For example, “Keep the restriction on absolute paths for public reports only. Internal sandbox paths are synthetic. Record that change and cite issue 51.”
+
+Start from the current record. Preview and apply a new decision as before. Give it a new ID, the effective date, and the full updated scope, decision, reason and source. Add two JSON fields to link it to the prior record.
+
+```json
+{
+  "id": "public-reports-only",
+  "date": "2026-12-15",
+  "title": "Restrict absolute paths in public reports",
+  "action": "narrow",
+  "previous": "decisions/2026-12-01-report-relative-paths.md",
+  "outcome": "revise",
+  "scope": "Public defect reports only",
+  "decision": "Use relative paths in public reports.",
+  "why": "Internal sandbox paths are synthetic. Public reports can expose private folders.",
+  "source": "Fictional issue #51"
+}
+```
+
+- `narrow` keeps the outcome and requires different scope text. Check manually that the new scope really is smaller.
+- `supersede` replaces the existing decision. Explain the new rule in full.
+- `retire` requires outcome `retired` and ends the decision. Retirement does not imply approval of the original proposal.
+
+Use `maintain guidance` to locate prior records. Matches for AP-generated decisions show the latest file, outcome and scope. In review JSON, inspect `untrusted.decisions[].lifecycle`. When a match is historical, read the file named by `current` and supply it explicitly to `maintain review --decision`. Only selected records are included in full and scanned. Retired chains have no active rule.
+
+Keep the generated filenames and headers intact. AP reads dated decisions in the root decisions directory, up to 512 directory entries and 64 KiB per record. A missing predecessor, cycle or competing successors requires manual reconciliation. Old files remain unchanged. Unrelated Markdown has no inferred status.
