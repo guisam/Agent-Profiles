@@ -79,6 +79,7 @@ function index(files: Map<string, Buffer>): Index {
 function excerpt(
 	before: Buffer | undefined,
 	after: Buffer | undefined,
+	triage = false,
 ): Pick<Change, "diff" | "note"> {
 	const a = text(before ?? Buffer.alloc(0)),
 		b = text(after ?? Buffer.alloc(0));
@@ -96,6 +97,22 @@ function excerpt(
 					? "line endings only"
 					: "byte-only change",
 		};
+	if (triage) {
+		const edits = delta.filter((line) => /^[+-]/.test(line));
+		const chosen =
+			edits.length > 4
+				? [...edits.slice(0, 2), "...", ...edits.slice(-2)]
+				: edits;
+		const diff = chosen
+			.map((line) =>
+				line.length > 180 ? `${line.slice(0, 90)} … ${line.slice(-86)}` : line,
+			)
+			.join("\n");
+		return {
+			diff,
+			...(diff !== edits.join("\n") ? { note: "excerpt truncated" } : {}),
+		};
+	}
 	const diff = delta.slice(0, 20).join("\n").slice(0, 1600);
 	return {
 		diff,
@@ -215,7 +232,7 @@ function details(
 						}),
 					}
 				: {}),
-			...(previous ? excerpt(previous.get(name), files.get(name)) : {}),
+			...(previous ? excerpt(previous.get(name), files.get(name), triage) : {}),
 		});
 	}
 	return {

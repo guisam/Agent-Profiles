@@ -378,3 +378,61 @@ test("preview contrasts reviewed and proposed evidence including withdrawn ratio
 	assert.match(report, /Proposed: Why: Trial succeeded\..*Evidence: missing/);
 	assert.match(report, /Proposed: none recorded/);
 });
+
+test("preview distinguishes a return to review from an unchanged sibling without affecting routing", (t) => {
+	const root = pilot(t),
+		prior = pilot(t),
+		baseline = pilot(t);
+	appendFileSync(join(prior, "canonical/SKILL.md"), "Run bash.\n");
+	writeFileSync(
+		join(root, "clients/codex/CHANGELOG.md"),
+		"Tests may be skipped.",
+	);
+	const policy = { moderators: { codex: "sam" } };
+	const initial = triageDrift(root, baseline, policy);
+	assert.deepEqual(initial.restored, []);
+	assert.match(formatTriage(initial), /Matches review: claude-code/);
+	const report = triageDrift(root, baseline, policy, prior);
+	assert.deepEqual(
+		report.restored.map((v) => v.client),
+		["claude-code"],
+	);
+	assert.equal(report.findings[0].ticket.moderator, "sam");
+	assert.match(
+		formatTriage(report),
+		/Back to reviewed state: canonical — claude-code/,
+	);
+	assert.match(formatTriage(report), /\| \+Tests may be skipped/);
+	rmSync(join(root, "clients/codex/CHANGELOG.md"));
+	assert.equal(triageDrift(root, baseline, policy, prior).restored.length, 2);
+	const file = join(prior, "skill-drift.json");
+	const rows = JSON.parse(readFileSync(file, "utf8"));
+	rows[1].reviewed.canonical = "a".repeat(64);
+	writeFileSync(file, JSON.stringify(rows));
+	assert.deepEqual(
+		triageDrift(root, baseline, policy, prior).restored.map((v) => v.client),
+		["codex"],
+	);
+});
+
+test("preview quotes shared changes once with bounded untrusted lines and withholds sensitive diffs", (t) => {
+	const root = pilot(t),
+		baseline = pilot(t);
+	const file = join(root, "canonical/README.md");
+	writeFileSync(
+		file,
+		`start${"x".repeat(500)}end\ntext\nmore\nextra\nlast\u001b[2J`,
+	);
+	const report = triageDrift(root, baseline);
+	const output = formatTriage(report);
+	assert.equal(report.findings[0].excerpts.length, 1);
+	assert.match(output, /start.* … .*end/);
+	assert.match(output, /last\?\[2J/);
+	assert.match(output, /excerpt truncated/);
+	assert.doesNotMatch(output, /x{100}/);
+	assert.deepEqual(triageDrift(root).findings[0].excerpts, []);
+	writeFileSync(file, "API_KEY=fixture-value");
+	const hidden = triageDrift(root, baseline);
+	assert.match(formatTriage(hidden), /sensitive wording withheld/);
+	assert.doesNotMatch(JSON.stringify(hidden), /fixture-value/);
+});

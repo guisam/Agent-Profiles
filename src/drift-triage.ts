@@ -142,18 +142,78 @@ function assess(row: Row, limits: Rules) {
 	};
 }
 
+function identity({ skill, client, model, adaptation }: Row) {
+	return JSON.stringify([skill, client, model, adaptation]);
+}
+
+function wording(rows: Row[]) {
+	const excerpts = new Map<
+		string,
+		{ file: string; lines: string[]; note?: string }
+	>();
+	for (const row of rows)
+		for (const change of row.changes) {
+			const file = `${change.status} ${change.path}`;
+			if (excerpts.has(file) || (!change.diff && !change.note)) continue;
+			const sensitive = [
+				...change.securitySignals,
+				...(change.previousSignals ?? []),
+			].some((signal) => signal.startsWith("credentials or environment"));
+			excerpts.set(
+				file,
+				sensitive
+					? { file, lines: [], note: "sensitive wording withheld" }
+					: { file, lines: change.diff?.split("\n") ?? [], note: change.note },
+			);
+		}
+	return [...excerpts.values()];
+}
+
 export function triageDrift(
 	root: string,
 	baseline?: string,
 	input: unknown = {},
+	previous?: string,
 ) {
 	const { base, overrides, owners } = policy(input);
 	const rows = skillDrift(root, baseline, undefined, true);
+	const prior = new Map(
+		previous
+			? skillDrift(previous, undefined, undefined, true).map((row) => [
+					identity(row),
+					row,
+				])
+			: [],
+	);
+	const restored = [];
 	const groups = new Map<string, Row[]>();
+	const matching = new Map<string, Row[]>();
 	for (const row of rows) {
 		if (!groups.has(row.skill)) groups.set(row.skill, []);
 		if (row.reasons.length || !row.current?.specification)
 			groups.get(row.skill)?.push(row);
+		else {
+			const old = prior.get(identity(row));
+			if (
+				old?.current &&
+				old.reviewed &&
+				old.reasons.length &&
+				JSON.stringify(revision(old.reviewed)) ===
+					JSON.stringify(revision(row.reviewed)) &&
+				JSON.stringify(old.reviewed.rationale ?? null) ===
+					JSON.stringify(row.reviewed?.rationale ?? null)
+			) {
+				restored.push({
+					skill: row.skill,
+					client: row.client,
+					model: row.model,
+					adaptation: row.adaptation,
+				});
+			} else {
+				if (!matching.has(row.skill)) matching.set(row.skill, []);
+				matching.get(row.skill)?.push(row);
+			}
+		}
 	}
 	const retire: string[] = [];
 	const findings = [];
@@ -182,6 +242,10 @@ export function triageDrift(
 			level,
 			ticket,
 			files: [...new Set(variants.flatMap((v) => v.files))],
+			excerpts: wording(affected),
+			matching: (matching.get(skill) ?? []).map(
+				({ client, model, adaptation }) => ({ client, model, adaptation }),
+			),
 			holds: [...new Set(variants.flatMap((v) => v.holds))],
 			existing: [...new Set(variants.flatMap((v) => v.existing))],
 			variants,
@@ -194,6 +258,7 @@ export function triageDrift(
 	);
 	return {
 		preview: true,
+		restored,
 		checked: rows.length,
 		tickets: findings.filter((f) => f.ticket).length,
 		findings,
@@ -206,11 +271,31 @@ export function formatTriage(report: ReturnType<typeof triageDrift>) {
 	];
 	const safe = (value: string) =>
 		value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "?");
+	for (const v of report.restored)
+		lines.push(
+			safe(
+				`Back to reviewed state: ${v.skill} — ${v.client} ${v.model ?? "*"} (${v.adaptation})`,
+			),
+		);
 	for (const group of report.findings) {
 		lines.push(
 			`[${group.level}] ${group.key} — ${group.ticket ? `create or update: ${group.ticket.title} (${group.ticket.moderator ?? "maintainer"})` : "no ticket"}`,
 		);
-		for (const file of group.files) lines.push(`  ${safe(file)}`);
+		const excerpts = new Map(group.excerpts.map((item) => [item.file, item]));
+		for (const file of group.files) {
+			lines.push(`  ${safe(file)}`);
+			const excerpt = excerpts.get(file);
+			if (excerpt) {
+				for (const line of excerpt.lines) lines.push(`    | ${safe(line)}`);
+				if (excerpt.note) lines.push(`    ${safe(excerpt.note)}`);
+			}
+		}
+		for (const v of group.matching)
+			lines.push(
+				safe(
+					`  Matches review: ${v.client} ${v.model ?? "*"} (${v.adaptation})`,
+				),
+			);
 		for (const hold of group.holds) lines.push(`  Hold: ${safe(hold)}`);
 		for (const signal of group.existing)
 			lines.push(`  Existing signal (unchanged line): ${safe(signal)}`);

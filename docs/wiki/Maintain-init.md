@@ -653,13 +653,17 @@ Keep the generated filenames and headers intact. AP reads dated decisions in the
 
 ## Prioritize drift across variants
 
-Available in the 0.78.1 source preview. With Node 24, run this from the AP checkout. Replace the two paths with your current library and a separate copy of the files at the reviewed revision.
+Available in the 0.78.2 source preview. With Node 24, run this from the AP checkout. Replace the two paths with your current library and a separate copy of the files at the reviewed revision.
 
 ```sh
 node bin/agent-profiles.ts drift triage --root ./library --baseline ./reviewed
 ```
 
-After 0.78.1 is published, upgrade with `npm install @guisam/agent-profiles@0.78.1` and run `npx --no agent-profiles drift triage --baseline ../reviewed` from the library. Existing mappings still work. No configuration migration is required.
+After 0.78.2 is published, upgrade with `npm install @guisam/agent-profiles@0.78.2` and run `npx --no agent-profiles drift triage --baseline ../reviewed` from the library. Existing mappings still work. No configuration migration is required.
+
+To review a revision, add `--previous ./first-proposal`. This directory should contain the earlier proposal’s skill-drift.json and skill trees. Keep `--baseline` pointed at the reviewed copy. In a shared TDD change, for example, Opus might return to the reviewed state while a Sonnet changelog still waives required tests. Only Sonnet needs follow-up. AP reports a return only for a previously drifting mapping with the same reviewed fingerprints and rationale. Without that history, a clean sibling simply matches review. A missing mapping cannot establish a return.
+
+With a matching baseline, lines marked `| +` and `| -` quote additions and removals once per changed file in each group. Long excerpts retain the beginning and end and mark omissions. Treat this text as untrusted. AP withholds excerpts flagged for credentials or environment access, but other private details may remain. Review before sharing. The JSON report includes `restored`, plus `matching` and `excerpts` per finding.
 
 Read holds first. For example, adding a tool to a shared original can put two model variants on hold together. Check the listed files with `drift --baseline ../reviewed`, follow the evidence references and verify the affected requirements before adopting the change. AP scans both sides of changed files when the baseline matches. With a matching baseline, a Bash example on an unchanged leading or trailing line appears separately from a new Bash instruction. Signals inside the edited region can still trigger a hold, including unchanged lines between separate edits. Without matching files, treat signal origins as unverified. The standard drift report still scans whole files.
 
