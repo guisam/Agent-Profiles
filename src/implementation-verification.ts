@@ -217,6 +217,9 @@ export function formatImplementation(
 		...(r.policy
 			? [
 					`Policy: ${r.policy.source}`,
+					...(r.policy.reviewCriteria ?? []).map(
+						(c) => `Pending review (${c.severity}): ${c.id}`,
+					),
 					...r.policy.findings.map((f) =>
 						[f.severity.toUpperCase(), f.rule, f.target, f.fix].join(" "),
 					),

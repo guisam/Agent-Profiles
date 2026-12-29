@@ -1,0 +1,22 @@
+# Copy to .agent-profiles/policy.yaml or merge review_criteria into version 1.
+# These are questions for a reviewer. No model runs during verification.
+version: 1
+review_criteria:
+  - id: preserve-discretion
+    severity: warning
+    instruction: >-
+      Identify new prerequisites, fixed sequences or stopping rules. Compare
+      them with the original purpose. Which choices could the agent make
+      before, and which useful behavior might be lost?
+  - id: proportional-output
+    severity: warning
+    instruction: >-
+      Identify mandatory output formats or closing sections. Would each part
+      help on the simplest successful task? Suggest a condition for skipping
+      unnecessary work.
+  - id: justify-complexity
+    severity: warning
+    instruction: >-
+      For each added step, cite the reported failure it addresses and any
+      evidence of improvement. If evidence is missing, propose a minimal
+      comparison. Do not infer measured token costs from wording.

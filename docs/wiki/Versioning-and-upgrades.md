@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.71.0 — Sourced review context (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.71.0`. No migration is needed. Use [review context](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#include-review-context) with `maintain review --context context.json`. Refresh the optional author skill after previewing `maintain author-skill`. History and policy files remain separate.
+
+## 0.70.0 — Maintainer-defined review criteria (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.70.0`. Existing version 1 rules remain valid. Review now applies structural policy too. Use the same trusted override for verification and review. The experimental 0.69.0 wording signals were replaced before release by [optional project criteria](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-behavioral-scope). Refresh the optional author skill after previewing `maintain author-skill`. Upgrade older clients before adding `review_criteria`.
+
 ## 0.68.0 — Report a problem in plain language (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.68.0`. Preview `maintain author-skill` and review changes before refreshing existing copies with `--apply`. Start a new session. [Ask your assistant to prepare the observation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prepare-a-contribution) or use `maintain contribute --help` for a standalone example. Existing files and configuration still work.

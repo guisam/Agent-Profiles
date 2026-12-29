@@ -182,7 +182,7 @@ Add `--json` to get the specification checks, implementation rows and issues. A 
 
 ## Apply a maintainer policy before submission
 
-In the 0.62.1 development preview, add `.agent-profiles/policy.yaml` at the selected repository root. Choose one or both rules. The limits below are examples.
+In the 0.62.1 development preview, add `.agent-profiles/policy.yaml` at the selected repository root. Choose one or both structural rules, or use the review criteria below. The limits below are examples.
 
 ```yaml
 version: 1
@@ -207,7 +207,7 @@ Refresh unchanged copies with `maintain author-skill` and then `maintain author-
 
 The skill checks policy during verification and repeats that check after edits. Supply a trusted absolute policy path in your request if the CI policy differs. Semantic review cannot clear a failed policy check.
 
-Only `maintain verify --implementation` applies these rules. A missing optional policy leaves existing behavior unchanged. No migration is needed. Verification runs no contributor scripts, assesses no behavior and cannot prevent a PR from being opened. Configure a required CI check for merge enforcement.
+In 0.70.0, both `maintain verify --implementation` and `maintain review` apply these rules. A missing optional policy leaves existing behavior unchanged. No migration is needed. Verification runs no contributor scripts, assesses no behavior and cannot prevent a PR from being opened. Configure a required CI check for merge enforcement.
 
 ## Review an implementation against its specification
 
@@ -474,3 +474,51 @@ All routes accept `--root PATH` and `--json`. Report and export paths resolve fr
 If the best match is an issue, `maintain contribute` checks its selected comment for possible requests in English for transcripts, logs, reproductions, screenshots or benchmarks. Read the full discussion before acting. AP can miss requests or misread conditions. The optional AP fields are separate from the library’s requirements.
 
 For example, if a maintainer asks for a screenshot only when a preview drops a row, a slow preview alone would be insufficient. Without that evidence, keep the report pending. If you later capture the failure, check the current thread and redact sensitive information before considering a reply.
+
+## Review behavioral scope
+
+In the 0.70.0 preview, the maintainer chooses the questions. The [minimalist policy](https://github.com/guisam/Agent-Profiles/blob/main/examples/maintainer-policies/minimalist.yaml) asks whether each change preserves discretion, keeps output proportional and justifies additional work. No style policy is enabled by default.
+
+Try the packaged example from a project with a local npm installation. Replace the skill paths with your own. The ordinary specification and implementation mapping are required.
+
+```sh
+npx --no agent-profiles maintain verify --implementation clients/codex --policy node_modules/@guisam/agent-profiles/examples/maintainer-policies/minimalist.yaml
+npx --no agent-profiles maintain review --implementation clients/codex --original canonical/SKILL.md --policy node_modules/@guisam/agent-profiles/examples/maintainer-policies/minimalist.yaml --json
+```
+
+To adopt it, copy the example to `.agent-profiles/policy.yaml` and omit both overrides. If you already have a policy, merge just the top-level `review_criteria` list alongside `rules`. Keep your existing rules. For example, a project that requires consistent handoffs could use this instead.
+
+```yaml
+version: 1
+review_criteria:
+  - id: handoff
+    severity: error
+    instruction: Does the final response identify the next owner and any unresolved blockers?
+```
+
+Use 1–32 entries with unique IDs (start with a letter, then letters, digits, hyphens or underscores, 64 characters maximum). Give each a severity of `warning` or `error` and a single-line instruction up to 2,000 characters. YAML folded strings with `>-` work too.
+
+Verification validates the format and lists pending IDs. Review includes the questions in `untrusted.policy.reviewCriteria`. Ask your reviewer to assess each ID as satisfied, concern or insufficient evidence, cite lines and suggest a minimal check. Only structural errors and invalid input affect the exit code. Even an error-level semantic criterion is a priority for human review. AP never launches a model to judge it.
+
+For untrusted contributions, use the same trusted `--policy` file from the base revision for both commands. Verify the policy source and treat its content as data. Review the whole change even if all criteria are satisfied.
+
+## Include review context
+
+The 0.71.0 preview lets maintainers explain why a change matters. A required rerun may address a pattern of agents stopping after an edit. A reviewer needs to know how often that happened and whether the change helped.
+
+Try the fictional example from the source checkout.
+
+```sh
+node bin/agent-profiles.ts maintain review --root examples/skill-verification --implementation clients/codex --context context.json --history history.json --json
+```
+
+Use a root-relative JSON file with one or more lists. Omit any you cannot source.
+
+- `philosophy` records library goals and trade-offs.
+- `rationale` describes the problem the contributor wants to solve.
+- `decisions` records earlier choices and their reasons.
+- `evidence` summarizes observations, including failures and unknowns.
+
+Each supplied list takes 1–20 entries like `{"text":"Two baseline sessions skipped the rerun.","source":"Redacted notes A and B"}`. Use single-line strings of at most 1,000 characters each and UTF-8 JSON up to 128 KiB. Keep raw logs, secrets and personal identifiers out.
+
+Read `untrusted.context` alongside requirement-specific defects from `--history` and criteria from `--policy`. AP scans the context for security signals. It does not authenticate sources, retrieve linked material, run tests or change the review verdict.

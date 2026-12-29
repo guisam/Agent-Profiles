@@ -222,12 +222,13 @@ try {
 		"docs/sessions.md",
 		"docs/trust.md",
 		"examples/presets/release-review/preset.yaml",
+		"examples/maintainer-policies/minimalist.yaml",
 		...versionedFiles,
 	].map(built))
 		assert.ok(files.has(file), `Missing package file: ${file}`);
 	for (const file of files) {
 		assert.ok(
-			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
+			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|examples\/maintainer-policies\/minimalist\.yaml$|\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
 				file,
 			),
 			`Unexpected package file: ${file}`,

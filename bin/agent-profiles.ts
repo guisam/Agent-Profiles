@@ -269,6 +269,7 @@ try {
 			baseline: { type: "string" },
 			implementation: { type: "string" },
 			policy: { type: "string" },
+			context: { type: "string" },
 			history: { type: "string" },
 			original: { type: "string" },
 			canonical: { type: "boolean" },
@@ -336,13 +337,18 @@ try {
 	if (
 		values.policy !== undefined &&
 		(command !== "maintain" ||
-			positionals[1] !== "verify" ||
+			!["verify", "review"].includes(positionals[1]) ||
 			!values.implementation ||
 			!values.policy)
 	)
 		throw new Error(
-			"--policy requires maintain verify --implementation and a policy file",
+			"--policy requires maintain verify or review with --implementation and a policy file",
 		);
+	if (
+		values.context !== undefined &&
+		(command !== "maintain" || positionals[1] !== "review")
+	)
+		throw new Error("--context requires maintain review");
 	if (
 		(values.history !== undefined || values.original !== undefined) &&
 		(command !== "maintain" || positionals[1] !== "review")
@@ -496,7 +502,7 @@ Commands:
   library     Search public GitHub sources, preview skills and manage the local store
   maintain contribute <observation.json|-> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]  Plan a local contribution
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
-  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--history <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
+  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
@@ -878,13 +884,19 @@ Examples:
 			positionals.length > 3 ||
 			[...seen].some(
 				(k) =>
-					!["root", "json", "implementation", "history", "original"].includes(
-						k,
-					),
+					![
+						"root",
+						"json",
+						"implementation",
+						"history",
+						"context",
+						"original",
+						"policy",
+					].includes(k),
 			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--history <file.json>] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--root <directory>] [--json]",
 			);
 		const { implementationReview, formatImplementationReview } = await import(
 			"../src/implementation-review.ts"
@@ -895,6 +907,8 @@ Examples:
 			positionals[2],
 			values.history,
 			values.original,
+			values.policy,
+			values.context,
 		);
 		console.log(
 			values.json

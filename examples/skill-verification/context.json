@@ -1,0 +1,26 @@
+{
+  "philosophy": [
+    {
+      "text": "Keep the regression check small enough to repeat after every fix.",
+      "source": "Fictional library guide, testing principles"
+    }
+  ],
+  "rationale": [
+    {
+      "text": "The contributor wants to require a rerun because the assistant sometimes stops after editing.",
+      "source": "Fictional submission, problem statement"
+    }
+  ],
+  "decisions": [
+    {
+      "text": "Keep the original assertion intact so the rerun tests the same defect.",
+      "source": "Fictional decision log, entry 4"
+    }
+  ],
+  "evidence": [
+    {
+      "text": "Two illustrative baseline traces omitted the rerun. No candidate trace is available.",
+      "source": "Synthetic contributor notes, examples A and B"
+    }
+  ]
+}

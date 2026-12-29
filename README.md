@@ -103,6 +103,8 @@ The assistant can prepare the report in memory. Supply a local issue export if y
 
 ## For skill maintainers
 
+In the 0.70.0 preview, [choose your own acceptance criteria](docs/wiki/Maintain-init.md#review-behavioral-scope). Start with the [minimalist example](examples/maintainer-policies/minimalist.yaml) or write questions that fit your library. AP checks policy structure and leaves the judgments to your reviewer.
+
 To check the maintainer workflow from a Node 24 development checkout, run `npm run test:libraries`. The [four-library acceptance suite](docs/wiki/Maintain-init.md#repeat-the-four-library-acceptance-suite) also supports an optional GitHub replay. These independent checks imply no affiliation or endorsement.
 
 In the 0.66.0 preview, [check existing contribution rules and prior decisions](docs/wiki/Maintain-init.md#find-contribution-guidance-before-submitting) before opening an issue. Try `agent-profiles maintain guidance "grilling confidence labels on questions" --root ../skills` against a local skill library. No AP setup is required there.
