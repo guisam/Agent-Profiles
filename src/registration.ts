@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { formatDependency } from "./diagnostics.ts";
 import { applyChanges, type FileChange, readLocal, safePath } from "./files.ts";
-import { invocationEntries } from "./invocation.ts";
+import { previewInvocation } from "./resolve.ts";
 
 const receipt = ".agent-profiles/native-registrations.json";
 const hosts = ["claude", "codex", "gemini"];
@@ -217,18 +218,15 @@ export function nativeRegistration(input: {
 			!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(model)
 		)
 			throw new Error("Expected claude, codex or gemini followed by :model");
-		const entries = invocationEntries(
+		const preview = previewInvocation(
 			{ root, storeRoot, host, model, identitySource: "user", role },
 			id,
 		);
 		return {
 			host,
 			model,
-			packages: entries.map((entry) => ({
-				id: entry.id,
-				name: entry.name,
-				version: entry.version,
-			})),
+			packages: preview.packages,
+			...(preview.routes.length ? { routes: preview.routes } : {}),
 		};
 	});
 	const { changes, owned } = plan(
@@ -305,10 +303,10 @@ export function formatRegistration(r: ReturnType<typeof nativeRegistration>) {
 		r.status === "preview"
 			? "Preview only. Repeat with --apply to write."
 			: "Applied.",
-		...r.checks.map(
-			(c) =>
-				`${c.host} ${c.model} loads ${c.packages.map((p) => `${p.name}@${p.version}`).join(", ")}`,
-		),
+		...r.checks.flatMap((c) => [
+			`${c.host} ${c.model} loads ${c.packages.map((p) => `${p.name}@${p.version}`).join(", ")}`,
+			...(c.routes ?? []).map(formatDependency),
+		]),
 		...(r.files.length
 			? r.files.map((f) => `${f.action} ${f.path}`)
 			: ["No file changes."]),

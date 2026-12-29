@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.77.0 — Interactive and native dependency fallback (unreleased)
+
+An exact host and model assignment wins. For missing matches, request one-time confirmation or select an operator-declared native capability. Preview routes without delivering instructions. Machine and project trust restrictions apply together. See [configuration and upgrade instructions](docs/wiki/Versioning-and-upgrades.md).
+
+## 0.76.0 — Dependency selection (unreleased)
+
+Packaged skills can require an explicit host and model assignment for individual dependencies. Existing defaults remain unchanged. Resolution reports the selected version, assignment and policy per dependency. See [upgrade instructions](docs/wiki/Versioning-and-upgrades.md).
+
 ## 0.75.2 — Standalone author installation and specification scope (unreleased)
 
 Run init after installing the standalone author skill. Refresh ap-author-skill to check example scope and separate independently failing requirements. No settings changes required.

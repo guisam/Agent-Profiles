@@ -420,7 +420,16 @@ export function verifySshSignature({
 
 // --- trust policy
 
+export const dependencyModes = [
+	"canonical",
+	"strict",
+	"confirm",
+	"native",
+] as const;
+export type DependencyMode = (typeof dependencyModes)[number];
 export type TrustPolicy = {
+	allowedFallbacks: string[][];
+	nativeDependencies: string[];
 	/** Policy files that contributed, machine first. */
 	files: string[];
 	allowedSigners: string | null;
@@ -448,6 +457,8 @@ const MACHINE_KEYS = [
 	"namespaces",
 	"effects",
 	"principals",
+	"allowed_dependency_fallbacks",
+	"native_dependencies",
 ];
 // A project file is repository content any process can edit: it narrows, never widens,
 // and never names keys.
@@ -457,6 +468,8 @@ const PROJECT_KEYS = [
 	"namespaces",
 	"effects",
 	"principals",
+	"allowed_dependency_fallbacks",
+	"native_dependencies",
 ];
 
 function expandHome(value: string, base: string) {
@@ -522,6 +535,8 @@ function readPolicyFile(file: string, keys: string[], problems: string[]) {
 		namespaces: list("namespaces"),
 		effects: list("effects", EFFECTS),
 		principals: list("principals"),
+		fallbacks: list("allowed_dependency_fallbacks", [...dependencyModes]),
+		native: list("native_dependencies"),
 	};
 }
 
@@ -556,6 +571,12 @@ export function loadTrustPolicy({
 		machine?.effects ?? DEFAULT_EFFECTS,
 	);
 	const policy: TrustPolicy = {
+		allowedFallbacks: layers.flatMap((layer) =>
+			layer.fallbacks ? [layer.fallbacks] : [],
+		),
+		nativeDependencies: (machine?.native ?? []).filter(
+			(entry) => !project?.native || project.native.includes(entry),
+		),
 		files,
 		allowedSigners: machine?.allowedSigners ?? null,
 		signingKey: machine?.signingKey ?? null,

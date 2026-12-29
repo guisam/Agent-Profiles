@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
 	closeSync,
 	existsSync,
@@ -24,6 +25,7 @@ import {
 	integrations,
 	managedSurface,
 } from "./integrations.ts";
+import { invocationBodies } from "./invocation.ts";
 import { readLockState } from "./package-lock.ts";
 import {
 	safePath as guardedPath,
@@ -44,7 +46,11 @@ import {
 	releasedPackage,
 	revisionClosure,
 } from "./revisions.ts";
-import { loadTrustPolicy } from "./trust.ts";
+import {
+	type DependencyMode,
+	dependencyModes,
+	loadTrustPolicy,
+} from "./trust.ts";
 
 /**
  * Parsed YAML (`toJS({mapAsMap: true})`). Its shape is unknown until mapping(),
@@ -661,6 +667,7 @@ export function validateConfiguration({
 		"skills",
 	);
 	const skillDependencies = new Map<string, string[]>();
+	const dependencyPolicies = new Map<string, Map<string, DependencyMode>>();
 	const hosts = integrations.filter((adapter) => adapter.skills);
 	const hostOf = (source: YamlMap) =>
 		hosts.find((adapter) => adapter.id === source.get("host"));
@@ -675,7 +682,9 @@ export function validateConfiguration({
 				source,
 				`skills.${id}`,
 				["package", "version"],
-				config.get("version") === 3 ? ["revision", "requires"] : ["requires"],
+				config.get("version") === 3
+					? ["revision", "requires", "dependency_fallback"]
+					: ["requires", "dependency_fallback"],
 			);
 			if (source.has("requires")) {
 				const ids = skillFiles(
@@ -684,6 +693,22 @@ export function validateConfiguration({
 					(dep) => dep,
 				);
 				if (ids.length) skillDependencies.set(id, ids);
+			}
+			if (source.has("dependency_fallback")) {
+				const key = `skills.${id}.dependency_fallback`;
+				const configured = mapping(source.get("dependency_fallback"), key);
+				const policies = new Map<string, DependencyMode>();
+				for (const [dep, mode] of configured) {
+					if (!skillDependencies.get(id)?.includes(dep))
+						fail(key, `undeclared dependency: ${dep}`);
+					if (!dependencyModes.some((value) => value === mode))
+						fail(
+							`${key}.${dep}`,
+							"expected canonical, strict, confirm or native",
+						);
+					policies.set(dep, mode as DependencyMode);
+				}
+				dependencyPolicies.set(id, policies);
 			}
 			bindPackage(
 				`skills.${id}`,
@@ -1137,6 +1162,7 @@ export function validateConfiguration({
 		roles,
 		roleSkills,
 		skillDependencies,
+		dependencyPolicies,
 		workflowLinks,
 	};
 }
@@ -1607,7 +1633,16 @@ function resolveCore(
 	}
 	// Dependencies are binding IDs. Each version has already been selected for this assignment.
 	const activated = new Set<string>();
-	const skillLinks: { owner: string; dependency: string }[] = [];
+	const skillLinks: {
+		owner: string;
+		dependency: string;
+		policy: DependencyMode;
+		source: string;
+		route: "match" | "package" | "confirm" | "native";
+		selectedBy: string;
+		version: string | null;
+		capability?: string;
+	}[] = [];
 	function activate(id: string) {
 		if (activated.has(id)) return;
 		for (const dep of validated.skillDependencies.get(id) ?? []) {
@@ -1619,8 +1654,46 @@ function resolveCore(
 					`skills.${id}.requires`,
 					`both skills must use instruction delivery: ${dep}`,
 				);
-			activate(dep);
-			skillLinks.push({ owner: id, dependency: dep });
+			const specified = validated.dependencyPolicies.get(id)?.get(dep);
+			const policy = specified ?? "canonical";
+			const source = specified
+				? `skills.${id}.dependency_fallback.${dep}`
+				: "default";
+			// selectPackages already checked every selector, including the active role.
+			// A default or generic assignment is not an exact host/model match.
+			const chosen = selectedPackages.get(`skills.${dep}`)?.output.package;
+			if (!chosen)
+				fail(`skills.${id}.requires`, `missing package selection for ${dep}`);
+			if (
+				policy === "strict" &&
+				(!chosen.selectors.host || !chosen.selectors.model)
+			)
+				fail(
+					`skills.${id}.dependency_fallback.${dep}`,
+					`strict requires an assignment matching both host and model for ${dep} (${host ?? "unknown host"}, ${model ?? "unknown model"}). Configure a matching assignment before activation.`,
+				);
+			const exact = Boolean(chosen.selectors.host && chosen.selectors.model);
+			const route = exact
+				? "match"
+				: policy === "native"
+					? "native"
+					: policy === "confirm"
+						? "confirm"
+						: "package";
+			if (route !== "native") activate(dep);
+			skillLinks.push({
+				owner: id,
+				dependency: dep,
+				policy,
+				source,
+				route,
+				selectedBy:
+					route === "native" ? "machine-capability" : chosen.selectedBy,
+				version: route === "native" ? null : chosen.version,
+				...(route === "native"
+					? { capability: [host, model, selectedRole, dep].join("/") }
+					: {}),
+			});
 		}
 		activated.add(id);
 	}
@@ -2229,11 +2302,46 @@ function resolveCore(
 	};
 }
 
-function resolveInstructionsOperation(input: ResolveOptions = {}) {
-	const result = withholdUntrusted(resolveCore(input).resolution, input);
+function checkedSelection(input: ResolveOptions = {}) {
+	const resolved = resolveCore(input).resolution;
+	const root = realpathSync(input.root ?? process.cwd());
+	const trust = loadTrustPolicy({ root });
+	const result = withholdUntrusted(resolved, input, root, trust);
 	if (result.skillLinks) {
 		const allowed = new Set(result.available.map((item) => item.id));
-		for (const { owner, dependency } of result.skillLinks) {
+		for (const {
+			owner,
+			dependency,
+			route,
+			policy,
+			capability,
+		} of result.skillLinks) {
+			const key = `skills.${owner}.requires`;
+			if (
+				route !== "match" &&
+				(trust?.problems.length ||
+					trust?.allowedFallbacks.some((list) => !list.includes(policy)))
+			)
+				fail(key, `trust policy forbids ${policy} fallback for ${dependency}`);
+			if (route === "native") {
+				if (
+					!result.host ||
+					result.host.includes("/") ||
+					!result.model ||
+					!capability ||
+					!trust?.nativeDependencies.includes(capability)
+				)
+					fail(
+						key,
+						`native capability unavailable or not permitted for ${dependency}. Check the machine capability declaration.`,
+					);
+				if (
+					result.loaded.some(
+						(entry) => entry.kind.endsWith("-skill") && entry.id === dependency,
+					)
+				)
+					fail(key, `conflicting native and packaged routes for ${dependency}`);
+			}
 			if (!allowed.has(owner) || !allowed.has(dependency))
 				fail(
 					`skills.${owner}.requires`,
@@ -2257,9 +2365,12 @@ function withholdUntrusted<
 		available: { id: string; package?: { name: string; version: string } }[];
 		loaded: { id: string; package?: { name: string; version: string } }[];
 	},
->(resolution: R, input: ResolveOptions) {
-	const root = realpathSync(input.root ?? process.cwd());
-	const policy = loadTrustPolicy({ root });
+>(
+	resolution: R,
+	input: ResolveOptions,
+	root: string,
+	policy: ReturnType<typeof loadTrustPolicy>,
+) {
 	if (input.requireSignedSkills && !policy?.requireApproval)
 		throw new Error("Signed skill approvals required");
 	if (!policy) return resolution;
@@ -2386,7 +2497,67 @@ function resolveCandidateCaptureOperation(
 	return resolveCore(input, candidate);
 }
 
-export const resolveInstructions = inStoreSession(resolveInstructionsOperation);
+const checkSelection = inStoreSession(checkedSelection);
+type Selection = ReturnType<typeof checkSelection>;
+function pendingFallbacks(result: Selection) {
+	return result.skillLinks?.filter((link) => link.route === "confirm") ?? [];
+}
+
+export function resolveInstructions(input: ResolveOptions = {}) {
+	const result = checkSelection(input);
+	const pending = pendingFallbacks(result)[0];
+	if (pending)
+		throw new Error(
+			`User confirmation required for ${pending.owner} → ${pending.dependency}@${pending.version}. Use interactive resolve or an MCP client supporting elicitation.`,
+		);
+	return result;
+}
+
+// Never expose a pending body to the caller or reuse consent across selections.
+export async function resolveInteractive(
+	input: ResolveOptions,
+	ask: (message: string, selection: string) => Promise<boolean>,
+) {
+	const result = checkSelection(input);
+	const pending = pendingFallbacks(result);
+	if (!pending.length) return result;
+	const choices = pending
+		.map(
+			(link) =>
+				`${link.owner} → ${link.dependency}@${link.version} (${link.selectedBy})`,
+		)
+		.join(", ");
+	const message = `No host/model match. Use these fallback packages once for ${result.host}/${result.model}, role ${result.role}? ${choices}`;
+	if (
+		!(await ask(
+			message.replace(/[\x00-\x1f\x7f]/g, " "),
+			createHash("sha256").update(JSON.stringify(result)).digest("hex"),
+		))
+	)
+		throw new Error("Dependency fallback not confirmed. Delivery stopped.");
+	const fresh = checkSelection(input);
+	if (JSON.stringify(result) !== JSON.stringify(fresh))
+		throw new Error("Selection changed during confirmation. Resolve again.");
+	return fresh;
+}
+
+export function previewInvocation(input: ResolveOptions, id: string) {
+	const result = checkSelection({
+		...input,
+		skills: [id],
+		requireSignedSkills: true,
+	});
+	if (!input.model?.trim() || result.installRequired || result.workflow)
+		throw new Error("Expected model and locked skill packages");
+	return {
+		packages: invocationBodies(result, id).map(({ id, name, version }) => ({
+			id,
+			name,
+			version,
+		})),
+		routes: result.skillLinks ?? [],
+	};
+}
 /**
  * The configured selection, before the trust policy withholds anything (#71):
  * for library pins, outdated and update, which reason about configuration rather

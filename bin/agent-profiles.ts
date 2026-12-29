@@ -24,7 +24,11 @@ import {
 	rootPath,
 } from "../src/package-store.ts";
 import { readPackage, type Untyped } from "../src/packages.ts";
-import { type ResolveOptions, resolveInstructions } from "../src/resolve.ts";
+import {
+	type ResolveOptions,
+	resolveInstructions,
+	resolveInteractive,
+} from "../src/resolve.ts";
 import { retainRevisionManifest } from "../src/revisions.ts";
 import { findRoot } from "../src/root.ts";
 import { discoverSkills } from "../src/skills.ts";
@@ -1964,7 +1968,12 @@ Examples:
 			process.once("SIGINT", stop);
 			process.once("SIGTERM", stop);
 		} else if (command === "resolve") {
-			const result = resolveInstructions(selectors);
+			const result =
+				stdin.isTTY && stdout.isTTY && !values.json
+					? await resolveInteractive(selectors, async (message) =>
+							/^y(es)?$/i.test((await question(`${message} [y/N] `)).trim()),
+						)
+					: resolveInstructions(selectors);
 			if (values["record-session"]) {
 				const { createSessionRecorder } = await import("../src/sessions.ts");
 				const { ownVersion } = await import("../src/install.ts");
