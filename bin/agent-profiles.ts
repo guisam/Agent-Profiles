@@ -207,6 +207,11 @@ async function question(prompt: string) {
 	}
 }
 
+const decisionHelp = `Usage: agent-profiles maintain decision <decision.json|-> [--root <directory>] [--apply] [--json]
+Preview one local Markdown record. Use --apply to create it without overwriting.
+Required single-line fields: id (lowercase slug), date (YYYY-MM-DD), title, outcome (accept, decline, revise or defer), scope, decision, why, source.
+Optional: revisit (what would justify reconsideration), reply (redacted contributor draft, returned only).
+The reply is never saved in the Markdown record or sent.`;
 const contributionHelp = `Usage: agent-profiles maintain contribute <observation.json|-> [--root <directory>] [--issues <file>] [--evidence <file>] [--route triage|issue|personal|evidence] [--json]
 
 Ask your assistant: "I had a problem with a skill. Help me report it using maintain contribute."
@@ -269,6 +274,7 @@ try {
 			baseline: { type: "string" },
 			implementation: { type: "string" },
 			policy: { type: "string" },
+			decision: { type: "string", multiple: true },
 			context: { type: "string" },
 			history: { type: "string" },
 			original: { type: "string" },
@@ -345,10 +351,14 @@ try {
 			"--policy requires maintain verify or review with --implementation and a policy file",
 		);
 	if (
-		values.context !== undefined &&
+		(values.context !== undefined || values.decision !== undefined) &&
 		(command !== "maintain" || positionals[1] !== "review")
 	)
-		throw new Error("--context requires maintain review");
+		throw new Error(
+			values.decision
+				? "--decision requires maintain review"
+				: "--context requires maintain review",
+		);
 	if (
 		(values.history !== undefined || values.original !== undefined) &&
 		(command !== "maintain" || positionals[1] !== "review")
@@ -432,9 +442,14 @@ try {
 	for (const [index, token] of tokens.entries()) {
 		if (token.kind !== "option") continue;
 		if (
-			!["agent", "role", "skill", "source", "protect-root"].includes(
-				token.name,
-			) &&
+			![
+				"agent",
+				"role",
+				"skill",
+				"source",
+				"protect-root",
+				"decision",
+			].includes(token.name) &&
 			seen.has(token.name)
 		)
 			throw new Error(`--${token.name} may not repeat; use it once`);
@@ -471,6 +486,31 @@ try {
 				"Cannot locate the agent-profiles package root (package.json)",
 			);
 		console.log(JSON.parse(readFileSync(manifest, "utf8")).version);
+	} else if (
+		command === "maintain" &&
+		positionals[1] === "decision" &&
+		!values.version
+	) {
+		if (values.help) console.log(decisionHelp);
+		else {
+			if (
+				positionals.length !== 3 ||
+				[...seen].some((k) => !["root", "apply", "json"].includes(k)) ||
+				(positionals[2] === "-" && stdin.isTTY)
+			)
+				throw new Error(decisionHelp);
+			const { recordDecision } = await import("../src/maintainer-decisions.ts");
+			const result = recordDecision(
+				values.root ?? process.cwd(),
+				readReport(positionals[2] === "-" ? 0 : positionals[2], "decision"),
+				values.apply,
+			);
+			console.log(
+				values.json
+					? JSON.stringify(result, null, 2)
+					: `${(result.written ? "Created " : "Preview ") + result.file}\n\n${result.markdown}${result.replyDraft ? `\nContributor reply draft (not sent)\n${result.replyDraft}` : ""}`,
+			);
+		}
 	} else if (contributing && values.help) {
 		console.log(contributionHelp);
 	} else if (values.help || !command) {
@@ -502,7 +542,8 @@ Commands:
   library     Search public GitHub sources, preview skills and manage the local store
   maintain contribute <observation.json|-> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]  Plan a local contribution
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
-  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--root <directory>] [--json]  Prepare a semantic review packet
+  maintain decision <decision.json|-> [--root <directory>] [--apply] [--json]  Record a maintainer decision
+  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
@@ -890,13 +931,14 @@ Examples:
 						"implementation",
 						"history",
 						"context",
+						"decision",
 						"original",
 						"policy",
 					].includes(k),
 			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]",
 			);
 		const { implementationReview, formatImplementationReview } = await import(
 			"../src/implementation-review.ts"
@@ -909,6 +951,7 @@ Examples:
 			values.original,
 			values.policy,
 			values.context,
+			values.decision,
 		);
 		console.log(
 			values.json

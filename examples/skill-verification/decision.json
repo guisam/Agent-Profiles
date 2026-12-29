@@ -1,0 +1,11 @@
+{
+  "id": "report-relative-paths",
+  "date": "2026-12-01",
+  "title": "Use relative paths in defect reports",
+  "outcome": "revise",
+  "scope": "Report skill across all clients",
+  "decision": "Keep enough directory context to distinguish files without absolute paths.",
+  "why": "Absolute paths can expose the reporter's private workspace in shared reports.",
+  "source": "Fictional issue #42, maintainer reply",
+  "revisit": "Show a redacted case where project-relative paths are ambiguous."
+}
