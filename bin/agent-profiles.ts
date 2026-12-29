@@ -547,6 +547,7 @@ Commands:
   maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
+  maintain bootstrap <path/to/SKILL.md> [--root <directory>] [--json]  Prepare a read-only specification interview
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
@@ -900,6 +901,24 @@ Examples:
 			values.json
 				? JSON.stringify(result, null, 2)
 				: formatContribution(result),
+		);
+	} else if (command === "maintain" && positionals[1] === "bootstrap") {
+		if (
+			positionals.length !== 3 ||
+			[...seen].some((k) => !["root", "json"].includes(k))
+		)
+			throw new Error(
+				"Usage: agent-profiles maintain bootstrap <path/to/SKILL.md> [--root <directory>] [--json]",
+			);
+		const { bootstrapSpecification, formatBootstrap } = await import(
+			"../src/maintain.ts"
+		);
+		const packet = bootstrapSpecification(
+			values.root ?? process.cwd(),
+			positionals[2],
+		);
+		console.log(
+			values.json ? JSON.stringify(packet, null, 2) : formatBootstrap(packet),
 		);
 	} else if (command === "maintain" && positionals[1] === "guidance") {
 		if (

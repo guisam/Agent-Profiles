@@ -16,12 +16,7 @@ export function statusSkillChanges(
 	return bundledSkillChanges(root, packageRoot, hosts, "ap-status");
 }
 
-export function bundledSkillChanges(
-	root: string,
-	packageRoot: string,
-	hosts: string[] | null,
-	id: "ap-status" | "ap-author-skill",
-): FileChange[] {
+function readOwnership(root: string, id: "ap-status" | "ap-author-skill") {
 	const ownershipFile =
 		id === "ap-status"
 			? ".agent-profiles/status-skill.json"
@@ -48,6 +43,32 @@ export function bundledSkillChanges(
 			!/^[a-f0-9]{64}$/.test(hash)
 		)
 			throw new Error(`${ownershipFile}: invalid managed skill entry ${file}`);
+	return { ownershipFile, directories, beforeOwnership, owned, allowed };
+}
+
+// A standalone author install may predate init and use an older bundled version.
+export function isStandaloneAuthorInstall(root: string, entries: string[]) {
+	if (entries.length !== 1 || entries[0] !== "author-skill.json") return false;
+	const { owned, allowed } = readOwnership(root, "ap-author-skill");
+	return (
+		Object.keys(owned).length === allowed.size &&
+		[...allowed].every((file) => {
+			const content = readLocal(root, file);
+			return content !== null && digest(content) === owned[file];
+		})
+	);
+}
+
+export function bundledSkillChanges(
+	root: string,
+	packageRoot: string,
+	hosts: string[] | null,
+	id: "ap-status" | "ap-author-skill",
+): FileChange[] {
+	const { ownershipFile, directories, beforeOwnership, owned } = readOwnership(
+		root,
+		id,
+	);
 	const changes: FileChange[] = [];
 	if (hosts === null) {
 		for (const [file, hash] of Object.entries(owned)) {
