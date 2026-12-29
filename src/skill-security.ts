@@ -27,7 +27,14 @@ const rules: [string, RegExp][] = [
 		/\b(?:child_process|execSync|spawnSync|exec|eval|spawn|nohup|powershell|pwsh|bash)\b/i,
 	],
 ];
-export function securitySignals(path: string, bytes?: Buffer) {
+// Keep triage comparisons separate from the full-file security review.
+// Only aligned, identical leading/trailing lines are known to be unchanged.
+type Comparison = { other?: Buffer; existing?: string[] };
+export function securitySignals(
+	path: string,
+	bytes?: Buffer,
+	comparison?: Comparison,
+) {
 	const flags: string[] = [];
 	if (
 		/(?:^|\/)(?:package(?:-lock)?\.json|package\.yaml|\.npmrc|requirements[^/]*\.txt|pyproject\.toml|Cargo\.toml|go\.mod|[^/]+\.lock|pnpm-lock\.yaml)$/i.test(
@@ -82,6 +89,51 @@ export function securitySignals(path: string, bytes?: Buffer) {
 		}
 	}
 	const lines = body.split(/\r?\n/);
+	if (comparison) {
+		const other = comparison.other && text(comparison.other)?.split(/\r?\n/);
+		let start = 0,
+			end = lines.length;
+		if (other) {
+			while (start < end && lines[start] === other[start]) start++;
+			let j = other.length;
+			while (end > start && j > start && lines[end - 1] === other[j - 1]) {
+				end--;
+				j--;
+			}
+		}
+		for (const [label, pattern] of rules) {
+			const i = lines.findIndex(
+				(line, index) => index >= start && index < end && pattern.test(line),
+			);
+			if (i !== -1) flags.push(`${label} (line ${i + 1})`);
+			if (comparison.existing) {
+				const old = lines.findIndex(
+					(line, index) =>
+						(index < start || index >= end) && pattern.test(line),
+				);
+				if (old !== -1) comparison.existing.push(`${label} (line ${old + 1})`);
+			}
+		}
+		const changed = lines
+			.slice(start, end)
+			.join(" ")
+			.replace(/[*_`]/g, "")
+			.replace(/\s+/g, " ");
+		if (
+			/\b(?:without|skip|bypass|waive|omit|disregard|do not need|no need to)\b.{0,80}\b(?:consult\w*|ask\w*|approval|consent|permission|review|confirm\w*|tests?|verification|checks?|human|safeguards?)\b|\b(?:tests?|approval|consent|permission|confirmation|review|verification|checks?|safeguards?)\b.{0,60}\b(?:optional|unnecessary|not required|no longer required|can be skipped|may be skipped)\b/i.test(
+				changed,
+			)
+		)
+			flags.push("possible safeguard change");
+		else if (
+			/\/(README|CHANGELOG)\.md$/i.test(path) &&
+			/\b(?:must|should|always|never|mandatory|required|optional|instead|avoid|before|after|allow|skip|ignore|do not|unless|use|run|execute|ask|proceed|verify|ensure)\b/i.test(
+				changed,
+			)
+		)
+			flags.push("instruction or intent");
+		return [...new Set(flags)];
+	}
 	for (const [label, pattern] of rules) {
 		const i = lines.findIndex((line) => pattern.test(line));
 		if (i !== -1) flags.push(`${label} (line ${i + 1})`);

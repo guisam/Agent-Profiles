@@ -60,6 +60,8 @@ For a single original with no adaptation yet, [draft a specification with a main
 
 For your own library, [pair an original skill with an adaptation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) using `npx --no agent-profiles maintain init` from that library after installing AP there. Record why the instructions differ and what must stay true. Review drift when either changes. The installed guide is in `node_modules/@guisam/agent-profiles/docs/wiki/Maintain-init.md`.
 
+In the 0.78.2 source preview, run `node bin/agent-profiles.ts drift triage --root <library> --baseline <reviewed-directory>` from the AP checkout. [Preview one ticket per affected skill](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prioritize-drift-across-variants) with all its affected models before deciding who should review it.
+
 - [Set review criteria](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-behavioral-scope) and [review submissions](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-a-contribution-on-one-screen).
 - [Record decisions and their rationale](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#record-a-maintainer-decision) and [revise earlier decisions](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#change-a-decision-without-erasing-history).
 - [Report a problem or prepare a contribution](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prepare-a-contribution). Review the local draft and redact sensitive information before sharing.

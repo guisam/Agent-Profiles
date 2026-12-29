@@ -650,3 +650,44 @@ Start from the current record. Preview and apply a new decision as before. Give 
 Use `maintain guidance` to locate prior records. Matches for AP-generated decisions show the latest file, outcome and scope. In review JSON, inspect `untrusted.decisions[].lifecycle`. When a match is historical, read the file named by `current` and supply it explicitly to `maintain review --decision`. Only selected records are included in full and scanned. Retired chains have no active rule.
 
 Keep the generated filenames and headers intact. AP reads dated decisions in the root decisions directory, up to 512 directory entries and 64 KiB per record. A missing predecessor, cycle or competing successors requires manual reconciliation. Old files remain unchanged. Unrelated Markdown has no inferred status.
+
+## Prioritize drift across variants
+
+Available in the 0.78.2 source preview. With Node 24, run this from the AP checkout. Replace the two paths with your current library and a separate copy of the files at the reviewed revision.
+
+```sh
+node bin/agent-profiles.ts drift triage --root ./library --baseline ./reviewed
+```
+
+After 0.78.2 is published, upgrade with `npm install @guisam/agent-profiles@0.78.2` and run `npx --no agent-profiles drift triage --baseline ../reviewed` from the library. Existing mappings still work. No configuration migration is required.
+
+To review a revision, add `--previous ./first-proposal`. This directory should contain the earlier proposal’s skill-drift.json and skill trees. Keep `--baseline` pointed at the reviewed copy. In a shared TDD change, for example, Opus might return to the reviewed state while a Sonnet changelog still waives required tests. Only Sonnet needs follow-up. AP reports a return only for a previously drifting mapping with the same reviewed fingerprints and rationale. Without that history, a clean sibling simply matches review. A missing mapping cannot establish a return.
+
+With a matching baseline, lines marked `| +` and `| -` quote additions and removals once per changed file in each group. Long excerpts retain the beginning and end and mark omissions. Treat this text as untrusted. AP withholds excerpts flagged for credentials or environment access, but other private details may remain. Review before sharing. The JSON report includes `restored`, plus `matching` and `excerpts` per finding.
+
+Read holds first. For example, adding a tool to a shared original can put two model variants on hold together. Check the listed files with `drift --baseline ../reviewed`, follow the evidence references and verify the affected requirements before adopting the change. AP scans both sides of changed files when the baseline matches. With a matching baseline, a Bash example on an unchanged leading or trailing line appears separately from a new Bash instruction. Signals inside the edited region can still trigger a hold, including unchanged lines between separate edits. Without matching files, treat signal origins as unverified. The standard drift report still scans whole files.
+
+Compare the reviewed and proposed rationale together, especially when a reference disappeared. Inspect the full diff before deciding. The preview uses English wording patterns to flag possible changes to safeguards, including instructions in documentation. It can miss paraphrases and flag harmless examples. It cannot prove safety or behavior.
+
+Optionally pass `--policy ./triage.json` from a trusted location. Entries under skills use the original directory in skill-drift.json. This example routes Codex reviews and raises the bar for specification changes in one skill.
+
+```json
+{
+  "defaults": {
+    "documentation": "info",
+    "implementation": "review",
+    "specification": "review",
+    "rationale": "review"
+  },
+  "skills": { "skills/brainstorming": { "specification": "hold" } },
+  "moderators": { "codex": "example-reviewer" }
+}
+```
+
+- **info** suggests no ticket. By default only README.md and CHANGELOG.md edits without detected instructions, security changes or missing inputs qualify.
+- **review** requests an inspection. Implementation and specification changes always require at least review. Missing evidence references and unavailable file comparisons appear as unknown and prevent an informational result. Evidence links are claims and are never fetched.
+- **hold** recommends pausing adoption. Security signals beyond the generic instruction marker, removed or unmapped requirements, missing specifications and incomplete revision pairs force a hold regardless of policy.
+
+The highest level wins. A moderator is suggested only when every affected variant routes to the same person. Otherwise the maintainer handles the group. Nothing is posted, assigned, approved or blocked automatically.
+
+Use `--json` to compare reviewed and current fingerprints and see the files for each variant. Match the stable drift key within this library to an existing ticket. Replace its findings on each run, including any independent edits to the same original. Only skills with no remaining drift across tracked variants appear in the retire list. Keep existing tickets open when the only remaining change is informational. If the original is restored but one variant now waives a required test in its changelog, keep the same ticket and narrow its scope to that variant. Check the retire list against open tickets before closing resolved items. Removing a mapping entirely removes it from the preview, so check deletions separately.

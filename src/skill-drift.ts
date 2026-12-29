@@ -22,8 +22,10 @@ type Index = Record<string, string>;
 type Review = Fingerprints & { files?: Index; rationale?: Rationale | null };
 type Change = {
 	securitySignals: string[];
+	previousSignals?: string[];
+	existingSignals?: string[];
 	path: string;
-	status: "added" | "removed" | "changed";
+	status: "added" | "removed" | "changed" | "unknown";
 	diff?: string;
 	note?: string;
 };
@@ -34,7 +36,8 @@ type RequirementChange = {
 	previousTests: string[];
 	tests: string[];
 };
-type Row = Target & {
+export type Row = Target & {
+	reviewed?: Review;
 	requirementChanges?: RequirementChange[];
 	requirementsUnavailable?: string;
 	current: Review | null;
@@ -76,6 +79,7 @@ function index(files: Map<string, Buffer>): Index {
 function excerpt(
 	before: Buffer | undefined,
 	after: Buffer | undefined,
+	triage = false,
 ): Pick<Change, "diff" | "note"> {
 	const a = text(before ?? Buffer.alloc(0)),
 		b = text(after ?? Buffer.alloc(0));
@@ -93,6 +97,22 @@ function excerpt(
 					? "line endings only"
 					: "byte-only change",
 		};
+	if (triage) {
+		const edits = delta.filter((line) => /^[+-]/.test(line));
+		const chosen =
+			edits.length > 4
+				? [...edits.slice(0, 2), "...", ...edits.slice(-2)]
+				: edits;
+		const diff = chosen
+			.map((line) =>
+				line.length > 180 ? `${line.slice(0, 90)} … ${line.slice(-86)}` : line,
+			)
+			.join("\n");
+		return {
+			diff,
+			...(diff !== edits.join("\n") ? { note: "excerpt truncated" } : {}),
+		};
+	}
 	const diff = delta.slice(0, 20).join("\n").slice(0, 1600);
 	return {
 		diff,
@@ -160,6 +180,7 @@ function details(
 	target: Target,
 	reviewed: Review,
 	files: Map<string, Buffer>,
+	triage: boolean,
 ): Pick<
 	Row,
 	"changes" | "unavailable" | "requirementChanges" | "requirementsUnavailable"
@@ -192,11 +213,26 @@ function details(
 			: !Object.hasOwn(old, name)
 				? "added"
 				: "changed";
+		const existingSignals: string[] = [];
 		changes.push({
 			path: name,
 			status,
-			securitySignals: securitySignals(name, files.get(name)),
-			...(previous ? excerpt(previous.get(name), files.get(name)) : {}),
+			securitySignals: securitySignals(
+				name,
+				files.get(name),
+				triage
+					? { other: previous?.get(name), existing: existingSignals }
+					: undefined,
+			),
+			...(existingSignals.length ? { existingSignals } : {}),
+			...(triage && previous?.has(name)
+				? {
+						previousSignals: securitySignals(name, previous.get(name), {
+							other: files.get(name),
+						}),
+					}
+				: {}),
+			...(previous ? excerpt(previous.get(name), files.get(name), triage) : {}),
 		});
 	}
 	return {
@@ -312,12 +348,13 @@ export function skillDrift(
 	root: string,
 	baseline?: string,
 	focus?: Pick<Target, "skill" | "client" | "model">,
+	triage = false,
 ): Row[] {
 	const file = path.join(root, "skill-drift.json");
 	if (!lstatSync(file).isFile())
 		throw new Error("Expected a regular skill-drift.json");
 	const entries: unknown = JSON.parse(readFileSync(file, "utf8"));
-	return compareTargets(root, entries, baseline, focus);
+	return compareTargets(root, entries, baseline, focus, undefined, triage);
 }
 
 export function compareTargets(
@@ -326,6 +363,7 @@ export function compareTargets(
 	baseline?: string,
 	focus?: Pick<Target, "skill" | "client" | "model">,
 	drafts?: Map<string, Buffer>,
+	triage = false,
 ): Row[] {
 	if (!Array.isArray(entries) || !entries.length)
 		throw new Error("Expected a nonempty array in skill-drift.json");
@@ -420,11 +458,25 @@ export function compareTargets(
 			const changes =
 				reviewed &&
 				fields.some((k) => k !== "target" && current[k] !== reviewed[k])
-					? details(baseline, target, reviewed, snap.files)
+					? details(baseline, target, reviewed, snap.files, triage)
 					: { changes: [] };
 			if (changedRationale) reasons.push("rationale changed");
+			if (
+				triage &&
+				reasons.length &&
+				!changes.changes.length &&
+				(!reviewed || changes.unavailable)
+			) {
+				for (const [name, bytes] of snap.files)
+					changes.changes.push({
+						path: name,
+						status: "unknown",
+						securitySignals: securitySignals(name, bytes, {}),
+					});
+			}
 			return {
 				...target,
+				...(triage ? { reviewed } : {}),
 				rationale,
 				previousRationale,
 				current,
@@ -435,6 +487,7 @@ export function compareTargets(
 			if (!(error instanceof InvalidInput)) throw error;
 			return {
 				...target,
+				...(triage ? { reviewed } : {}),
 				rationale,
 				previousRationale,
 				changes: [],

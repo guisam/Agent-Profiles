@@ -277,6 +277,7 @@ try {
 			external: { type: "boolean", default: false },
 			sources: { type: "string" },
 			baseline: { type: "string" },
+			previous: { type: "string" },
 			implementation: { type: "string" },
 			policy: { type: "string" },
 			decision: { type: "string", multiple: true },
@@ -347,13 +348,18 @@ try {
 		);
 	if (
 		values.policy !== undefined &&
+		!(
+			command === "drift" &&
+			positionals[1] === "triage" &&
+			values.policy.trim()
+		) &&
 		(command !== "maintain" ||
 			!["verify", "review"].includes(positionals[1]) ||
 			!values.implementation ||
 			!values.policy)
 	)
 		throw new Error(
-			"--policy requires maintain verify or review with --implementation and a policy file",
+			"--policy requires maintain verify or review with --implementation and a policy file, or drift triage with a policy file",
 		);
 	if (
 		(values.context !== undefined || values.decision !== undefined) &&
@@ -410,6 +416,15 @@ try {
 		(command !== "drift" || positionals[1] !== "feedback")
 	)
 		throw new Error("--canonical is only supported by drift feedback");
+	if (
+		values.previous !== undefined &&
+		(command !== "drift" ||
+			positionals[1] !== "triage" ||
+			!values.previous.trim())
+	)
+		throw new Error(
+			"--previous requires drift triage and a previous proposal directory",
+		);
 	if (
 		values.baseline !== undefined &&
 		(command !== "drift" || !values.baseline.trim())
@@ -554,6 +569,7 @@ Commands:
   maintain bootstrap <path/to/SKILL.md> [--root <directory>] [--json]  Prepare a read-only specification interview
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
+  drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift evidence <feedback.json> [--root <directory>]  Draft a requirement-level execution report as JSON
   drift review <feedback.json> [--summary [--personal-variant]] [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
@@ -1067,6 +1083,23 @@ Examples:
 		});
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatMaintenance(result),
+		);
+	} else if (command === "drift" && positionals[1] === "triage") {
+		if (positionals.length !== 2)
+			throw new Error(
+				"Usage: agent-profiles drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]",
+			);
+		const { triageDrift, formatTriage } = await import(
+			"../src/drift-triage.ts"
+		);
+		const report = triageDrift(
+			values.root ?? process.cwd(),
+			values.baseline,
+			values.policy ? readReport(values.policy, "triage policy") : {},
+			values.previous,
+		);
+		console.log(
+			values.json ? JSON.stringify(report, null, 2) : formatTriage(report),
 		);
 	} else if (command === "drift" && positionals.length > 1) {
 		const [, action, file] = positionals;
