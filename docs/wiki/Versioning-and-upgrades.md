@@ -1,8 +1,8 @@
 # Versioning and upgrades
 
-## 0.75.1 — Informed specification review (unreleased)
+## 0.75.2 — Author installation and specification scope (unreleased)
 
-After publication, install with `npm install --save-dev --save-exact @guisam/agent-profiles@0.75.1`. Preview `npx --no agent-profiles maintain author-skill` in the target library, then repeat with `--apply` to refresh managed copies after review. Start a fresh session. Existing settings still work. Refresh the bundled skill even if you tried the 0.75.0 preview. [Draft from one original](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#draft-a-specification-from-one-skill).
+After publication, install with `npm install --save-dev --save-exact @guisam/agent-profiles@0.75.2`. Preview `npx --no agent-profiles maintain author-skill` in the target library, then repeat with `--apply` to refresh managed copies after review. Start a fresh session. Existing settings still work. Refresh the bundled skill even if you tried an earlier preview. If you installed the standalone author skill first, retry init with this build. It preserves an intact managed installation. If other configuration files remain without agents.yaml, inspect and restore your configuration before proceeding. [Draft from one original](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#draft-a-specification-from-one-skill).
 
 ## 0.74.1 — Getting started from npm (release candidate)
 

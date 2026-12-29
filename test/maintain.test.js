@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
+import { install } from "../src/install.ts";
 import { authorSkill, maintainInit } from "../src/maintain.ts";
 import { formatDrift, skillDrift } from "../src/skill-drift.ts";
 import { draftFeedback, prepareReview } from "../src/skill-feedback.ts";
@@ -198,6 +199,33 @@ test("opt-in author skill previews, protects edits and removes only its managed 
 	assert.throws(() => authorSkill(root, false, false), /Gemini/);
 });
 
+test("init after standalone author installation preserves ownership and refuses unrelated state", (t) => {
+	const { root } = fixture(t);
+	authorSkill(root, false, true);
+	const record = join(root, ".agent-profiles/author-skill.json");
+	const original = readFileSync(record);
+	const init = () => install({ root, agents: ["codex"] });
+	const extra = join(root, ".agent-profiles/notes.md");
+	writeFileSync(extra, "mine");
+	assert.throws(init, /without agents.yaml/);
+	assert.equal(readFileSync(extra, "utf8"), "mine");
+	rmSync(extra);
+	writeFileSync(record, "{}");
+	assert.throws(init, /without agents.yaml/);
+	assert.equal(existsSync(join(root, ".agent-profiles/agents.yaml")), false);
+	writeFileSync(record, original);
+	const skill = join(root, ".agents/skills/ap-author-skill/SKILL.md");
+	const saved = readFileSync(skill);
+	writeFileSync(skill, "local edit");
+	assert.throws(init, /without agents.yaml/);
+	assert.equal(readFileSync(skill, "utf8"), "local edit");
+	writeFileSync(skill, saved);
+	init();
+	assert.ok(existsSync(join(root, ".agent-profiles/agents.yaml")));
+	assert.deepEqual(readFileSync(record), original);
+	assert.deepEqual(authorSkill(root, false, false).files, []);
+});
+
 test("bootstrap interviews one original without adopting its text or overwriting a specification", (t) => {
 	const { root, put } = fixture(t);
 	put(
@@ -222,6 +250,8 @@ test("bootstrap interviews one original without adopting its text or overwriting
 	assert.equal(packet.destination, "skills/example/SPECIFICATION.md");
 	const preview = run();
 	for (const topic of [
+		/scope of examples/,
+		/independently failing obligation/,
 		/superseded ideas/,
 		/explicit approval of this version/,
 	]) {

@@ -41,7 +41,11 @@ import {
 	resolveInstructions,
 	validateConfiguration,
 } from "./resolve.ts";
-import { bundledSkillChanges, statusSkillChanges } from "./status-skill.ts";
+import {
+	bundledSkillChanges,
+	isStandaloneAuthorInstall,
+	statusSkillChanges,
+} from "./status-skill.ts";
 import { loadTrustPolicy, trustReport } from "./trust.ts";
 
 // Sources run from src/; the published build runs from dist/src/.
@@ -717,7 +721,8 @@ export function install({
 	const config = readLocal(root, ".agent-profiles/agents.yaml");
 	if (config === null) {
 		const directory = safePath(root, ".agent-profiles");
-		if (existsSync(directory) && readdirSync(directory).length) {
+		const entries = existsSync(directory) ? readdirSync(directory) : [];
+		if (entries.length && !isStandaloneAuthorInstall(root, entries)) {
 			throw new Error(
 				".agent-profiles exists without agents.yaml; restore or move it before init (nothing overwritten)",
 			);
