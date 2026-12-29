@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 // Read-only MCP service over the existing resolver, stamp, evaluation and library
 // APIs (#39, #58). Read-only is an invariant (#55): no tool writes, ever.
 // Only the `mcp` command imports this module, so other commands never load the SDK.
@@ -5,6 +6,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+	acceptedContent,
 	CLIENT_CAPABILITIES_META_KEY,
 	CLIENT_INFO_META_KEY,
 	type InputRequiredResult,
@@ -20,11 +22,15 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
 import { consumeInvocation } from "./claude-invocation.ts";
-import { formatContext, resolutionOutput } from "./diagnostics.ts";
+import {
+	formatContext,
+	formatDependency,
+	resolutionOutput,
+} from "./diagnostics.ts";
 import { errorMessage } from "./files.ts";
 import { ownVersion } from "./install.ts";
 import { RESOLVE_INCOMPLETE } from "./integrations.ts";
-import { invocationEntries } from "./invocation.ts";
+import { invocationBodies } from "./invocation.ts";
 import {
 	formatLibrary,
 	formatLibraryEvidence,
@@ -44,7 +50,11 @@ import {
 	outdatedPins,
 	previewUpdate,
 } from "./outdated.ts";
-import { type ResolveOptions, resolveInstructions } from "./resolve.ts";
+import {
+	type ResolveOptions,
+	resolveInstructions,
+	resolveInteractive,
+} from "./resolve.ts";
 import { findRoot } from "./root.ts";
 import { createSessionRecorder } from "./sessions.ts";
 import { diffStamps, previewStamp, verifyStamp } from "./stamps.ts";
@@ -383,13 +393,17 @@ function invocationOptions(options: McpOptions) {
 	};
 }
 
-function invocationText(selected: ReturnType<typeof selectors>, id: string) {
-	const sections = invocationEntries(selected, id).map(
+function invocationText(
+	result: ReturnType<typeof resolveInstructions>,
+	id: string,
+) {
+	const sections = invocationBodies(result, id).map(
 		(entry) =>
 			`## ${entry.id} (${entry.name}@${entry.version})\n${entry.content}`,
 	);
 	return [
 		"Use these skill bodies directly. Dependencies are included first. Do not load another copy.",
+		...(result.skillLinks ?? []).map(formatDependency),
 		...sections,
 		`End of Agent Profiles skill: ${id}`,
 	].join("\n\n");
@@ -418,6 +432,13 @@ function invocationSelection(
 		};
 	throw new Error("Unknown or conflicting invocation identity");
 }
+class ConfirmationRequest extends Error {
+	readonly response: InputRequiredResult;
+	constructor(response: InputRequiredResult) {
+		super("Confirmation required");
+		this.response = response;
+	}
+}
 export function createServer(options: McpOptions = {}): McpServer {
 	if (options.host === "auto" && !options.invokeSkills)
 		throw new Error("--host auto requires --invoke-skill");
@@ -441,6 +462,55 @@ export function createServer(options: McpOptions = {}): McpServer {
 			? { name: info.name, version: info.version }
 			: null;
 	};
+	// Single-use, selection-bound challenges for clients using input_required.
+	const challenges = new Map<string, { digest: string; expires: number }>();
+	const confirmation =
+		(ctx: ServerContext) => async (message: string, digest: string) => {
+			const schema = z.object({ approve: z.boolean() });
+			const envelope = ctx.mcpReq.envelope as
+				| Record<string, { elicitation?: unknown } | undefined>
+				| undefined;
+			if (!envelope?.[CLIENT_CAPABILITIES_META_KEY]) {
+				if (!server.server.getClientCapabilities()?.elicitation) return false;
+				const answer = await ctx.mcpReq.elicitInput({
+					message,
+					requestedSchema: {
+						type: "object",
+						properties: {
+							approve: { type: "boolean", title: "Use fallback once" },
+						},
+						required: ["approve"],
+					},
+				});
+				return answer.action === "accept" && answer.content?.approve === true;
+			}
+			if (!envelope[CLIENT_CAPABILITIES_META_KEY]?.elicitation) return false;
+			const responses = ctx.mcpReq.inputResponses;
+			const key = Object.keys(responses ?? {}).find((k) =>
+				k.startsWith("fallback-"),
+			);
+			if (key) {
+				const entry = challenges.get(key);
+				challenges.delete(key);
+				return (
+					entry?.digest === digest &&
+					entry.expires > Date.now() &&
+					acceptedContent(responses, key, schema)?.approve === true
+				);
+			}
+			for (const [key, entry] of challenges)
+				if (entry.expires <= Date.now()) challenges.delete(key);
+			if (challenges.size >= 64) return false;
+			const id = `fallback-${randomUUID()}`;
+			challenges.set(id, { digest, expires: Date.now() + 120000 });
+			throw new ConfirmationRequest(
+				inputRequired({
+					inputRequests: {
+						[id]: inputRequired.elicit({ message, requestedSchema: schema }),
+					},
+				}),
+			);
+		};
 	// Return before registering management tools, resources or extensions.
 	if (options.invokeSkills) {
 		const allowed = new Set(options.invokeSkills);
@@ -466,12 +536,18 @@ export function createServer(options: McpOptions = {}): McpServer {
 						client(ctx)?.name,
 						ctx,
 					);
-					return text(invocationText(selected, id));
-				} catch {
+					if (!selected.model?.trim()) throw new Error("Missing model");
+					const result = await resolveInteractive(
+						{ ...selected, skills: [id], requireSignedSkills: true },
+						confirmation(ctx),
+					);
+					return text(invocationText(result, id));
+				} catch (error) {
+					if (error instanceof ConfirmationRequest) return error.response;
 					// Resolver diagnostics can reveal unrelated bindings, paths and versions.
 					return failure(
 						new Error(
-							"Skill invocation refused. Check model identity, role, lock and signed approvals with the project operator. Stop without loading another copy.",
+							"Skill invocation refused. Check model identity, role, lock and signed approvals with the project operator. Verify fallback permissions and interactive confirmation support. Stop without loading another copy.",
 						),
 					);
 				}
@@ -479,14 +555,14 @@ export function createServer(options: McpOptions = {}): McpServer {
 		);
 		return server;
 	}
-	const resolved = (
+	const resolved = async (
 		via: "resolve" | "explain",
 		selected: ResolveOptions & { root: string },
 		ctx: ServerContext,
 	) => {
 		const caller = client(ctx);
 		const selection = codexSelection(selected, caller?.name, ctx);
-		const result = resolveInstructions(selection);
+		const result = await resolveInteractive(selection, confirmation(ctx));
 		recorder?.record(via, selection, result, caller);
 		return result;
 	};
@@ -507,7 +583,7 @@ export function createServer(options: McpOptions = {}): McpServer {
 				args: A,
 				workspace: string | undefined,
 				ctx: ServerContext,
-			) => ToolResult,
+			) => ToolResult | Promise<ToolResult>,
 			onFailure?: string,
 		) =>
 		async (
@@ -520,14 +596,15 @@ export function createServer(options: McpOptions = {}): McpServer {
 					options.root !== undefined ||
 					!clientOffersRoots(server, ctx)
 				)
-					return run(args, undefined, ctx);
+					return await run(args, undefined, ctx);
 				const listing = ctx.mcpReq.inputResponses?.roots;
 				if (listing === undefined)
 					return inputRequired({
 						inputRequests: { roots: inputRequired.listRoots() },
 					});
-				return run(args, workspaceRoot(listing), ctx);
+				return await run(args, workspaceRoot(listing), ctx);
 			} catch (error) {
+				if (error instanceof ConfirmationRequest) return error.response;
 				return failure(error, onFailure);
 			}
 		};
@@ -542,10 +619,10 @@ export function createServer(options: McpOptions = {}): McpServer {
 			annotations: READ_ONLY,
 		},
 		withProject(
-			(args, workspace, ctx) =>
+			async (args, workspace, ctx) =>
 				text(
 					formatContext(
-						resolved("resolve", selectors(options, args, workspace), ctx),
+						await resolved("resolve", selectors(options, args, workspace), ctx),
 						{ invocation: "mcp" },
 					),
 				),
@@ -562,10 +639,10 @@ export function createServer(options: McpOptions = {}): McpServer {
 			inputSchema: selection,
 			annotations: READ_ONLY,
 		},
-		withProject((args, workspace, ctx) =>
+		withProject(async (args, workspace, ctx) =>
 			json(
 				resolutionOutput(
-					resolved("explain", selectors(options, args, workspace), ctx),
+					await resolved("explain", selectors(options, args, workspace), ctx),
 				),
 			),
 		),

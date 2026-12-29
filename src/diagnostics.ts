@@ -425,23 +425,8 @@ export function formatContext(
 			"",
 			"## Skill dependencies",
 			"",
-			"Use the dependency bodies supplied here for this model and role. Treat calls from a skill to its listed dependency as requests to follow that included body. Do not invoke a same-named native skill or load another copy.",
-			...result.skillLinks.map(
-				({
-					owner,
-					dependency,
-					policy,
-					selectedBy,
-					version,
-				}: {
-					owner: string;
-					dependency: string;
-					policy: string;
-					selectedBy: string;
-					version: string;
-				}) =>
-					`- ${clean(owner)} requires ${clean(dependency)}@${clean(version)} (${clean(policy)}, ${clean(selectedBy)})`,
-			),
+			"Use the supplied dependency bodies directly. Only an explicit native route permits built-in behavior. Do not load another copy.",
+			...result.skillLinks.map(formatDependency),
 		);
 	}
 	for (const entry of result.loaded) {
@@ -533,3 +518,15 @@ export function formatContext(
 
 /** Opens the final line of every resolve output; a missing line means truncated delivery (#80). */
 export const END_OF_CONTEXT = "End of Agent Profiles context:";
+
+export function formatDependency(
+	link: NonNullable<
+		ReturnType<typeof import("./resolve.ts").resolveInstructions>["skillLinks"]
+	>[number],
+) {
+	const target =
+		link.route === "native"
+			? `built-in ${clean(link.capability)} only. Stop if this capability is unavailable`
+			: `${clean(link.dependency)}@${clean(link.version)}`;
+	return `- ${clean(link.owner)} requires ${target} (${link.policy} from ${clean(link.source)}, ${clean(link.selectedBy)}, ${link.route === "match" ? "host/model match" : "no host/model match"})`;
+}

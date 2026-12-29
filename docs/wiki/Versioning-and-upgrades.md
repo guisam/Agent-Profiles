@@ -1,5 +1,32 @@
 # Versioning and upgrades
 
+## 0.77.0 — Confirmed and native dependency fallback (unreleased)
+
+After release, use `npm install --save-dev --save-exact @guisam/agent-profiles@0.77.0` in the project. Update the MCP server installation and restart clients. Existing bindings need no changes. For the v2 example below, replace `strict` with the chosen mode, run `npx --no agent-profiles install --offline`, then preview registration and verify actual delivery. Install all clients capable of reading the new fields before sharing a changed configuration.
+
+**Selection order.** Declare each dependency in requires and make both instruction packages available to the role. Keep the baseline installed, trusted and pinned even for native fallback. A matching assignment with both host and model wins in every mode. A trust failure blocks delivery without trying an alternate route. For a missing exact assignment the calling skill's dependency_fallback map chooses per edge.
+
+| Mode | Behavior without an exact assignment |
+| --- | --- |
+| canonical | Use normal selection, including applicable broader assignments, otherwise the pinned default. This is the default mode. |
+| strict | Stop and require a matching assignment. |
+| confirm | Ask about the selected package for this request. Decline, cancellation, missing interactive support or changed selection blocks delivery. |
+| native | Use the expressly authorized built-in capability. Omit the packaged dependency and its subtree for this edge. Never silently substitute native behavior. |
+
+**Confirmation.** Run plain resolve in a terminal or use an MCP client supporting form elicitation. JSON CLI calls and unattended callers cannot approve. Each activation asks again. Registration preview checks pins and trust and lists the planned routes without using up consent. Preview does not authorize use. For MCP, return only a human's answer. The client is responsible for showing the prompt.
+
+**Operator controls.** In the trusted machine file `~/.agent-profiles/trust.yaml` (or AGENT_PROFILES_TRUST), keep existing signing and approval settings. Example additions for an operator who has verified that the host exposes planning to the stated model and role:
+
+```yaml
+allowed_dependency_fallbacks: [canonical, confirm, native]
+native_dependencies:
+  - codex/gpt-6.3-astra/planner/writing-plans
+```
+
+The first list limits permitted fallback modes. Omit it for no additional mode restriction or use an empty list to require an exact match. A project trust file can further restrict either list. It cannot grant native access. The second list is an operator declaration of availability using host/model/role/dependency with the exact supplied model ID. No declaration means no native capability. AP cannot inspect a model's built-in tools at runtime. Check availability before declaring a capability and remove stale entries. If unavailable at use time the agent must stop. Do not request both native and packaged delivery of the same dependency in one activation.
+
+**Inspect the handoff.** Preview with `npx --no agent-profiles register brainstorming --agent codex:gpt-6.3-astra --role planner --root . --json` for a configured planner role. Check routes for the owner, dependency, policy source and selected assignment or capability. Verify the corresponding host, role and model when invoking. Each nested dependency applies its own policy. Native delegation ends that branch. A delivered planning body is available to the caller immediately, but design approval still determines when to start planning.
+
 ## 0.76.0 — Dependency selection preview (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.76.0`. Existing assignments and dependency defaults work without changes. Upgrade all consuming clients before opting into the new field.
@@ -28,7 +55,7 @@ assignments:
 
 Refresh the lock with `npx --no agent-profiles install --offline` after editing bindings. Inspect `npx --no agent-profiles resolve --host codex --identity-source user --model gpt-6.3-astra --skill brainstorming --json`. Check each skillLinks entry for the owner, dependency, policy, selectedBy and version. Switching to an unassigned model should block strict activation. A rejected selection never retries another package. Invocation still requires approvals.
 
-Only canonical and strict are accepted in this preview. Confirmation, native delegation and organization-level overrides remain open in [#206](https://github.com/guisam/Agent-Profiles/issues/206).
+The 0.76.0 preview accepts only canonical and strict. See the 0.77.0 instructions above for the additional policies in [#206](https://github.com/guisam/Agent-Profiles/issues/206).
 
 ## 0.75.2 — Author installation and specification scope (unreleased)
 
