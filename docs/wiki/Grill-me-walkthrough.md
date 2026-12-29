@@ -2,7 +2,7 @@
 
 Try Matt Pocock’s [grill-me and grilling](https://github.com/mattpocock/skills/tree/6634aff3416b6cd9cc6ac825ab68349096ff35eb/skills/productivity) in a disposable Windows project. Ask each client the same book-club question. You’ll verify that the one skill you select brings along its helper, without copying either body into the clients’ skill folders.
 
-This walkthrough uses published Agent Profiles (AP) 0.54.0, Node 24, npm, Git, PowerShell 7.3+ with standard native argument passing, OpenSSH `ssh-keygen` and an existing T3 installation with both providers. Live calls use your provider accounts. The Gemini section checks AP routing separately.
+This walkthrough uses Agent Profiles (AP) 0.74.0 or later, Node 24, npm, Git, PowerShell 7.3+ with standard native argument passing, OpenSSH `ssh-keygen` and an existing T3 installation with both providers. Live calls use your provider accounts. The Gemini section checks AP routing separately.
 
 ## 1. Create a throwaway project
 
@@ -17,7 +17,8 @@ $env:AGENT_PROFILES_TRUST = "$w/.agent-profiles/trust.yaml"
 git init -q project
 Set-Location project
 npm init -y
-npm install --save-dev --save-exact @guisam/agent-profiles@0.54.0
+npm install --save-dev --save-exact @guisam/agent-profiles@latest
+npx --no -- agent-profiles --version
 npx --no agent-profiles init --agent codex --agent claude --mcp
 ```
 
@@ -37,9 +38,9 @@ Get-Content ../source/skills/productivity/*/SKILL.md
 Get-Content ../source/skills/productivity/*/agents/openai.yaml
 ```
 
-Expect one match out of two skills. Both lack AP manifests. Read all four files before continuing. The wrapper requests the Skill tool. The helper asks interview questions in rounds and requests subagents for fact finding. Decide whether that behavior is appropriate. The example question below needs no research. Stop if the files differ unexpectedly or request access you cannot accept.
+Expect one match out of two skills. Both lack AP manifests. That is expected here. The shorter path creates local package metadata. Read all four files before continuing. The wrapper requests the Skill tool. The helper asks interview questions in rounds and requests subagents for fact finding. Decide whether that behavior is appropriate. The example question below needs no research. Stop if the files differ unexpectedly or request access you cannot accept.
 
-## Shorter path with 0.54.0
+## Shorter path with library prepare
 
 Use this instead of steps 3 and 4 in a **new** trial. Keep the same isolated home and store. Follow step 2 to verify the source and read both skills.
 
@@ -51,7 +52,7 @@ npx --no agent-profiles @prepare
 
 Check the store, both package fingerprints, capability warnings and the proposed v2 configuration. The URL labels the local collection. AP does not fetch it or prove its contents. The preview follows recognized Skill tool references. Check the entire source for dependencies it missed.
 
-If you accept the preview, repeat it with the digest printed at the end.
+The source SHA-256 identifies the files inspected in step 2. Preparation prints separate package hashes because AP adds local metadata. For `--expect`, use only the final digest printed after `--apply --expect` in the preparation preview. It covers the proposed operation. If the preview changes, review it again.
 
 ```powershell
 $digest = Read-Host 'Reviewed preview digest'
@@ -65,7 +66,7 @@ $settings = npx --no agent-profiles @agents --json | ConvertFrom-Json
 $settings.mcpServers | ConvertTo-Json -Depth 6
 ```
 
-Review both commands and paths before adding them to T3. They refer to this machine’s Node, CLI, library and trust file. Regenerate after moving the project or changing installations. No signing key or skill body is included.
+Run this after step 6 defines `$agents`. Use the generated JSON in step 7 instead of building a second copy by hand. Review both commands and paths before adding them to T3. They refer to this machine’s Node, CLI, library and trust file. Regenerate after moving the project or changing installations. No signing key or skill body is included.
 
 **Limits.** Omit `--starter .` for library-only import and suggested bindings. The starter option refuses edits, existing locks and adapters. Preparation supports plain `SKILL.md` with optional `agents/openai.yaml`. Use manual review and packaging for additional files, host settings or commands. AP assigns local version `0.0.1` under `@local-<owner>` and declares instruction delivery with `external-references`. If those declarations are unsuitable, stop. Existing versions with different bytes cannot be overwritten. Imports are separate immutable operations. After interruption, inspect `library list` and preview again before retrying.
 
@@ -163,6 +164,8 @@ Expect native entries under `.claude/skills` and `.agents/skills` and a Claude h
 
 ## 7. Connect the trial project in T3
 
+**Shorter path:** run the `$settings` commands from the shorter path now. Skip the manual server-building block below and continue at “Add the folder”.
+
 Run this in the same shell to print two server definitions with absolute paths. This prints settings only.
 
 ```powershell
@@ -192,6 +195,14 @@ In a fresh thread for each provider, select `$grill-me` and try:
 > Use $grill-me via the apinvoke MCP resolve tool. Our book club meets Saturday or Sunday. Both work equally well. Ask the first question with your recommendation. No research, delegation or changes.
 
 Inspect the tool activity. Look for `apinvoke.resolve` with `{"skills":["grill-me"]}`, the helper followed by the wrapper, then `End of Agent Profiles skill: grill-me`. Expect a numbered question and a recommended day. A plausible reply alone cannot prove which instructions arrived. If the picker lags, retry after a few minutes. Test explicit invocation separately.
+
+### Live check on December 27, 2026
+
+Using npm 0.54.0 on Windows with Node 24 and the shorter setup above, both Codex (GPT-6.3 Astra) and Claude Code (Haiku 5.5) in T3 Code received the helper and wrapper in order. In fresh contexts, both also called the invocation server with this shorter request.
+
+> Use $grill-me to decide between Saturday and Sunday for our book club. Both work equally well. Ask only the first question with your recommendation. No research, changes or delegation.
+
+Both returned a numbered question and recommendation. These were text prompts. Picker visibility was not verified. This trial used the same skill versions on both models. This historical run does not verify newer releases.
 
 ### Optional Gemini CLI check
 
