@@ -560,3 +560,15 @@ agent-profiles maintain review --implementation clients/codex --decision decisio
 ```
 
 Check `untrusted.decisions` against the current scope and evidence. The selected files are included in the security scan. Their contents cannot approve a change, establish authorship or override current policy.
+
+## Continue a review in conversation
+
+In the 0.73.0 preview, install or refresh the optional author skill in the project. Run `agent-profiles maintain author-skill` to inspect the proposed changes, then repeat with `--apply` to install them. Start a fresh session. Ask your assistant to use `ap-author-skill` for a review. Once you have discussed a specific submission, try one of these follow-ups.
+
+- “What would you recommend?” asks for advice only.
+- “Draft a reply asking for project-relative paths.” leaves an unsent draft in chat.
+- “Decline the absolute-path change in issue 42 because it exposes private folders. Remember that for the report skill and draft a reply. Revisit if relative paths prove ambiguous.” requests a local decision record and an unsent reply.
+
+The assistant reuses facts from the discussion, asks about missing details and prepares the JSON in memory. It can cite a dated local review when there is no public thread. Check the outcome, scope and rationale before sharing the file. The command creates Markdown under `decisions/` only with `--apply`. It does not close the issue, send a message, commit files or update policy.
+
+The optional single-line `reply` input is returned separately as `replyDraft` in JSON. AP omits it from the saved record. Your conversation or terminal may retain it. Review both outputs for sensitive information.

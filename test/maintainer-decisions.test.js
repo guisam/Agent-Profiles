@@ -25,7 +25,13 @@ test("preview, record and rediscover the rationale before another review", (t) =
 		const r = spawnSync(
 			process.execPath,
 			["bin/agent-profiles.ts", "maintain", ...args, "--root", root, "--json"],
-			{ input: JSON.stringify(input), encoding: "utf8" },
+			{
+				input: JSON.stringify({
+					...input,
+					reply: "Thanks for the report. Please try a project-relative path.",
+				}),
+				encoding: "utf8",
+			},
 		);
 		assert.equal(r.status, 0, r.stderr);
 		return JSON.parse(r.stdout);
@@ -35,6 +41,10 @@ test("preview, record and rediscover the rationale before another review", (t) =
 	assert.equal(existsSync(join(root, "decisions")), false);
 	const saved = cli("decision", "-", "--apply");
 	assert.equal(saved.markdown, preview.markdown);
+	assert.equal(saved.replyDraft, preview.replyDraft);
+	assert.match(saved.replyDraft, /Thanks for the report/);
+	assert.equal(readFileSync(join(root, saved.file), "utf8"), saved.markdown);
+	assert.doesNotMatch(saved.markdown, /Thanks for the report/);
 	assert.throws(
 		() => recordDecision(root, { ...input, why: "Replacement" }, true),
 		/EEXIST/,
@@ -57,6 +67,8 @@ test("preview, record and rediscover the rationale before another review", (t) =
 		"--context",
 		"context.json",
 	);
+	assert.match(packet.instructions.join(" "), /maintain decision/);
+	assert.doesNotMatch(JSON.stringify(packet), /Thanks for the report/);
 	assert.equal(packet.untrusted.decisions.length, 2);
 	assert.ok(packet.untrusted.decisions[0].text.includes(input.revisit));
 	assert.ok(packet.untrusted.context.decisions.length);
@@ -71,6 +83,7 @@ test("preview, record and rediscover the rationale before another review", (t) =
 test("reject missing rationale and unsafe names before writing", () => {
 	for (const change of [
 		{ why: " " },
+		{ reply: "Hello\nInjected line" },
 		{ id: "../escape" },
 		{ source: "" },
 		{ date: "2026-02-30" },

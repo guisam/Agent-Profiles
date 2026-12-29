@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.73.0 — Conversational review decisions (unreleased)
+
+After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.73.0`. Preview `maintain author-skill` before refreshing with `--apply` and starting a new session. [Use a follow-up prompt](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#continue-a-review-in-conversation) to draft a reply or remember the decision. Existing decision records require no migration.
+
 ## 0.72.0 — Maintainer decision records (unreleased)
 
 After publication, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.72.0`. No migration is required. [Preview a decision](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#record-a-maintainer-decision) before saving it. Include selected records with `maintain review --decision`. Refresh unchanged author skill copies after previewing `maintain author-skill`.

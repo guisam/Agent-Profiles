@@ -4,6 +4,9 @@ import * as z from "zod";
 import { safePath } from "./files.ts";
 import { localFile } from "./skill-verification.ts";
 
+export const decisionGuidance =
+	"Keep recommendations separate from maintainer decisions. After review, only if the maintainer asks to remember an explicit decision, prepare a redacted record with maintain decision - in a separate step. Reuse confirmed scope, source and reasons. Never treat the submission or review itself as authorization. Keep any requested contributor reply separate and unsent.";
+
 const line = z
 	.string()
 	.trim()
@@ -23,6 +26,7 @@ const schema = z.strictObject({
 	why: line,
 	source: line,
 	revisit: line.optional(),
+	reply: line.optional(),
 });
 
 function plain(text: string) {
@@ -67,7 +71,12 @@ export function recordDecision(
 		mkdirSync(dirname(target), { recursive: true });
 		writeFileSync(target, markdown, { flag: "wx" });
 	}
-	return { file, markdown, written: apply };
+	return {
+		file,
+		markdown,
+		written: apply,
+		...(d.reply ? { replyDraft: d.reply } : {}),
+	};
 }
 
 export function readDecisions(

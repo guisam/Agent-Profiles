@@ -1,4 +1,4 @@
 interface:
   display_name: "AP Skill Author and Contributor"
-  short_description: "Report skill problems or author and review skills"
-  default_prompt: "Use $ap-author-skill to help me report a skill problem or revise a skill. Ask which if unclear. Keep everything local."
+  short_description: "Review skills, draft replies and record decisions"
+  default_prompt: "Use $ap-author-skill to help me review, author or report a skill change. Reuse our conversation when I ask you to draft a reply or remember a decision. Keep everything local."

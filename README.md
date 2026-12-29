@@ -103,6 +103,12 @@ The assistant can prepare the report in memory. Supply a local issue export if y
 
 ## For skill maintainers
 
+In the 0.73.0 preview, [continue a review in conversation](docs/wiki/Maintain-init.md#continue-a-review-in-conversation) with the optional `ap-author-skill`.
+
+> Decline this change because it exposes private paths. Remember why for future reviews and draft a reply to the contributor.
+
+The assistant saves the decision locally when asked. The reply stays separate and unsent.
+
 In the 0.70.0 preview, [choose your own acceptance criteria](docs/wiki/Maintain-init.md#review-behavioral-scope). Start with the [minimalist example](examples/maintainer-policies/minimalist.yaml) or write questions that fit your library. AP checks policy structure and leaves the judgments to your reviewer.
 
 To check the maintainer workflow from a Node 24 development checkout, run `npm run test:libraries`. The [four-library acceptance suite](docs/wiki/Maintain-init.md#repeat-the-four-library-acceptance-suite) also supports an optional GitHub replay. These independent checks imply no affiliation or endorsement.

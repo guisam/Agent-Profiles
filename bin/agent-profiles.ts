@@ -210,7 +210,8 @@ async function question(prompt: string) {
 const decisionHelp = `Usage: agent-profiles maintain decision <decision.json|-> [--root <directory>] [--apply] [--json]
 Preview one local Markdown record. Use --apply to create it without overwriting.
 Required single-line fields: id (lowercase slug), date (YYYY-MM-DD), title, outcome (accept, decline, revise or defer), scope, decision, why, source.
-Optional: revisit (what would justify reconsideration). Redact private details.`;
+Optional: revisit (what would justify reconsideration), reply (redacted contributor draft, returned only).
+The reply is never saved in the Markdown record or sent.`;
 const contributionHelp = `Usage: agent-profiles maintain contribute <observation.json|-> [--root <directory>] [--issues <file>] [--evidence <file>] [--route triage|issue|personal|evidence] [--json]
 
 Ask your assistant: "I had a problem with a skill. Help me report it using maintain contribute."
@@ -507,7 +508,7 @@ try {
 			console.log(
 				values.json
 					? JSON.stringify(result, null, 2)
-					: `${(result.written ? "Created " : "Preview ") + result.file}\n\n${result.markdown}`,
+					: `${(result.written ? "Created " : "Preview ") + result.file}\n\n${result.markdown}${result.replyDraft ? `\nContributor reply draft (not sent)\n${result.replyDraft}` : ""}`,
 			);
 		}
 	} else if (contributing && values.help) {
