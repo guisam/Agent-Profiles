@@ -357,7 +357,7 @@ node bin/agent-profiles.ts persona preview ../skill-library
 node bin/agent-profiles.ts persona preview ../skill-library --json
 ```
 
-The 0.84.0 preview reads files without installing skills, running commands, granting tools or changing project settings. Once published, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.84.0` and substitute `npx --no agent-profiles` for `node bin/agent-profiles.ts`. No configuration migration is needed.
+The 0.85.0 preview reads files without installing skills, running commands, granting tools or changing project settings. Once published, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.85.0` and substitute `npx --no agent-profiles` for `node bin/agent-profiles.ts`. No configuration migration is needed.
 
 Review the source lines before deciding what belongs in each AP role.
 
@@ -368,6 +368,20 @@ Review the source lines before deciding what belongs in each AP role.
 - **Command only** shows a skill invoked by a parent command. For example, a release command may load a shipping checklist and then ask a reviewer to inspect the diff. Assigning the shipping checklist to the reviewer could duplicate work.
 
 The JSON report separates `findings`, `commandContext` and `toolOrPermissionHints` per persona. Check `warnings` for skipped inputs. The SHA-256 `sourceDigest` identifies the scanned paths and text. Record the checkout revision separately. Preview success does not establish compatibility or approval.
+
+### Review proposed roles and local adaptations
+
+Required skills load on every assignment. Available skills wait for a request. If no direct reference exists, AP can suggest catalog names sharing a topic with the role. These are questions for the project owner. A separate workflow, a negative reference and conflicting signals have distinct explanations. Review references to supporting files, other skills and possible tools in `dependencies`. Hints indicate mentions, not permissions or proven requirements.
+
+```sh
+node bin/agent-profiles.ts persona preview ../skill-library --root ../project --json
+```
+
+Compare the original checkout with an initialized project. Check `comparisons` for unchanged, adapted and absent standard copies in `.agent-profiles/roles/<id>.md` and `.agent-profiles/skills/<id>/SKILL.md`. AP ignores BOM and CRLF differences. It reports the first changed line and line counts without printing local text. Custom paths, package pins and active bindings are outside this comparison. An absent copy can be intentional.
+
+Inspect edits privately, for example with `git diff --no-index -- ../skill-library/skills/review/SKILL.md ../project/.agent-profiles/skills/review/SKILL.md`. Exit 1 means differences. Record the reason, removed behavior and evidence needed before accepting an adaptation. Keep the original YAML front matter. Check tool permissions separately with the project owner.
+
+**Check the role itself.** An optional remediation skill won't override a role that already requires a fix for every finding. Review the role's instructions and report template together. If you change either, show the diff to the project owner. For each supporting file, check the upstream path, review the content and confirm the link resolves from the local copy. The comparison covers role and skill Markdown only. It does not verify supporting files or enforce offline behavior.
 
 ### Scope and limits
 

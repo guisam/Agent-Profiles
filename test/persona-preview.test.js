@@ -85,3 +85,62 @@ test("reject malformed inputs and linked files", (t) => {
 	linkSync(join(root, "agents/check.md"), join(root, "agents/other.md"));
 	assert.throws(() => previewPersonas(root), /linked/);
 });
+
+test("topic suggestions stay separate from assignments and surface supporting resources", (t) => {
+	const { root, put } = fixture(t);
+	put("agents/security-auditor.md", "Audit sensitive changes.");
+	put(
+		"skills/security-and-hardening/SKILL.md",
+		"Consult `tests` and references/guide.md. Use MCP only with approval.",
+	);
+	const report = previewPersonas(root);
+	const persona = report.personas[0];
+	assert.deepEqual(persona.findings, []);
+	assert.ok(persona.unresolved);
+	assert.deepEqual(
+		persona.suggestions.map((s) => s.skill),
+		["security-and-hardening"],
+	);
+	assert.deepEqual(report.dependencies, [
+		{
+			skill: "security-and-hardening",
+			supportingFiles: ["references/guide.md"],
+			relatedSkills: ["tests"],
+			toolHints: ["skills/security-and-hardening/SKILL.md:1"],
+		},
+	]);
+	put("agents/security-auditor.md", "Never invoke `security-and-hardening`.");
+	assert.deepEqual(previewPersonas(root).personas[0].suggestions, []);
+});
+
+test("compare standard project copies without leaking contents or treating line endings as edits", (t) => {
+	const { root, put, cli } = fixture(t);
+	put("agents/check.md", "Review\nNo edits.");
+	const project = join(root, "project");
+	put("project/.agent-profiles/agents.yaml", "version: 2");
+	put("project/.agent-profiles/roles/check.md", "Review\nPRIVATE LOCAL TEXT");
+	put(
+		"project/.agent-profiles/skills/tests/SKILL.md",
+		"\uFEFF---\r\nname: tests\r\n---\r\nPrivate body",
+	);
+	const r = cli("--root", project, "--json");
+	assert.equal(r.status, 0, r.stderr);
+	assert.doesNotMatch(r.stdout, /PRIVATE LOCAL TEXT/);
+	const report = JSON.parse(r.stdout);
+	assert.equal(report.sourceDigest, previewPersonas(root).sourceDigest);
+	const changes = report.comparisons.filter((c) => c.state !== "absent");
+	assert.deepEqual(
+		changes.map((c) => [c.state, c.firstDifference]),
+		[
+			["unchanged", undefined],
+			["adapted", 2],
+		],
+	);
+	assert.match(cli("--root", project).stdout, /first difference at line 2/);
+	assert.notEqual(cli("--root", root).status, 0);
+	linkSync(
+		join(project, ".agent-profiles/roles/check.md"),
+		join(project, "linked"),
+	);
+	assert.throws(() => previewPersonas(root, project), /linked/);
+});

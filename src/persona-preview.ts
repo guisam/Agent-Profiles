@@ -30,12 +30,31 @@ function header(lines: string[], path: string) {
 	}
 }
 
-export function previewPersonas(directory: string) {
+type Comparison = {
+	source: string;
+	local: string;
+	state: "adapted" | "unchanged" | "absent";
+	firstDifference?: number;
+	sourceLines?: number;
+	localLines?: number;
+};
+export function previewPersonas(directory: string, project?: string) {
+	const target = project === undefined ? undefined : realpathSync(project);
+	if (target && !existsSync(safePath(target, ".agent-profiles/agents.yaml")))
+		throw new Error("Expected an initialized AP project at --root");
+	const comparisons: Comparison[] = [];
+	const dependencies: {
+		skill: string;
+		supportingFiles: string[];
+		relatedSkills: string[];
+		toolHints: string[];
+	}[] = [];
+	const skillText = new Map<string, string[]>();
 	const root = realpathSync(directory);
 	const hash = createHash("sha256");
 	let remaining = 16 * 1024 * 1024;
-	function read(path: string) {
-		const f = localFile(root, path);
+	function read(path: string, local = false) {
+		const f = localFile(local && target ? target : root, path);
 		remaining -= f.stat.size;
 		if (f.stat.size > 1024 * 1024 || remaining < 0)
 			throw new Error("Preview limit exceeded (1 MiB per file, 16 MiB total)");
@@ -43,8 +62,31 @@ export function previewPersonas(directory: string) {
 			fatal: true,
 			ignoreBOM: true,
 		}).decode(readFileSync(f.path));
-		hash.update(JSON.stringify([path, text]));
+		if (!local) hash.update(JSON.stringify([path, text]));
 		return text.replace(/^\uFEFF/, "").split(/\r?\n/);
+	}
+	function compare(source: string, local: string, lines: string[]) {
+		if (!target) return;
+		if (!existsSync(safePath(target, local))) {
+			comparisons.push({ source, local, state: "absent" });
+			return;
+		}
+		const copy = read(local, true);
+		let i = 0;
+		while (i < lines.length && lines[i] === copy[i]) i++;
+		const changed = i !== lines.length || i !== copy.length;
+		comparisons.push({
+			source,
+			local,
+			state: changed ? "adapted" : "unchanged",
+			...(changed
+				? {
+						firstDifference: i + 1,
+						sourceLines: lines.length,
+						localLines: copy.length,
+					}
+				: {}),
+		});
 	}
 	const warnings: string[] = [];
 	// Bound fan-out when many personas refer to the same command.
@@ -75,12 +117,49 @@ export function previewPersonas(directory: string) {
 			warnings.push(`Missing ${path}`);
 			continue;
 		}
-		const { meta } = header(read(path), path);
+		const text = read(path);
+		const { meta } = header(text, path);
 		if (meta.name !== undefined && meta.name !== name) {
 			warnings.push(`Conflicting skill name in ${path}`);
 			continue;
 		}
 		catalog.add(name);
+		skillText.set(name, text);
+		compare(path, `.agent-profiles/${path}`, text);
+	}
+	for (const [skill, lines] of skillText) {
+		const supportingFiles = new Set<string>(),
+			relatedSkills = new Set<string>(),
+			toolHints: string[] = [];
+		lines.forEach((line, i) => {
+			const source = `skills/${skill}/SKILL.md:${i + 1}`;
+			if (
+				/\b(?:MCP|npx|npm audit|API_KEY|curl|credentials)\b|^allowed-tools:/i.test(
+					line,
+				)
+			) {
+				reserve(1);
+				toolHints.push(source);
+			}
+			for (const m of line.matchAll(
+				/\b(?:references|scripts|assets)\/[a-z0-9_./-]+|`([a-z0-9_-]+)`/gi,
+			)) {
+				if (!m[1]) {
+					reserve(1);
+					supportingFiles.add(m[0].replace(/\.+$/, ""));
+				} else if (m[1] !== skill && catalog.has(m[1])) {
+					reserve(1);
+					relatedSkills.add(m[1]);
+				}
+			}
+		});
+		if (supportingFiles.size || relatedSkills.size || toolHints.length)
+			dependencies.push({
+				skill,
+				supportingFiles: [...supportingFiles],
+				relatedSkills: [...relatedSkills],
+				toolHints,
+			});
 	}
 	const commands = new Map<string, Finding[]>();
 	for (const suffix of [".toml", ".md"]) {
@@ -108,6 +187,7 @@ export function previewPersonas(directory: string) {
 	const personas = files("agents", ".md").map((name) => {
 		const path = `agents/${name}.md`;
 		const lines = read(path);
+		compare(path, `.agent-profiles/roles/${name}.md`, lines);
 		const { meta, body } = header(lines, path);
 		const findings: Finding[] = [];
 		const context: (Finding & { via: string })[] = [];
@@ -181,7 +261,9 @@ export function previewPersonas(directory: string) {
 					)
 				) {
 					negative.add(skill);
-					reason = "Separate workflow or negative reference.";
+					reason = /does not spawn|main session/i.test(line)
+						? "Separate workflow. This reference belongs to another context."
+						: "Negative reference. Confirm exclusions.";
 				} else if (/\bdelegate\b/i.test(line)) {
 					status = "conditional";
 					reason = "Delegated work only.";
@@ -207,7 +289,37 @@ export function previewPersonas(directory: string) {
 					"Conflicting signals. Check the negative reference before assigning.";
 			}
 		}
+		// A shared topic is a question for the owner, never a dependency.
+		const suggestions: Finding[] = [];
+		if (!findings.length) {
+			const topics = name
+				.split(/[-_]/)
+				.filter(
+					(t) =>
+						t.length >= 4 &&
+						![
+							"agent",
+							"reviewer",
+							"auditor",
+							"engineer",
+							"specialist",
+						].includes(t),
+				);
+			for (const skill of catalog) {
+				const topic = topics.find((t) => skill.split(/[-_]/).includes(t));
+				if (topic && !context.some((f) => f.skill === skill)) {
+					reserve(1);
+					suggestions.push({
+						skill,
+						status: "recommended",
+						source: `skills/${skill}/SKILL.md`,
+						reason: `Shared topic "${topic}" only. Offer on request?`,
+					});
+				}
+			}
+		}
 		return {
+			suggestions,
 			name,
 			unresolved:
 				!findings.length || findings.some((f) => f.status === "unresolved"),
@@ -223,6 +335,8 @@ export function previewPersonas(directory: string) {
 		readOnly: true,
 		sourceDigest: hash.digest("hex"),
 		skills: [...catalog],
+		dependencies,
+		comparisons,
 		personas,
 		warnings,
 	};
@@ -239,6 +353,8 @@ export function formatPersonas(report: ReturnType<typeof previewPersonas>) {
 		out.push("", `${p.name} (${p.path})`);
 		if (!p.findings.length)
 			out.push("  unresolved - no direct skill references");
+		for (const f of p.suggestions)
+			out.push(`  owner suggestion  ${f.skill} - ${f.reason} (${f.source})`);
 		for (const f of p.findings)
 			out.push(`  ${f.status}  ${f.skill} - ${f.reason} (${f.source})`);
 		for (const f of p.commandContext)
@@ -249,6 +365,40 @@ export function formatPersonas(report: ReturnType<typeof previewPersonas>) {
 			out.push(
 				`  Review tools or permissions: ${p.toolOrPermissionHints.join(", ")}`,
 			);
+	}
+	const relevant = new Set(
+		report.personas.flatMap((p) =>
+			[...p.suggestions, ...p.findings, ...p.commandContext].map(
+				(f) => f.skill,
+			),
+		),
+	);
+	for (const c of report.comparisons)
+		if (c.state !== "absent") relevant.add(c.source.split("/")[1]);
+	out.push(
+		"",
+		"Before setup: required loads every time. Available loads on request. Review permissions separately.",
+	);
+	for (const d of report.dependencies) {
+		if (!relevant.has(d.skill)) continue;
+		out.push(
+			`  Check ${d.skill}: ${d.supportingFiles.length} file references, ${d.toolHints.length} tool hints, related skills: ${d.relatedSkills.join(", ") || "none"} (see --json for details)`,
+		);
+	}
+	if (report.comparisons.length) {
+		out.push(
+			"",
+			"Standard project copies only. Review changes before accepting. Use git diff --no-index with the two paths.",
+		);
+		for (const c of report.comparisons) {
+			if (c.state === "absent") continue;
+			out.push(
+				`  ${c.state}  ${c.source} -> ${c.local}${c.firstDifference ? ` (first difference at line ${c.firstDifference}, ${c.sourceLines} to ${c.localLines} lines)` : ""}`,
+			);
+		}
+		out.push(
+			`  ${report.comparisons.filter((c) => c.state === "absent").length} source files without standard copies (see --json).`,
+		);
 	}
 	return out.join("\n");
 }
