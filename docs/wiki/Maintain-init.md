@@ -717,3 +717,24 @@ Optionally pass `--policy ./triage.json` from a trusted location. Entries under 
 The highest level wins. A moderator is suggested only when every affected variant routes to the same person. Otherwise the maintainer handles the group. Nothing is posted, assigned, approved or blocked automatically.
 
 Use `--json` to compare reviewed and current fingerprints and see the files for each variant. Match the stable drift key within this library to an existing ticket. Replace its findings on each run, including any independent edits to the same original. Only skills with no remaining drift across tracked variants appear in the retire list. Keep existing tickets open when the only remaining change is informational. If the original is restored but one variant now waives a required test in its changelog, keep the same ticket and narrow its scope to that variant. Check the retire list against open tickets before closing resolved items. Removing a mapping entirely removes it from the preview, so check deletions separately.
+
+## Publish a consumer decision table
+
+Starting with 0.82.0, run these commands from a library with a root `skill-drift.json`. Earlier versions can upgrade to 0.82.0 once published. No configuration migration is required. A custom companion that stages its manifest elsewhere needs to run the command in its assembled library and handle README publication separately.
+
+1. For a new library, preview `agent-profiles maintain init --summary`, then repeat with `--apply --expect <digest>` using the displayed digest. This opts the generated Node 24 pull request workflow into verification. The pinned AP version must be available on npm before that workflow can run.
+2. Optionally add a `"decision": "decisions/2026-01-01-review.md"` field to a matching row in `skill-drift.json` after initialization. Use a real record created with `maintain decision`. Review its scope and provenance yourself. AP cannot infer which implementation a free-text decision concerns.
+3. Run `agent-profiles maintain summary` to preview the public table. Review the paths, scope, rationale and evidence for private information. Run `agent-profiles maintain summary --apply --expect <digest>` with the new preview digest. Commit the README alongside the reviewed inputs. AP creates README.md if missing and replaces only its marked block on subsequent runs.
+4. Run `agent-profiles maintain summary --check`. In an existing workflow, update the pinned CLI and add this command after the drift report. For a workflow running from the runner temp directory, use `"$RUNNER_TEMP/ap/node_modules/.bin/agent-profiles" maintain summary --check --root "$GITHUB_WORKSPACE"`. Require the job in branch protection to block merges.
+
+CI regenerates the entire block and fails on missing, edited or stale content. Keep reviewed file line endings consistent across checkouts. Regenerate after changing the spec, implementation, rationale or linked decision. A matching table can accurately report drift or a declined implementation. Passing CI establishes consistency only.
+
+The table covers mapped pairs. Baseline matches mean the tracked files match their snapshot. Reported evidence comes from the mapping and is never fetched. Treat a changed implementation's old decision as history. For retired, narrowed or superseded records, inspect the successor before deliberately updating the link. No skills are installed or activated.
+
+### Verify restrictions and later decisions
+
+For the 0.82.0 preview, update the CLI and the workflow pin together once the package is published. Run `agent-profiles maintain summary`, review the expanded public text, apply with the new digest and commit the regenerated README. No manifest migration is required. Check the reason, source and reconsideration conditions for private information before publishing.
+
+The client mapping identifies the implementation. The decision limits who can use it, on which model and under which conditions. Read the terms even when the outcome says accept. A retired decision ends the earlier permission. The adaptation rationale explains why the instructions differ, while the decision rationale explains the maintainer's ruling. Mapping evidence and decision sources are reported claims. AP does not independently verify them.
+
+A README is a snapshot. Run `agent-profiles maintain summary --check` on the revision you intend to use. Check the latest trusted decision history for newer records that reference the linked path and follow successor links. Stop if the table is stale or current permission is uncertain. Recording a lifecycle change with `maintain decision --apply` now reminds maintainers to check the README. It leaves regeneration under their control.

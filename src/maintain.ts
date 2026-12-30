@@ -19,6 +19,7 @@ const workflow = ".github/workflows/skill-drift.yml";
 type Options = {
 	root: string;
 	targets?: string;
+	summary?: boolean;
 	apply?: boolean;
 	expect?: string;
 };
@@ -69,7 +70,7 @@ export function authorSkill(
 	};
 }
 
-function action() {
+function action(summary = false) {
 	const { version } = JSON.parse(readFileSync(packageFile(), "utf8"));
 	if (!/^\d+\.\d+\.\d+$/.test(version))
 		throw new Error("Expected a release version");
@@ -97,7 +98,7 @@ jobs:
           "$RUNNER_TEMP/ap/node_modules/.bin/agent-profiles" drift --root "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/report.txt"
           echo '### Skill drift' >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' "$RUNNER_TEMP/report.txt" >> "$GITHUB_STEP_SUMMARY"
-`;
+${summary ? '          "$RUNNER_TEMP/ap/node_modules/.bin/agent-profiles" maintain summary --check --root "$GITHUB_WORKSPACE"\n' : ""}`;
 }
 function discover(root: string, warnings: string[]) {
 	const dirs = (dir: string) => {
@@ -304,8 +305,17 @@ export function maintainInit(options: Options) {
 		!readLocal(root, workflow) &&
 		!readLocal(root, workflow.replace(".yml", ".yaml"))
 	)
-		drafts.set(workflow, Buffer.from(action()));
-	else warnings.push("Existing workflow preserved. Check that it runs drift.");
+		drafts.set(workflow, Buffer.from(action(options.summary)));
+	else
+		warnings.push(
+			options.summary
+				? "Existing workflow preserved. Add maintain summary --check manually."
+				: "Existing workflow preserved. Check that it runs drift.",
+		);
+	if (options.summary)
+		warnings.push(
+			"Generate and commit the README with maintain summary before opening a pull request.",
+		);
 	const files = [...drafts].map(([file, content]) => ({
 		file,
 		content: content.toString(),
