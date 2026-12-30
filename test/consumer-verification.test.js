@@ -120,6 +120,21 @@ test("compare exact signed pins against reviewed trees without changing the proj
 	assert.equal(run().structural, report.structural);
 	const cli = run("--feedback", feedbackFile, "--evidence", evidenceFile);
 	assert.equal(cli.behavior.source, "local replay");
+	assert.equal(cli.behavior.environment, "fixture");
+	assert.equal(cli.behavior.results[0].description, "Explain findings.");
+	assert.equal(cli.behavior.results[0].observation, "Missing findings.");
+	assert.match(
+		formatPins(cli),
+		/Reported for @example\/review@1\.1\.0, codex \/ fictional-small/,
+	);
+	assert.match(formatPins(cli), /Expected \(feedback\): Report/);
+	assert.match(formatPins(cli), /separate from retained evaluations/);
+	assert.equal(cli.actions.switchDefault.rollbackTarget, "pin:1.1.0");
+	assert.match(
+		cli.actions.switchDefault.apply,
+		/--apply --expect [a-f0-9]{64}$/,
+	);
+	assert.doesNotMatch(cli.actions.switchDefault.rollbackPreview, /--apply/);
 	assert.equal(cli.behavior.results[0].outcome, "fail");
 	assert.equal(cli.behavior.observedAt, evidence.execution.observedAt);
 	const mismatch = structuredClone(evidence);
@@ -132,6 +147,9 @@ test("compare exact signed pins against reviewed trees without changing the proj
 	const revoked = run();
 	assert.equal(revoked.original.blocked, null);
 	assert.ok(revoked.configured.blocked);
+	assert.equal(revoked.actions.activate, null);
+	assert.equal(revoked.actions.switchDefault.previousBlocked, true);
+	assert.match(formatPins(revoked), /Enforced block.*No automatic fallback/);
 	assert.equal(revoked.configured.approval.status, "unapproved");
 	appendFileSync(
 		join(reviewRoot, target.skill, "SKILL.md"),
@@ -140,9 +158,65 @@ test("compare exact signed pins against reviewed trees without changing the proj
 	const stale = comparePins(supplied);
 	assert.equal(stale.structural, "drifted");
 	assert.equal(stale.review.level, "hold");
+	assert.match(formatPins(stale), /Advisory .*not enforced/);
+	assert.equal(stale.actions.switchDefault, undefined);
+	assert.equal(stale.actions.activate, null);
 	assert.equal(stale.behavior.results, undefined);
 	assert.deepEqual(
 		[config, lock].map((file) => readFileSync(file)),
 		before,
 	);
+});
+
+test("comparison commands round trip an exact override and an inherited assignment", {
+	skip: noKeygen,
+}, (t) => {
+	const f = fixture(t, { policy: { require_approval: true } });
+	const file = join(f.root, ".agent-profiles/agents.yaml");
+	const config = parse(readFileSync(file, "utf8"));
+	const host = "codex",
+		model = "fictional-small",
+		role = "reviewer";
+	approve(f, "1.0.0");
+	approve(f, "1.1.0");
+	// Exercise the CLI arguments from the generated commands without running a shell.
+	function run(command) {
+		const args = command
+			.match(/"[^"]*"|[^ ]+/g)
+			.slice(3)
+			.map((a) => a.replace(/^"|"$/g, ""));
+		return JSON.parse(
+			execFileSync(
+				process.execPath,
+				["bin/agent-profiles.ts", ...args, "--json"],
+				{ encoding: "utf8" },
+			),
+		);
+	}
+	for (const exact of [true, false]) {
+		config.assignments = {
+			small: {
+				when: exact ? { host, model, role } : { host, model },
+				versions: { "skills.review": "1.1.0" },
+			},
+		};
+		put(file, stringify(config));
+		installDependencies({ root: f.root, storeRoot: f.store });
+		const { actions } = comparePins({
+			root: f.root,
+			storeRoot: f.store,
+			host,
+			model,
+			id: "review",
+		});
+		const move = actions.switchDefault;
+		assert.equal(move.rollbackTarget, exact ? "pin:1.1.0" : "inherit");
+		assert.equal(run(move.preview).applyCommand, move.apply);
+		run(move.apply);
+		assert.equal(run(actions.verify).configured.pin.version, "1.0.0");
+		const undo = run(move.rollbackPreview);
+		assert.equal(undo.after.version, "1.1.0");
+		run(undo.applyCommand);
+		assert.equal(run(actions.verify).configured.pin.version, "1.1.0");
+	}
 });

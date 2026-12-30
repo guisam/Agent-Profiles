@@ -354,7 +354,7 @@ type UpdateInput = {
 // An argument as a terminal would need it: bare when safe, otherwise quoted. Double
 // quotes work in PowerShell, cmd and POSIX shells and keep Windows backslashes as they
 // are; a value that those would expand ($, `, ") gets single quotes instead.
-const shellArg = (value: string) => {
+export const shellArg = (value: string) => {
 	if (/^[A-Za-z0-9@%+=:,./\\_-]+$/.test(value)) return value;
 	if (!/["$`]/.test(value)) return `"${value}"`;
 	return `'${value.replaceAll("'", "''")}'`;
@@ -365,7 +365,11 @@ const shellArg = (value: string) => {
  * deny rules refuse `update`) and MCP callers have no "same command" to repeat, so the
  * preview spells out every argument, including the project root.
  */
-function applyCommand(input: UpdateInput, root: string, digest: string) {
+export function updateCommand(
+	input: UpdateInput,
+	root: string,
+	digest?: string,
+) {
 	const { role, model, host } = input.assignment;
 	return [
 		// The invocation init writes for hooks and the bootstrap: works from a dev dependency.
@@ -378,7 +382,7 @@ function applyCommand(input: UpdateInput, root: string, digest: string) {
 		`--root ${shellArg(root)}`,
 		...(input.storeRoot ? [`--store ${shellArg(input.storeRoot)}`] : []),
 		...(input.requireEvidence ? ["--require-evidence"] : []),
-		`--apply --expect ${digest}`,
+		...(digest ? [`--apply --expect ${digest}`] : []),
 	].join(" ");
 }
 
@@ -402,7 +406,12 @@ const previewDigest = (
 				store,
 				input.binding,
 				input.version,
-				input.assignment,
+				// Compare, CLI and API callers can construct the same tuple in different key orders.
+				{
+					role: input.assignment.role,
+					model: input.assignment.model,
+					host: input.assignment.host,
+				},
 			]),
 		)
 		.digest("hex");
@@ -705,7 +714,7 @@ function planUpdate(input: UpdateInput) {
 		locks,
 		previewDigest: digest,
 		/** The full apply command for a person to run; every argument filled in. */
-		applyCommand: applyCommand(input, root, digest),
+		applyCommand: updateCommand(input, root, digest),
 		contentDiff,
 		/** Heuristic warnings on the target version's text (#55 step 3); never blocks. */
 		lint,

@@ -42,7 +42,7 @@ Look for `apinvoke.resolve` returning `grilling` followed by `grill-me`. A picke
 
 ### Compare installed skill versions
 
-In the 0.79.0 source preview, use `node bin/agent-profiles.ts library compare review --host codex --model <model-id> --role reviewer --root <project>` from the AP checkout. Substitute a configured skill ID and role. [Compare the default and selected pins](https://github.com/guisam/Agent-Profiles/wiki/Skill-library#compare-installed-skill-versions) before invoking a skill. Approval, structural review and reported behavior answer different questions.
+In the 0.79.1 source preview, use `node bin/agent-profiles.ts library compare review --host codex --model <model-id> --role reviewer --root <project>` from the AP checkout. Substitute a configured skill ID and role. [Compare the default and selected pins](https://github.com/guisam/Agent-Profiles/wiki/Skill-library#compare-installed-skill-versions) before invoking a skill. Check the reported test results and environment, then preview a switch and save its rollback command before applying it.
 
 ## Maintain a skill library
 

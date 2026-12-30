@@ -1,12 +1,19 @@
+import path from "node:path";
 import { assess } from "./drift-triage.ts";
 import { libraryInfo } from "./library.ts";
-import { versionFiles } from "./outdated.ts";
+import {
+	previewUpdate,
+	shellArg,
+	updateCommand,
+	versionFiles,
+} from "./outdated.ts";
 import { inStoreSession } from "./package-store.ts";
 import { hashTree } from "./packages.ts";
 import { previewSkillPin } from "./resolve.ts";
 import { type Row, skillDrift } from "./skill-drift.ts";
 import { prepareReview } from "./skill-feedback.ts";
 import { safe } from "./skill-preview.ts";
+import { parseSpecification } from "./skill-verification.ts";
 
 type Options = {
 	root: string;
@@ -101,7 +108,7 @@ function execution(input: Options, row: Row | undefined, current: boolean) {
 			evidence: input.evidence,
 		});
 		const { binding, observation } = result.evidence;
-		const { execution, source } = result.contributor.claims;
+		const { execution, source, environment } = result.contributor.claims;
 		if (
 			!execution ||
 			!result.requirementResults ||
@@ -115,14 +122,129 @@ function execution(input: Options, row: Row | undefined, current: boolean) {
 			Date.parse(execution.observedAt) > Date.now()
 		)
 			return { status: "unknown — mismatched report" } as const;
+		const rules = new Map(
+			parseSpecification(result.evidence.specification ?? "").requirements.map(
+				(rule) => [rule.id, rule.description],
+			),
+		);
 		return {
 			status: "contributor observations (unverified)",
+			environment,
+			host: observation.client,
+			model: observation.model,
+			clientVersion: observation.clientVersion,
+			expected: observation.expected,
 			source,
 			observedAt: execution.observedAt,
-			results: result.requirementResults,
+			results: result.requirementResults.map((item) => {
+				const run = execution.results.find((r) => r.id === item.id);
+				return {
+					...item,
+					description: rules.get(item.id),
+					observation: run?.observation,
+					test: run?.test,
+				};
+			}),
 		};
 	} catch {
 		return { status: "unknown — invalid or stale evidence" } as const;
+	}
+}
+
+type Choice = ReturnType<typeof choice>;
+
+function actions(
+	input: Options,
+	original: Choice,
+	configured: Choice,
+	distinct: boolean,
+	hold: boolean,
+) {
+	const root = path.resolve(input.root),
+		storeRoot = input.storeRoot ? path.resolve(input.storeRoot) : undefined;
+	const assignment = {
+		model: input.model,
+		host: input.host,
+		role: configured.role,
+	};
+	const scope = [
+		"--role",
+		assignment.role,
+		"--model",
+		assignment.model,
+		"--host",
+		assignment.host,
+		"--root",
+		root,
+		...(storeRoot ? ["--store", storeRoot] : []),
+	]
+		.map(shellArg)
+		.join(" ");
+	const verify = `npx --no agent-profiles library compare ${shellArg(input.id)} ${scope}`;
+	const activate = `npx --no agent-profiles resolve --skill ${shellArg(input.id)} --identity-source user ${scope}`;
+	const base = {
+		reason: undefined,
+		switchDefault: undefined,
+		verify,
+		activate: !hold && !configured.blocked ? activate : null,
+	};
+	if (hold)
+		return {
+			...base,
+			reason:
+				"Advisory hold. Resolve the concern before switching or invoking.",
+		};
+	if (!distinct)
+		return { ...base, reason: "Already using the project default." };
+	if (original.blocked)
+		return { ...base, reason: "Default blocked. No switch offered." };
+	const cross = original.pin.name !== configured.pin.name;
+	const target = (pin: Choice["pin"]) =>
+		`pin:${cross ? `${pin.name}@` : ""}${pin.version}`;
+	const update = {
+		root,
+		storeRoot,
+		binding: configured.pin.binding,
+		version: target(original.pin),
+		assignment,
+	};
+	try {
+		const plan = previewUpdate(update);
+		if (
+			plan.status !== "preview" ||
+			plan.trustBlockers.length ||
+			plan.before.package !== configured.pin.name ||
+			plan.before.version !== configured.pin.version ||
+			plan.after.package !== original.pin.name ||
+			plan.after.version !== original.pin.version
+		)
+			return {
+				...base,
+				reason:
+					"Update unavailable or blocked. Recheck the selection and policy.",
+			};
+		const undo =
+			plan.rule.action === "add" ? "inherit" : target(configured.pin);
+		return {
+			...base,
+			switchDefault: {
+				scope:
+					plan.rule.action === "add"
+						? "inherited selection; creates a new exact override"
+						: "existing exact override; replaces this binding",
+				preview: updateCommand(update, root),
+				apply: plan.applyCommand,
+				activate,
+				rollbackPreview: updateCommand({ ...update, version: undo }, root),
+				rollbackTarget: undo,
+				previousBlocked: !!configured.blocked,
+			},
+		};
+	} catch (error) {
+		return {
+			...base,
+			reason: `Update unavailable: ${error instanceof Error ? error.message : "preview failed"}`,
+		};
 	}
 }
 
@@ -187,8 +309,13 @@ export const comparePins = inStoreSession((input: Options) => {
 		previousRationale: row?.previousRationale,
 		review: review ?? null,
 		behavior: execution(input, row, current),
-		rollback:
-			"No pins changed. To undo a new override, preview update with inherit. To restore an existing override, preview its previous exact pin. Recheck the resulting selection and approvals before applying.",
+		actions: actions(
+			input,
+			original,
+			configured,
+			distinct,
+			review?.level === "hold",
+		),
 	};
 });
 
@@ -204,7 +331,7 @@ export function formatPins(r: ReturnType<typeof comparePins>) {
 			`${label}: ${c.pin.name}@${c.pin.version} — ${c.match} (${c.pin.selectedBy})`,
 			`  Publisher unknown; namespace ${c.namespace}, source ${c.source}. Approval: ${c.approval?.status ?? "unknown"}`,
 			c.blocked
-				? `  Blocked: ${c.blocked}`
+				? `  Enforced block for signed invocation: ${c.blocked}. No automatic fallback.`
 				: c.routes.some((route) => route.route === "confirm")
 					? "  Confirmation required"
 					: "  Signed invocation checks passed",
@@ -252,16 +379,51 @@ export function formatPins(r: ReturnType<typeof comparePins>) {
 		);
 	if (r.review)
 		lines.push(
-			`Pending review [${r.review.level}]: ${[...r.review.reasons, ...r.review.holds, ...r.review.unknown].join(", ")}`,
+			`Advisory [${r.review.level}] — pending review, not enforced by the resolver: ${[...r.review.reasons, ...r.review.holds, ...r.review.unknown].join(", ")}`,
 		);
 	lines.push(
 		`Implementation behavior: ${r.behavior.status}. Last observation: ${r.behavior.observedAt ?? "unknown"}. Source: ${r.behavior.source ?? "unknown"}`,
 	);
-	for (const result of r.behavior.results ?? [])
-		lines.push(`  ${result.id}: ${result.outcome}`);
+	if (r.behavior.results) {
+		lines.push(
+			`Reported for ${r.configured.pin.name}@${r.configured.pin.version}, ${r.behavior.host} / ${r.behavior.model}. Client version: ${r.behavior.clientVersion ?? "unknown"}. Role not verified.`,
+			`Reported environment: ${r.behavior.environment}. Expected (feedback): ${r.behavior.expected}`,
+			"This supplied report is separate from retained evaluations. Check its date and environment before relying on it.",
+		);
+		for (const item of r.behavior.results)
+			lines.push(
+				`  ${item.id} [${item.outcome}] ${item.description} Observed: ${item.observation ?? "not reported"}${item.test ? ` (test: ${item.test})` : ""}`,
+			);
+	}
+	const { verify, activate, switchDefault: move, reason } = r.actions;
 	lines.push(
-		"Invoke explicitly only after review. A preview does not change the configured selection.",
-		r.rollback,
+		"No pins changed. Verify the selected pin and signed checks:",
+		verify,
 	);
+	if (activate)
+		lines.push(
+			"After review, print the configured instructions for a single request (does not change a live session):",
+			activate,
+		);
+	if (reason) lines.push(reason);
+	if (move) {
+		lines.push(
+			`Optional switch to ${r.original.pin.name}@${r.original.pin.version} for this role, host and model (${move.scope}). Preview first:`,
+			move.preview,
+			"Only if the preview is acceptable, apply the reviewed change:",
+			move.apply,
+			"Repeat the verification command above. Confirm the default version and signed checks before printing instructions:",
+			move.activate,
+			`Undo preview (save before switching): ${move.rollbackTarget === "inherit" ? "remove the new override" : "restore the previous exact override"}.`,
+			move.rollbackPreview,
+			move.previousBlocked
+				? "Previous choice was blocked. Do not restore it until trust is resolved."
+				: "Check the previous version and approvals. Use the fresh apply command from the undo preview, then verify again.",
+		);
+	}
+	if (activate || move)
+		lines.push(
+			"Use these commands on the project machine. For an AP-connected client, start a fresh session with the same host, model and role and invoke the registered skill. For manual use, review the printed context for private data before including it with your request.",
+		);
 	return lines.map(safe).join("\n");
 }
