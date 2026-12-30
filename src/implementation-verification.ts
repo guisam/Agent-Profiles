@@ -6,8 +6,14 @@ import { safe } from "./skill-preview.ts";
 import {
 	formatVerification,
 	localFile,
-	type verifySpecification,
+	verifySpecification,
 } from "./skill-verification.ts";
+import {
+	type ChangeFinding,
+	protectedInputs,
+	reviewChanges,
+	trustedPolicy,
+} from "./submission-review.ts";
 
 const line = z
 	.string()
@@ -187,6 +193,11 @@ export function verifyImplementation(
 			`${reading}: ${error instanceof Error ? error.message : "invalid document"}`,
 		);
 	}
+	const complete =
+		!policy?.findings.some((f) => f.severity === "error") &&
+		specification.complete &&
+		!errors.length &&
+		rows.every((r) => !r.issues.length);
 	return {
 		specification,
 		implementation,
@@ -195,11 +206,61 @@ export function verifyImplementation(
 		rows,
 		errors,
 		...(policy ? { policy } : {}),
-		complete:
-			!policy?.findings.some((f) => f.severity === "error") &&
-			specification.complete &&
-			!errors.length &&
-			rows.every((r) => !r.issues.length),
+		complete,
+		readiness: complete ? "pending-review" : "blocked",
+		changeFindings: [] as ChangeFinding[],
+	};
+}
+
+export function verifySubmission(
+	directory: string,
+	implementation: string,
+	file: string | undefined,
+	baseDirectory: string,
+) {
+	const root = realpathSync(directory),
+		base = realpathSync(baseDirectory);
+	if (root === base) throw new Error("Use a separate trusted base checkout.");
+	const spec = verifySpecification(base, file);
+	const files = [spec.file, ...spec.requirements.flatMap((r) => r.tests)];
+	const changeFindings = protectedInputs(base, root, files);
+	let policy: string;
+	try {
+		policy = trustedPolicy(base);
+	} catch {
+		changeFindings.push({
+			rule: "trusted-policy",
+			severity: "error",
+			target: ".agent-profiles/policy.yaml",
+			fix: "Restore a valid policy in the trusted base before verification.",
+		});
+		// Never fall back to proposal rules when the trusted policy is missing.
+		const report = verifyImplementation(root, implementation, spec);
+		return { ...report, complete: false, readiness: "blocked", changeFindings };
+	}
+	const report = verifyImplementation(root, implementation, spec, undefined, {
+		policy,
+	});
+	const prior = verifyImplementation(base, implementation, spec);
+	if (prior.errors.length) {
+		changeFindings.push({
+			rule: "trusted-implementation",
+			severity: "error",
+			target: implementation,
+			fix: "Select an existing readable base implementation. Review new targets separately.",
+		});
+	} else if (!report.errors.length) {
+		const skill =
+			implementation === "." ? "SKILL.md" : `${implementation}/SKILL.md`;
+		changeFindings.push(...reviewChanges(base, root, skill, prior, report));
+	}
+	const complete =
+		report.complete && !changeFindings.some((f) => f.severity === "error");
+	return {
+		...report,
+		complete,
+		readiness: complete ? "pending-review" : "blocked",
+		changeFindings,
 	};
 }
 
@@ -207,6 +268,11 @@ export function formatImplementation(
 	r: ReturnType<typeof verifyImplementation>,
 ) {
 	return [
+		`Submission: ${r.readiness}`,
+		...r.changeFindings.map(
+			(f) =>
+				`${f.severity.toUpperCase()} ${f.rule} ${f.target}${f.line ? `:${f.line}` : ""} ${f.fix}`,
+		),
 		...formatVerification(r.specification).split("\n"),
 		`Implementation: ${r.implementation}  ${r.client ?? ""} ${r.model ?? ""}`,
 		...r.errors.map((e) => `ERROR ${e}`),
@@ -226,7 +292,7 @@ export function formatImplementation(
 				]
 			: []),
 		r.complete
-			? "Structural checks complete. Behavior and evidence require review."
+			? "Structural checks complete. Behavior and evidence require review. Exit 0 is not approval. Resolve pending criteria with a reviewer."
 			: r.policy
 				? "Needs work. Resolve errors before submission."
 				: "Needs work. Resolve the structural gaps before submission.",

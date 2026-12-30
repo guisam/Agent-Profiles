@@ -116,7 +116,9 @@ agent-profiles maintain verify SPEC --implementation DIR --json
 
 For custom review criteria use AP 0.70.0 or later. Append a trusted `--policy "PATH"` override to both implementation verification and review when supplied. Omit it on specification-only checks. Use an absolute path. If the required policy is unavailable, stop and report the blocker. Never retry without it.
 
-Inspect the exit status, `complete`, structural errors and `policy.findings`. Check `policy.source` matches the expected policy. Missing policy output when expected, invalid inputs or an unsupported CLI block verification. If no policy was configured, report that explicitly. Address errors in the candidate and rerun. Resolve warnings where useful or explain why they remain. Warnings alone do not block submission. Never claim readiness with unresolved errors, even if semantic review succeeds.
+Before reporting a fix, inspect the candidate diff against the intended base and confirm the expected edits are present. Unchanged files can also pass verification.
+
+Inspect the exit status, `complete`, structural errors and `policy.findings`. For a proposed update to an existing implementation, use `maintain verify SPEC --implementation DIR --trusted-base BASE --json` when a separately trusted base checkout is available. Never supply the candidate as its own base or combine this with --policy. Review each entry in `changeFindings` and explain what remains unverified. If no base is available, label local checks provisional. Exit 0 means pending review. Check `policy.source` matches the expected policy. Missing policy output when expected, invalid inputs or an unsupported CLI block verification. If no policy was configured, report that explicitly. Address errors in the candidate and rerun. Resolve warnings where useful or explain why they remain. Warnings alone do not block submission. Never claim readiness with unresolved errors, even if semantic review succeeds.
 
 ## Assess the verified candidate
 
