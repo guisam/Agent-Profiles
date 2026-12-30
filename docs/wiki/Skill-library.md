@@ -772,3 +772,33 @@ and removal by about five minutes. With a shared automatic server, the Windows
 walkthrough returned four distinct signed bodies across six calls. Codex
 switched from GPT 6.3 Astra to 6.2 and back. Claude switched from Haiku 5.5
 to Sonnet 5.5 and back. All calls included the same approved dependency.
+
+## Compare installed skill versions
+
+The 0.79.1 source preview compares two choices for one locked, role-accessible package skill. From the AP checkout on Node 24, substitute the project, skill ID, role, host and exact model you actually use.
+
+```sh
+node bin/agent-profiles.ts library compare review --root ../project --host codex --model fictional-small --role reviewer
+```
+
+After 0.79.1 is published, upgrade the project with `npm install --save-dev --save-exact @guisam/agent-profiles@0.79.1`. From the project use `npx --no agent-profiles library compare review --host codex --model fictional-small --role reviewer`. No migration is required.
+
+- **Project default** shows the binding with its assignment overrides ignored for that skill only. Check the package identity before calling it the upstream original. A namespace and a claimed GitHub source do not authenticate a publisher.
+- **Configured** shows the version the resolver selects, including fallbacks. If the versions coincide, there is no separate implementation to compare. Both previews keep the actual role and dependency assignments. Missing strict dependencies can stop resolution. A confirmation route still requires consent at invocation.
+- **Approval** checks signed invocation under the current policy, including dependencies. A blocked version cannot be rescued by a favorable evaluation. Neither preview delivers instructions or changes an assignment.
+- **Review** is unknown without a local maintainer snapshot. Add `--review-root ../library --baseline ../reviewed` to compare skill-drift.json and its trees. Use the exact host and model and matching package trees, including package manifests. The baseline supplies reviewed bytes for comparison. A pending change or adoption hold deserves investigation even when the package is signed.
+- **Behavior** distinguishes retained evaluations for the exact role, host and model from a contributor’s reported observations. Add `--feedback ./feedback.json --evidence ./execution.json` with the review root for a matching implementation report. Check the observation date, environment and source yourself. The structural check time only records when AP compared the files. AP does not run the model, establish a maximum evidence age or authenticate the claim. An old reported pass cannot establish present behavior.
+
+For example, if 1.1.0 matches the reviewed files but a requirement failed, inspect that failure before changing from 1.0.0. Use `--json` for digests and routing details. Compare again after a policy or model change.
+
+A contributor report can appear alongside zero retained evaluations because supplying a report does not import it into the evaluation store. Check the implementation version, model, client, environment and date. Each requirement shows its definition, the reported outcome and any observation. Feedback describes what the reporter expected. A passing observation on Windows may tell you little about Linux.
+
+An **advisory hold** calls for human review. The resolver may still select the version, and the comparison omits switch and load instructions until the concern is cleared. An **enforced block** prevents signed invocation. A blocked assignment does not automatically fall back to an approved default.
+
+### Preview a pin change and rollback
+
+In the example project, preview an explicit default-version override with `agent-profiles update skills.review pin:1.0.0 --model fictional-small --role reviewer --host codex`. Check the resulting version and dependency choices before using the separate update command with `--apply`. Save the prior assignment first. To undo a newly created override, preview the same command with `inherit` instead of `pin:1.0.0`. Inheritance may select a broader assignment. If an exact override already existed, preview its prior version instead. Recheck trust and compare again before invoking.
+
+Save the undo preview before switching. The comparison distinguishes replacing an exact override from adding one over an inherited selection. Run the generated commands on the same machine with the same store. Review the switch preview, then use the matching apply command only if you accept the change. A changed preview digest requires a fresh preview. Recheck the configured package and approval after applying. For rollback, review the undo preview and use its own fresh apply command. Never restore a blocked version until trust is resolved.
+
+The resolve command prints instructions. It does not inject them into an existing conversation. In a configured client, start a fresh session with the same host, model and role and invoke the registered skill. If using the output manually, inspect it for private project context before including it with your request.

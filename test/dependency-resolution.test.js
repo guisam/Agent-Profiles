@@ -5,6 +5,7 @@ import test from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { parse, stringify } from "yaml";
+import { comparePins } from "../src/consumer-verification.ts";
 import { invocationBodies } from "../src/invocation.ts";
 import { publishPackage } from "../src/library.ts";
 import { installDependencies } from "../src/package-lock.ts";
@@ -132,6 +133,14 @@ test("brainstorming hands off to an approved planner for the current Codex model
 	};
 	const preview = previewInvocation(selected, owner);
 	assert.equal(preview.routes[0].route, "confirm");
+	const comparison = comparePins({ ...selected, id: owner });
+	assert.deepEqual(comparison.configured.routes, preview.routes);
+	assert.deepEqual(comparison.original.routes, preview.routes);
+	assert.doesNotMatch(JSON.stringify(comparison), /Canonical planner/);
+	assert.equal(
+		comparePins({ ...opts, id: owner }).configured.routes[0].version,
+		"1.1.0",
+	);
 	assert.doesNotMatch(JSON.stringify(preview), /Canonical planner/);
 	await assert.rejects(
 		resolveInteractive(selected, async () => false),
