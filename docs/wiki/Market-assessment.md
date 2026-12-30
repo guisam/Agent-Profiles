@@ -1,4 +1,32 @@
-# Market assessment — December 15, 2026
+# Market assessment
+
+## December 30, 2026 · Test the handoff between authors and consumers
+
+**Decision.** Keep AP a component. Focus the next experiment on libraries where the same intended behavior needs different instructions across models. A skill author defines what must hold, a contributor explains a change and supplies evidence, and a consumer chooses a version they can inspect and reverse.
+
+| Person | Question at the point of decision | Simplest alternative to beat |
+| --- | --- | --- |
+| Author | Can I change the original without manually reopening every model-specific decision? | A specification and a checklist in the repository |
+| Contributor | Can I show exactly what failed on my model and which safeguard my change preserves? | A focused pull request with a reproducible example |
+| Consumer | Can I see whether this version fits my model before I install or trust it? | A README, native installation and a pinned revision |
+
+The strongest reason to try AP is a repeated, costly mismatch between these three workflows. A solo developer using a stable skill on one client may never need it. Keep [Paperclip](https://github.com/paperclipai/paperclip-docs/blob/main/docs/reference/skills.md) and [Eve](https://vercel.com/kb/guide/how-to-add-eve-skills) as integration contexts. Compare installation with the [Skills CLI](https://github.com/vercel-labs/skills) and reuse suitable results from tools such as [Skill Creator](https://claude.com/resources/articles/improving-skill-creator-test-measure-and-refine-agent-skills). We have no comparative evidence that AP replaces those workflows.
+
+### What changed our priorities
+
+- [Specification interview](https://github.com/guisam/Agent-Profiles/wiki/Grilling-a-skill). Fourteen requirements had test references. This demonstrated traceability. Model performance needs separate evidence.
+- [Optimization exercise](https://github.com/guisam/Agent-Profiles/issues/200). A shortcut missed a shared-code safeguard. Keep optimization with authors and contributors. Preserve negative results and require review before adoption.
+- [Drift triage](https://github.com/guisam/Agent-Profiles/pull/209) and [consumer comparison](https://github.com/guisam/Agent-Profiles/pull/210). We can inspect decisions across variants and compare locked pins. In the second simulated consumer exercise, two AI reviewers with a team policy each matched ten expected decisions. A third deferred three cases without that policy. These were ten shared fixtures. They establish neither demand nor human time savings.
+
+### What would change the decision
+
+The [next pilot](https://github.com/guisam/Agent-Profiles/issues/211) asks whether a portable index saves consumers the work of reconstructing review context. Measure the time to a correct choice, maintenance time per update and independent repeat use. Stop on unsafe recommendations or private disclosure. If a documented checkout is just as useful, keep the simpler workflow. Downloads and social feedback are leads for discovery, not proof of retention. Independent use, baseline costs and maintenance hours remain unknown.
+
+See the [current roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap) for the sequence and decision date.
+
+---
+
+## December 15, 2026 · Original assessment (historical)
 
 **Decision:** Keep Agent Profiles (AP) as a small component for people who
 switch coding agents in the same repository. Invest first in making the right

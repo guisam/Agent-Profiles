@@ -1,118 +1,37 @@
 # Project roadmap
 
-**December 15, 2026 · Validation proposed · No new commands shipped**
+**December 30, 2026 · Decision for the next pilot**
 
-Help a developer choose a skill set for the next task, carry it between
-Claude Code and Codex, and verify what the selected agent can actually use.
-The [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment)
-explains why this takes priority. Start the six-to-eight-week review window
-when the first pilot begins. The maintainer records the start and review dates.
+Can someone who did not author a skill tell which implementation to use, why it differs and when to leave it alone? Test that question before adding another integration. The [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) explains why.
 
-## The experience to test
+## Where we are
 
-> I used our API review skill in Claude yesterday. Set up the same review
-> in Codex for this task only. Show me what will change and how to invoke it.
-> Leave the full Superpowers workflow off.
+[0.79.1](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades) can compare installed pins, show dependency routes and preview a reversible switch. Maintainers can interview an author, verify requirement mappings, review contributor evidence, record decisions and triage drift. The missing step comes **before installation**. Today a consumer has to locate the matching source trees, review records and evidence.
 
-The main agent should identify the source and version, explain compatibility,
-offer the smallest reversible change, and verify the result. If the skill
-depends on a Claude-only plugin, it should say what is missing. A developer
-should also be able to choose **no optional skills**. Required repository
-instructions and host permissions still apply.
+## Now · Compare one library before installation
 
-Today [ap-status](https://github.com/guisam/Agent-Profiles/blob/main/docs/ap-status.md)
-reports session evidence and is itself a native skill. [External inventory](https://github.com/guisam/Agent-Profiles/blob/main/docs/hosts/external-skill-sources.md)
-reads selected metadata. The [role editor](https://github.com/guisam/Agent-Profiles/blob/main/docs/setup.md)
-can preview and save bindings but leaves native skill bodies in place.
-Selecting a binding does not register a provider command. The
-[0.32.0 MCP prototype](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades)
-has client limits and cannot establish T3 Code support. Everything below is
-planned validation. Check off an item only with linked evidence.
+1. **Capture the baseline.** Give a tester a pinned library and its README. With the documented 0.79.1 workflow, time how long it takes to identify the eligible version, the rejected alternative and the missing evidence. Record what they have to assemble. Stop at a blocker instead of granting extra trust.
+2. **Try a hand-written index.** Use the [Working Backwards example](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards#compare-a-skill-before-installing-it) and [#211](https://github.com/guisam/Agent-Profiles/issues/211). The [companion library](https://github.com/guisam/Agent-Profiles/issues/88) supplies the rejected case. A synthetic approved pair checks that an eligible version remains discoverable. Keep the author’s directory layout.
+3. **Make the decision.** Alternate the order of the two workflows using matched cases. Ask testers to explain their choice without coaching. Record author minutes to update the index after a change. Only prototype generation if the index reduces work and every known blocker stays visible. If a README works as well, publish the recipe and stop.
 
-## Now · Weeks 1–2 · Explain the missing skill
+## Next · Prove delivery and review
 
-- [ ] Reproduce the example with a harmless review skill in a disposable
-  project. Try both directions in T3 Code and directly in each provider.
-  Record the provider, model, version, project root and menu settings.
-- [ ] Compare native setup, the Skills CLI and AP. Record setup minutes,
-  manual edits, restarts, wrong selections and time to first successful use.
-- [ ] Make the main agent's read-only answer distinguish the following states.
+| Order | Question | Where to record the result |
+| --- | --- | --- |
+| 1 | Can a fresh consumer take grill-me and grilling through review, invocation, a selective update and verified rollback? Test Claude Code, Codex and Gemini CLI. In T3 Code check the picker separately from actual delivery. | [#146](https://github.com/guisam/Agent-Profiles/issues/146) includes remaining live checks from #130, #166 and #206. |
+| 2 | Can a contributor see a useful failure locally, and can CI enforce the maintainer’s trusted rules even if the submission weakens its own policy? | [#183](https://github.com/guisam/Agent-Profiles/issues/183) also tracks author interview qualification from #202. |
+| 3 | Can an independent maintainer identify the key risk, ask for missing evidence and reach a defensible decision faster than by reading the original submission? | [#143](https://github.com/guisam/Agent-Profiles/issues/143). Use redacted material and opt-in participation. |
 
-| Question | Evidence to show |
-| --- | --- |
-| What did AP select? | Role, model, skill identity and pinned version, or the reason it was excluded. |
-| What reached the session? | Last delivery record or observed load. Label missing evidence unknown. |
-| What can the provider discover? | Verified native listing and source scope. A file alone proves only presence. |
-| How can I invoke it here? | Tested syntax and result in this interface. Distinguish a hidden menu from a missing skill. |
-
-**Pass when** a tester can explain a missing skill without changing files.
-Cover AP-only delivery, native-only installation, conflicting versions and
-a hidden slash menu. If ordinary shared installation covers the whole need,
-publish that recipe and stop work on custom installation.
-
-## Next · Weeks 3–4 · Prepare one task
-
-- [ ] Try an agent-assisted recipe before adding CLI or UI. Offer existing
-  native use, AP delivery, or a scoped native installation where supported.
-  Preview the source, version, affected paths, dependencies and undo steps.
-  Ask before persistent changes. Never silently replace personal skills.
-- [ ] Verify a real invocation with a harmless, distinctive result. Check
-  Claude Code's slash command and Codex's skill mention or picker separately.
-  Test T3's composer directly. Report refresh or fresh-session requirements.
-- [ ] Repeat with a duplicate name, missing helper script, unsupported plugin,
-  declined change and interrupted setup. Preserve existing files and surface
-  any unresolved conflict. Remove only unchanged files created by the trial.
-
-**Pass when** a tester completes both switch directions without editing YAML,
-can tell which version ran, and verifies that the next unrelated task and a
-concurrent session keep their defaults. If task isolation is unavailable,
-offer a fresh isolated session or explain the limitation before any write.
-
-## Then · Weeks 5–8 · Decide when to use less guidance
-
-- [ ] Select real reviews and bug fixes with known acceptance tests. On each
-  model compare native defaults, AP with equivalent guidance, and AP with a
-  task-specific variant. Include a no-optional-skill control and test full
-  Superpowers separately. Keep required project rules fixed.
-- [ ] Freeze inputs, model effort, permissions and tool versions. Use fresh
-  sessions, rotate order and repeat each case at least three times. Grade
-  outputs blind where possible. Count failures, corrections, elapsed time,
-  tokens and cost per accepted result. Report unknown costs explicitly.
-- [ ] Try Anthropic Skill Creator on one Claude skill. Record which evaluation
-  cases and results can be reused with Codex. Preserve the baseline and only
-  recommend a variant for the tested model and task.
-- [ ] Invite five to ten independent developers. Record who returns unaided
-  for a second task on another day and why. Collect redacted observations
-  with consent. No background telemetry is needed.
-
-**Pass when** the comparison identifies a repeatable advantage over the
-simplest native setup. Record negative results and keep the simpler default
-when quality declines or the evidence is inconclusive.
+A live compatibility regression can interrupt this sequence. Keep root selection and interactive MCP qualification in [#128](https://github.com/guisam/Agent-Profiles/issues/128). Revisit [moderator delegation](https://github.com/guisam/Agent-Profiles/issues/145) when maintainers request help with recurring cases. Try a manual [private evidence link](https://github.com/guisam/Agent-Profiles/issues/205) before building storage infrastructure. Public use must remain independent of private data.
 
 ## Decision at the review
 
-Proposed thresholds, set before collecting results. The maintainer should
-log the date, sample sizes, baseline, failure cases, maintenance hours,
-evidence links, decision and next review date here.
+The project maintainer records the first independent pilot date and a review date six to eight weeks later. Use the [scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard) for denominators, targets and stop conditions. Report repeat use separately for consumers and maintainers. Simulation results do not count as adoption.
 
-| Observed result | Action |
-| --- | --- |
-| Three independent users return, quality holds with no critical failures, and AP cuts either median switching time by half or cost per accepted task by at least 15% | Continue only the workflow that earned adoption. Replicate before making broad claims. |
-| Users repeatedly diagnose failures using stamps but rarely switch skills | Narrow the project to reproducibility and diagnostics. |
-| Only the maintainer benefits | Maintain as a personal utility with compatibility and correctness fixes. |
-| Neither repeat use nor demonstrable personal benefit | Stop feature work and assess archival. |
+- Continue the consumer workflow only if people return and quality holds while time or cost improves against the simpler alternative.
+- If maintainers reuse review summaries but consumers prefer native installation, keep the review tooling and document native delivery.
+- If only the project owner benefits, limit ongoing work to personal utility, correctness and compatibility. Without repeat use or personal benefit, reassess maintenance.
 
 ## Backlog filter
 
-Use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards)
-to describe the proposed improvement. Record a baseline and target in the
-issue and review outcomes with the [product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard).
-
-Prioritize a change when it removes a measured obstacle above, protects
-existing users or fixes a correctness or security issue. For each proposal,
-name the failing task, the simpler alternative tried and the test that will
-show improvement. Existing issue plans remain design references.
-
-Defer new hosts, orchestration, marketplace work, visualizer expansion,
-configuration rewrites and speculative protocol extensions. Reopen one only
-when a pilot documents why the current tools cannot complete the task.
+For each proposed feature, name the stuck person, existing workaround, smallest comparison and reason to stop. Keep orchestration, a hosted marketplace, broad model benchmarking and automatic adoption outside this pilot. The [December 15 switching plan](https://github.com/guisam/Agent-Profiles/blob/2eab69cc4c6eb8ad6af3768b5ed5259a8b17695f/docs/wiki/Project-roadmap.md) remains available for the original acceptance criteria.

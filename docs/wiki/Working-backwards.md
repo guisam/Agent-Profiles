@@ -23,6 +23,34 @@ issue with a reproduction or rationale.
    Define the comparison, target, failure conditions and smallest useful test.
    When evidence is missing, propose a way to collect it.
 
+## Compare a skill before installing it
+
+[Proposal #211](https://github.com/guisam/Agent-Profiles/issues/211) · Working Backwards exercise · December 30, 2026
+
+**Hypothetical announcement**
+
+You found a library with three versions of the same skill. Give Agent Profiles the library revision and your client, model and role. Compare the original with matching implementations, see what the author changed and check whether the evidence still applies. A rejected experiment stays visible with the reason it was rejected. You decide whether to proceed.
+
+**Who needs this?** A developer considering a model-specific skill who has no maintainer checkout. Today's [comparison](https://github.com/guisam/Agent-Profiles/wiki/Skill-library#compare-installed-skill-versions) starts with installed pins. The author already knows the relationships between files. Test whether publishing them once saves the next reader work.
+
+### First hand-written catalog entry
+
+This is a design example based on the [independent companion snapshot](https://github.com/guisam/agent-profiles-superpowers/tree/a6c847cd30d1e7836d661f854af656effc5fe0ea). It is neither an upstream recommendation nor a new AP file format.
+
+| Question | What a consumer should see |
+| --- | --- |
+| Which original? | `@apsp/brainstorming-upstream@7.0.2`, packaged from [22f0b46](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7). Local eligibility unknown. |
+| Which implementation? | `@apsp/brainstorming-sonnet-5-5@0.1.0` for `claude-code` and `claude-sonnet-5-5`. No role-specific evidence established. |
+| Why does it differ? | The experiment removed guidance to reduce instruction cost. The [decision record](https://github.com/guisam/agent-profiles-superpowers/blob/a6c847cd30d1e7836d661f854af656effc5fe0ea/workflow/drift/skill-drift.json) reports insufficient benefit and a withdrawn regression claim. **Rejected. Do not recommend or activate.** |
+| What was reviewed? | The candidate package matches its recorded tree. The [current specification](https://github.com/guisam/agent-profiles-superpowers/blob/a6c847cd30d1e7836d661f854af656effc5fe0ea/workflow/drift/brainstorming/SPECIFICATION.md) draws on [42a6c37](https://github.com/obra/superpowers/tree/42a6c37ec9ed9cc05fb68186188886d5de3a0421) and differs from the reviewed specification. [7.1.0](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195) is the drift comparison target. None of those labels proves current behavior. |
+| Can I use it? | No automatic selection. Review trust locally. The specification calls for approved writing-plans when planning is required. Installed dependency route, rights and behavioral coverage are unknown here. |
+
+**Why distinguish package and source hashes?** The packaged original contains a manifest and license in addition to the reviewed skill files. Hashing the entire package as if it were the reviewed source would report a mismatch. Publish the identity of each tree and how they relate. Never silently discard files to make two hashes agree.
+
+**What stays private?** Publish only explicitly selected summaries and public references. Keep raw transcripts, credentials, private research locations and unapproved evidence outside the catalog. A public clone must work without private access.
+
+**What earns an exporter?** Give a new reader this example and a separate approved fixture. Compare their decisions and time against a README and a pinned checkout. Ask the author to update both after a specification change. Stop if the index adds more work than it saves or obscures a single known blocker. See the [scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard).
+
 ## Worked example for [issue #130](https://github.com/guisam/Agent-Profiles/issues/130)
 
 **Hypothetical announcement — Find your review skill after switching agents**

@@ -10,7 +10,7 @@ Agent Profiles selects additional instructions by model and role, so an agent re
 
 Repository guides are the source of truth. This wiki provides navigation and maintained copies of workflow guides. Links to `main` follow committed source; the versioning page distinguishes unpublished working-source additions.
 
-Read the [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) and [project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap) for the proposed Claude Code and Codex pilot.
+Read the [market assessment](https://github.com/guisam/Agent-Profiles/wiki/Market-assessment) and [project roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap) for the pilot connecting skill authors, contributors and consumers. Start with the [portable catalog example](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards#compare-a-skill-before-installing-it).
 
 For feature proposals, use [Working Backwards](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards)
 and the [product scorecard](https://github.com/guisam/Agent-Profiles/wiki/Product-scorecard).
