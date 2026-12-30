@@ -580,6 +580,7 @@ Commands:
   register --auto-route   Share apinvoke between Claude and Codex and install the Claude hook with --apply
   unregister <skill> [--apply] [--json]       Preview or remove managed native registrations
   uninstall   Remove managed bootstrap blocks; retain configuration
+  persona configure <directory> --root <project> [--role <id>]  Guide a local role import with confirmation
   persona preview <directory> [--root <project>] [--json]  Review local persona and skill relationships without writes
   preset      Inspect, import, or export a local preset directory
   proof       Measure resolved instruction bytes and characters (read-only)
@@ -738,6 +739,29 @@ Examples:
   agent-profiles init --agent claude --mcp
   agent-profiles configure
   agent-profiles doctor`);
+	} else if (command === "persona" && positionals[1] === "configure") {
+		if (
+			positionals.length !== 3 ||
+			!positionals[2].trim() ||
+			!values.root?.trim() ||
+			(values.role?.length ?? 0) > 1 ||
+			[...seen].some((k) => !["root", "role"].includes(k))
+		)
+			throw new Error(
+				"Usage: agent-profiles persona configure <directory> --root <project> [--role <id>]",
+			);
+		if (!stdin.isTTY || !stdout.isTTY)
+			throw new Error(
+				"Persona configuration requires an interactive terminal. Use persona preview for read-only discovery.",
+			);
+		const { configurePersona } = await import("../src/persona-configure.ts");
+		await configurePersona({
+			source: positionals[2],
+			root: values.root,
+			role: values.role?.[0],
+			ask: question,
+			write: console.log,
+		});
 	} else if (command === "persona") {
 		if (
 			positionals[1] !== "preview" ||

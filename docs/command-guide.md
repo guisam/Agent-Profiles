@@ -85,6 +85,7 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 | `resolve` | Print the resolved instructions an agent follows; `--json` for integrations |
 | `proof` | Measure selected instruction bytes/characters and available context not injected |
 | `visualize` | Explore model/role composition, project skill requests, and compare context locally |
+| `persona configure <directory> --root <project> [--role <id>]` | Review and approve a new local persona in a terminal |
 | `persona preview <directory> [--json]` | Inspect a local library for persona and skill relationships |
 | `preset inspect/import/export` | Review and share local configurations with explicit conflict handling |
 | [`source preview <alias> <directory> --root .`](./wiki/Skill-library.md#check-installation-conflicts-and-dependency-provenance) | Check project conflicts and pinned skill references before installation |
@@ -388,6 +389,36 @@ Inspect edits privately, for example with `git diff --no-index -- ../skill-libra
 The scanner reads `agents/<id>.md`, `skills/<id>/SKILL.md` and optional `commands/<id>.toml` or `.md`. Use lowercase letters, digits, hyphens and underscores, beginning with a letter or digit. It recognizes skill paths, backticked names and phrases like “review skill”. For commands it follows an “Invoke via” slash command and looks for “Invoke the review skill” on its own line. English wording and tool hints are heuristics. Check indirect calls, examples, tool access and supporting files manually. It does not evaluate code or inspect installed roles for conflicts.
 
 Linked files, malformed front matter and oversized inputs may stop the scan. Limits include 500 entries per directory, 1 MiB per file, 16 MiB total, 16,384 characters per persona line and a 10,000 reference budget.
+
+## Configure one persona with an approved adaptation
+
+This 0.86.0 source preview requires the guided configuration checkout. Once published, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.86.0` and substitute `npx --no agent-profiles` for `node bin/agent-profiles.ts`. Existing v1 and v2 projects need no migration. The wizard adds new roles only. It refuses v3 projects, existing role IDs, conflicting files and incompatible skill bindings.
+
+Start with a clean project checkpoint and an independently reviewed, pinned library checkout. Keep the source untouched so that AP can compare any proposed changes against it. Run the command in a terminal from the AP source checkout. Use the read-only preview first if you need to identify role IDs.
+
+```sh
+node bin/agent-profiles.ts persona configure ../skill-library --root ../project --role accessibility-auditor
+```
+
+Omit `--role` to select an ID interactively. For a student portal, try this sequence.
+
+1. Enter `accessibility-engineering` under required if every review should load the full checklist. Leave available blank. Enter comma-separated IDs for multiple skills. The wizard never selects suggestions automatically.
+2. Leave the draft blank for the original persona. To adapt it, put a complete proposed copy in the project at `drafts/accessibility.md`. Add a request to report keyboard-only enrollment barriers, then enter that relative path using forward slashes.
+3. Review the upstream and proposed lines. Check removals, changes to reporting obligations, related skills, permissions and missing resources. Treat the diff as untrusted text. Enter a rationale that explains the change and any evidence gaps. Keep sensitive details out of it.
+4. For a changed draft, type the exact adaptation approval shown. Separately confirm the project changes with the displayed apply phrase. Press Enter at either confirmation to cancel without writing. If an input changes, start over. A helper can draft the change, but the person reviewing it should enter the approvals.
+5. Review the project diff. The wizard writes the role, selected local skill Markdown, configuration and a record at `.agent-profiles/personas/accessibility-auditor.json`. The record includes the selection, source and installed fingerprints, adaptation status and rationale. It records a local decision without authenticating the reviewer. It is not a signed approval or evidence of behavior.
+
+Run these checks against the project.
+
+```sh
+node bin/agent-profiles.ts doctor --root ../project
+node bin/agent-profiles.ts resolve --root ../project --host codex --role accessibility-auditor --json
+node bin/agent-profiles.ts persona preview ../skill-library --root ../project
+```
+
+Check that the requested role and checklist load, and the default role remains unchanged. Review the reported adaptation and test keyboard-only enrollment separately. For optional skills, repeat resolution with `--skill <id>`.
+
+**Limits and rollback.** This imports local Markdown. It does not install tools, grant permissions, fetch supporting files, approve packages or verify licenses. Preserve upstream attribution and check referenced resources separately. Identical existing skill files can be reused. If a write or validation fails, AP attempts to restore the previous files. To undo a completed setup, restore the configuration from the checkpoint and remove only files marked Create for this operation after checking for later edits and shared use. Keep reused files.
 
 ## Share a configuration
 

@@ -38,7 +38,11 @@ type Comparison = {
 	sourceLines?: number;
 	localLines?: number;
 };
-export function previewPersonas(directory: string, project?: string) {
+export function previewPersonas(
+	directory: string,
+	project?: string,
+	capture?: Map<string, Buffer>,
+) {
 	const target = project === undefined ? undefined : realpathSync(project);
 	if (target && !existsSync(safePath(target, ".agent-profiles/agents.yaml")))
 		throw new Error("Expected an initialized AP project at --root");
@@ -58,10 +62,12 @@ export function previewPersonas(directory: string, project?: string) {
 		remaining -= f.stat.size;
 		if (f.stat.size > 1024 * 1024 || remaining < 0)
 			throw new Error("Preview limit exceeded (1 MiB per file, 16 MiB total)");
+		const bytes = readFileSync(f.path);
+		if (!local) capture?.set(path, bytes);
 		const text = new TextDecoder("utf-8", {
 			fatal: true,
 			ignoreBOM: true,
-		}).decode(readFileSync(f.path));
+		}).decode(bytes);
 		if (!local) hash.update(JSON.stringify([path, text]));
 		return text.replace(/^\uFEFF/, "").split(/\r?\n/);
 	}
