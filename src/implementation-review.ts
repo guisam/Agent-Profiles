@@ -153,6 +153,7 @@ export function implementationReview(
 	return {
 		schema: 1,
 		status: "pending semantic review",
+		readiness: report.readiness,
 		instructions: [
 			...instructions,
 			decisionGuidance,
@@ -219,6 +220,7 @@ export function formatImplementationReview(
 ) {
 	return [
 		"Author review • pending semantic review",
+		`Submission: ${packet.readiness}`,
 		...(packet.untrusted.policy?.reviewCriteria ?? []).map(
 			(c) => `Pending review (${c.severity}): ${c.id}`,
 		),

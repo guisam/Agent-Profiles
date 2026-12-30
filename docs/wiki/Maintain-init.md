@@ -274,7 +274,25 @@ node bin/agent-profiles.ts maintain verify --root ../my-skills --implementation 
 
 The line count includes front matter and blank lines. An explicit mapping needs a nonempty `rationale` in `IMPLEMENTATION.yaml` when that rule is enabled. Explain why the instruction is needed for this target. AP checks presence only. A warning lets verification pass if all other checks succeed. Errors, malformed policies and unknown rules return a nonzero exit. With `--json`, inspect `policy.findings`, `errors` and `complete`.
 
-For CI, run a trusted CLI and append `--policy /trusted/base/policy.yaml` using a separately obtained file from the reviewed base revision. This required file replaces local policy discovery. Relative overrides resolve from the working directory. Keep the workflow and file outside contributor control. Review policy changes separately.
+### Verify a contribution against the trusted base
+
+In the 0.83.0 preview, use a separate clean checkout of the maintainer's exact base revision and a separately installed CLI. Update the CLI and refresh ap-author-skill together. No configuration migration is needed. From outside the proposed checkout run:
+
+```sh
+agent-profiles maintain verify SPECIFICATION.md --implementation clients/codex --root proposed --trusted-base trusted
+```
+
+Before reporting a fix, inspect the candidate diff against the intended base and confirm the expected edits are present. Unchanged files can also pass verification.
+
+Use --json for automation. The base must contain the existing implementation, specification, tests and .agent-profiles/policy.yaml. CRLF and LF line endings compare equally. Protected files larger than 1 MiB block verification. Changes to the policy, contract or referenced tests block this submission. Review them separately. A missing or invalid trusted policy blocks verification. Use the existing local workflow for new targets.
+
+- **blocked** means fix the structural or policy errors before submission. Check `changeFindings`, `policy.findings`, `errors`, the specification and individual mapping issues.
+- **pending-review** means the automated checks passed. Exit 0 never grants approval. Review the pending criteria even when marked error. Record a human security decision and actual behavioral evidence separately.
+- `changeFindings` lists findings only, not the full diff. Warnings identify new helper or fallback wording, changed delegates and evidence that needs rechecking. These are English text hints and file comparisons. They cannot establish provenance, detect every semantic change or prove behavior. A clean local run without a trusted base does not assess changes.
+
+The package includes `docs/workflows/skill-submission.yml`. Configure this as a required workflow from a separately protected source, with a reviewed CLI version available on npm. Adjust the specification and implementation paths in the trusted workflow for every supported target. See [GitHub rulesets](https://docs.github.com/en/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization) and [secure use](https://docs.github.com/en/actions/reference/security/secure-use). An editable PR workflow is advisory. Never install from the proposal, run its scripts or provide secrets. Keep the token read-only. The template does not provision a ruleset or make a merge decision.
+
+For a policy-only override, run a trusted CLI and append `--policy /trusted/base/policy.yaml` using a separately obtained file from the reviewed base revision. This required file replaces local policy discovery. Relative overrides resolve from the working directory. Keep the workflow and file outside contributor control. Review policy changes separately.
 
 Refresh unchanged copies with `maintain author-skill` and then `maintain author-skill --apply` after reviewing the preview. Start a fresh session and try the following prompt.
 

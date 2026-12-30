@@ -277,6 +277,7 @@ try {
 			external: { type: "boolean", default: false },
 			sources: { type: "string" },
 			baseline: { type: "string" },
+			"trusted-base": { type: "string" },
 			"review-root": { type: "string" },
 			feedback: { type: "string" },
 			previous: { type: "string" },
@@ -350,6 +351,17 @@ try {
 		throw new Error("--auto-route requires register");
 	if (values["invoke-skill"] && command !== "mcp")
 		throw new Error("--invoke-skill requires mcp");
+	if (
+		values["trusted-base"] !== undefined &&
+		(command !== "maintain" ||
+			positionals[1] !== "verify" ||
+			!values.implementation ||
+			!values["trusted-base"].trim() ||
+			values.policy !== undefined)
+	)
+		throw new Error(
+			"--trusted-base requires maintain verify --implementation and a separate directory, without --policy",
+		);
 	if (
 		values.implementation !== undefined &&
 		(command !== "maintain" || !["review", "verify"].includes(positionals[1]))
@@ -585,7 +597,7 @@ Commands:
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
   maintain decision <decision.json|-> [--root <directory>] [--apply] [--json]  Record a maintainer decision
   maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
-  maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
+  maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file> | --trusted-base <directory>]] [--root <directory>] [--json]  Check mappings without running tests. Use --trusted-base for submission findings against a separate maintainer checkout
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]  Prepare a read-only specification interview
   maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]  Preview or verify the README decision table
@@ -1053,28 +1065,40 @@ Examples:
 		if (
 			positionals.length > 3 ||
 			[...seen].some(
-				(k) => !["root", "json", "implementation", "policy"].includes(k),
+				(k) =>
+					![
+						"root",
+						"json",
+						"implementation",
+						"policy",
+						"trusted-base",
+					].includes(k),
 			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file> | --trusted-base <directory>]] [--root <directory>] [--json]",
 			);
 		const { verifySpecification, formatVerification } = await import(
 			"../src/skill-verification.ts"
 		);
 		const root = values.root ?? process.cwd();
-		const spec = verifySpecification(root, positionals[2]);
 		if (values.implementation !== undefined) {
-			const { verifyImplementation, formatImplementation } = await import(
-				"../src/implementation-verification.ts"
-			);
-			const report = verifyImplementation(
-				root,
-				values.implementation,
-				spec,
-				undefined,
-				{ policy: values.policy },
-			);
+			const { verifyImplementation, verifySubmission, formatImplementation } =
+				await import("../src/implementation-verification.ts");
+			const report = values["trusted-base"]
+				? verifySubmission(
+						root,
+						values.implementation,
+						positionals[2],
+						values["trusted-base"],
+					)
+				: verifyImplementation(
+						root,
+						values.implementation,
+						verifySpecification(root, positionals[2]),
+						undefined,
+						{ policy: values.policy },
+					);
 			console.log(
 				values.json
 					? JSON.stringify(report, null, 2)
@@ -1082,6 +1106,7 @@ Examples:
 			);
 			if (!report.complete) process.exitCode = 1;
 		} else {
+			const spec = verifySpecification(root, positionals[2]);
 			console.log(
 				values.json ? JSON.stringify(spec, null, 2) : formatVerification(spec),
 			);
