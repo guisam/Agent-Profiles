@@ -91,7 +91,7 @@ test("topic suggestions stay separate from assignments and surface supporting re
 	put("agents/security-auditor.md", "Audit sensitive changes.");
 	put(
 		"skills/security-and-hardening/SKILL.md",
-		"Consult `tests` and references/guide.md. Use MCP only with approval.",
+		"Consult `tests` and references/guide.md. Use MCP only with approval.\nInventory credentials.",
 	);
 	const report = previewPersonas(root);
 	const persona = report.personas[0];
@@ -106,7 +106,7 @@ test("topic suggestions stay separate from assignments and surface supporting re
 			skill: "security-and-hardening",
 			supportingFiles: ["references/guide.md"],
 			relatedSkills: ["tests"],
-			toolHints: ["skills/security-and-hardening/SKILL.md:1"],
+			toolHints: ["skills/security-and-hardening/SKILL.md:1 (mcp)"],
 		},
 	]);
 	put("agents/security-auditor.md", "Never invoke `security-and-hardening`.");

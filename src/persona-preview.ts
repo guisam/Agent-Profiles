@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { parse } from "yaml";
 import { safePath } from "./files.ts";
+import { references } from "./persona-resources.ts";
 import { localFile } from "./skill-verification.ts";
 
 type Status = "required" | "recommended" | "conditional" | "unresolved";
@@ -38,7 +39,11 @@ type Comparison = {
 	sourceLines?: number;
 	localLines?: number;
 };
-export function previewPersonas(directory: string, project?: string) {
+export function previewPersonas(
+	directory: string,
+	project?: string,
+	capture?: Map<string, Buffer>,
+) {
 	const target = project === undefined ? undefined : realpathSync(project);
 	if (target && !existsSync(safePath(target, ".agent-profiles/agents.yaml")))
 		throw new Error("Expected an initialized AP project at --root");
@@ -58,10 +63,12 @@ export function previewPersonas(directory: string, project?: string) {
 		remaining -= f.stat.size;
 		if (f.stat.size > 1024 * 1024 || remaining < 0)
 			throw new Error("Preview limit exceeded (1 MiB per file, 16 MiB total)");
+		const bytes = readFileSync(f.path);
+		if (!local) capture?.set(path, bytes);
 		const text = new TextDecoder("utf-8", {
 			fatal: true,
 			ignoreBOM: true,
-		}).decode(readFileSync(f.path));
+		}).decode(bytes);
 		if (!local) hash.update(JSON.stringify([path, text]));
 		return text.replace(/^\uFEFF/, "").split(/\r?\n/);
 	}
@@ -133,21 +140,23 @@ export function previewPersonas(directory: string, project?: string) {
 			toolHints: string[] = [];
 		lines.forEach((line, i) => {
 			const source = `skills/${skill}/SKILL.md:${i + 1}`;
-			if (
-				/\b(?:MCP|npx|npm audit|API_KEY|curl|credentials)\b|^allowed-tools:/i.test(
-					line,
-				)
-			) {
+			const tools = new Set(
+				[
+					...line.matchAll(
+						/\b(?:MCP|npx|(?:p?npm|yarn) audit|API_KEY|curl)\b|^allowed-tools:/gi,
+					),
+				].map((m) => m[0].toLowerCase()),
+			);
+			if (tools.size) {
 				reserve(1);
-				toolHints.push(source);
+				toolHints.push(`${source} (${[...tools].join(", ")})`);
 			}
-			for (const m of line.matchAll(
-				/\b(?:references|scripts|assets)\/[a-z0-9_./-]+|`([a-z0-9_-]+)`/gi,
-			)) {
-				if (!m[1]) {
-					reserve(1);
-					supportingFiles.add(m[0].replace(/\.+$/, ""));
-				} else if (m[1] !== skill && catalog.has(m[1])) {
+			for (const ref of references(line)) {
+				reserve(1);
+				supportingFiles.add(ref);
+			}
+			for (const m of line.matchAll(/`([a-z0-9_-]+)`/gi)) {
+				if (m[1] !== skill && catalog.has(m[1])) {
 					reserve(1);
 					relatedSkills.add(m[1]);
 				}
