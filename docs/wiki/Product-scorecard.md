@@ -11,6 +11,22 @@ The maintainer records weekly counts and a monthly review below. These are
 pilot measures, not estimates of the whole installed base. All targets are
 proposals. Agree on them before testing and date any changes.
 
+## Library pilot · proposed targets
+
+Start the clock when the participant receives the pinned library. Record the AP version, task, client, model, sample size, baseline, failures, interventions and time spent maintaining the index. Keep separate rows for humans and simulations. Exclude downloads, test agents and repeat runs by the author from independent adoption counts.
+
+| Measure | Finish line | Proposed target |
+| --- | --- | --- |
+| Maintainer comprehension | From opening the submission to explaining the decision, key risk and missing evidence | Under 1 minute |
+| Consumer comparison | Correct choice with an explanation of the evidence limits | Under 2 minutes |
+| Time to first value | Verified invocation of the intended version from a clean project | Under 5 minutes including comparison |
+| Setup effort | Count hand edits to configuration during normal adoption | Zero |
+| Missed blockers | Count seeded blockers missed and report total seeded | Zero missed |
+| Rollback | Previous version actually invoked, other assignments intact | All supported attempts, with failures and unsupported paths recorded |
+| Maintainer interest | Independent maintainers who would repeat the workflow | At least 3, then measure actual returns separately |
+
+Compare matched tasks against the simplest documented alternative. Report medians alongside individual failures. A fast incorrect choice fails. Stop on a missed safety blocker, unintended activation or private disclosure. Review after six to eight weeks from the first independent trial. Use these targets to diagnose friction alongside the existing return-use decision below.
+
 ## Decide whether to continue
 
 Follow the [roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap)
