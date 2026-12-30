@@ -580,6 +580,7 @@ Commands:
   register --auto-route   Share apinvoke between Claude and Codex and install the Claude hook with --apply
   unregister <skill> [--apply] [--json]       Preview or remove managed native registrations
   uninstall   Remove managed bootstrap blocks; retain configuration
+  persona preview <directory> [--json]  Review local persona and skill relationships without writes
   preset      Inspect, import, or export a local preset directory
   proof       Measure resolved instruction bytes and characters (read-only)
   visualize   Serve a local context explorer (read-only; Ctrl+C to stop)
@@ -737,6 +738,23 @@ Examples:
   agent-profiles init --agent claude --mcp
   agent-profiles configure
   agent-profiles doctor`);
+	} else if (command === "persona") {
+		if (
+			positionals[1] !== "preview" ||
+			positionals.length !== 3 ||
+			!positionals[2].trim() ||
+			[...seen].some((k) => k !== "json")
+		)
+			throw new Error(
+				"Usage: agent-profiles persona preview <directory> [--json]",
+			);
+		const { previewPersonas, formatPersonas } = await import(
+			"../src/persona-preview.ts"
+		);
+		const report = previewPersonas(positionals[2]);
+		console.log(
+			values.json ? JSON.stringify(report, null, 2) : formatPersonas(report),
+		);
 	} else if (command === "register" || command === "unregister") {
 		const remove = command === "unregister";
 		const allowed = [
