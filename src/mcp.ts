@@ -22,7 +22,7 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
 import { consumeInvocation } from "./claude-invocation.ts";
-import { fingerprint } from "./delivery.ts";
+import { deliveryText, fingerprint, retrievalPattern } from "./delivery.ts";
 import {
 	formatContext,
 	formatDependency,
@@ -398,6 +398,7 @@ function invocationOptions(options: McpOptions) {
 function invocationResponse(
 	result: ReturnType<typeof resolveInstructions>,
 	id: string,
+	retrieve?: string,
 ) {
 	const bodies = invocationBodies(result, id);
 	const sections = bodies.map(
@@ -410,12 +411,14 @@ function invocationResponse(
 		...sections,
 		`End of Agent Profiles skill: ${id}`,
 	].join("\n\n");
+	const { text: wire, ...delivery } = deliveryText(payload, retrieve);
 	return {
-		...text(payload),
+		...text(wire),
 		_meta: {
 			"agent-profiles/delivery": {
 				schema: 1,
-				...fingerprint(payload),
+				...fingerprint(wire),
+				...delivery,
 				packages: bodies.map(({ id, name, version, sha256 }) => ({
 					id,
 					name,
@@ -537,9 +540,16 @@ export function createServer(options: McpOptions = {}): McpServer {
 			{
 				title: "Invoke approved skill",
 				description:
-					"Return the selected skill and its approved dependencies. Supply exactly one registered skill ID.",
+					"Return the selected skill and its approved dependencies. Supply exactly one registered skill ID. For a missing end marker discard the preview and use retrieve with the recovery token. Follow Next retrieve in order until Retrieval complete. Stop on missing pages or errors.",
 				inputSchema: z.strictObject({
 					skills: z.array(z.string().min(1)).length(1),
+					retrieve: z
+						.string()
+						.regex(retrievalPattern)
+						.optional()
+						.describe(
+							"Only for incomplete results. Copy the AP recovery token or Next retrieve value exactly.",
+						),
 				}),
 				annotations: READ_ONLY,
 			},
@@ -559,7 +569,7 @@ export function createServer(options: McpOptions = {}): McpServer {
 						{ ...selected, skills: [id], requireSignedSkills: true },
 						confirmation(ctx),
 					);
-					return invocationResponse(result, id);
+					return invocationResponse(result, id, args.retrieve);
 				} catch (error) {
 					if (error instanceof ConfirmationRequest) return error.response;
 					// Resolver diagnostics can reveal unrelated bindings, paths and versions.

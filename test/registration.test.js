@@ -46,6 +46,17 @@ test("native CLI previews, registers once for three clients, and removes only ma
 	assert.match(readFileSync(claude, "utf8"), /disable-model-invocation: true/);
 	assert.match(readFileSync(shared, "utf8"), /apinvoke.*"skills":\["review"\]/);
 	assert.doesNotMatch(readFileSync(shared, "utf8"), /fictional-small|1\.0\.0/);
+	const updated = readFileSync(shared, "utf8");
+	assert.match(updated, /Next retrieve/);
+	writeFileSync(
+		shared,
+		updated.replace(
+			/^If "End of Agent Profiles skill:.*$/m,
+			`If it fails, is unavailable, or the response does not end with "End of Agent Profiles skill: review", stop and report that the skill is unavailable.`,
+		),
+	);
+	assert.equal(run(...args, "--apply").status, 0);
+	assert.equal(readFileSync(shared, "utf8"), updated);
 	assert.deepEqual(JSON.parse(run(...args, "--apply").stdout).files, []);
 	assert.equal(run("unregister", "review", "--apply").status, 0);
 	assert.ok(!existsSync(shared) && !existsSync(claude));

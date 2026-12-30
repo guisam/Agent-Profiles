@@ -18,7 +18,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { verifyDelivery } from "../src/delivery.ts";
+import { deliveryText, verifyDelivery } from "../src/delivery.ts";
 import { formatContext } from "../src/diagnostics.ts";
 import {
 	bootstrapBlock,
@@ -938,6 +938,21 @@ test("invocation exposes only approved skill bodies and denies selector override
 	);
 	assert.match(receipt.packages[0].sha256, /^[a-f0-9]{64}$/);
 	assert.equal(verifyDelivery(receipt, received), "matched");
+	const token = `${receipt.source.sha256}:1`;
+	const page = await request({ retrieve: token });
+	assert.ok(textOf(page).endsWith(`Retrieval complete: ${token}`));
+	assert.equal(
+		verifyDelivery(page._meta["agent-profiles/delivery"], textOf(page)),
+		"matched",
+	);
+	for (const retrieve of [
+		`${"0".repeat(64)}:1`,
+		`${receipt.source.sha256}:2`,
+	]) {
+		const stale = await request({ retrieve });
+		assert.equal(stale.isError, true);
+		assert.doesNotMatch(textOf(stale), /# 1\.0\.0/);
+	}
 	assert.equal(verifyDelivery(receipt, received.slice(0, -1)), "mismatched");
 	assert.equal(
 		verifyDelivery(receipt, received.replace("1.0.0", "1.0.1")),
@@ -1086,10 +1101,10 @@ test("automatic invocation follows each model and consumes Claude hook identity 
 		"--invoke-skill",
 		"review",
 	];
-	const call = (client, meta) =>
+	const call = (client, meta, retrieve = undefined) =>
 		client.callTool({
 			name: "resolve",
-			arguments: { skills: ["review"] },
+			arguments: { skills: ["review"], retrieve },
 			_meta: meta,
 		});
 	const codex = await connect(f, args, f.root, {
@@ -1105,17 +1120,14 @@ test("automatic invocation follows each model and consumes Claude hook identity 
 		true,
 	);
 	assert.equal((await call(claude, tool("a"))).isError, true);
-	for (const [id, model] of [
-		["a", "fictional-small"],
-		["b", "other"],
-	]) {
+	const hookFor = (id, model, retrieve = undefined) => {
 		const hook = spawnSync(process.execPath, [cli, "claude-invoke"], {
 			env: f.env,
 			encoding: "utf8",
 			input: JSON.stringify({
 				hook_event_name: "PreToolUse",
 				tool_name: "mcp__apinvoke__resolve",
-				tool_input: { skills: ["review"] },
+				tool_input: { skills: ["review"], retrieve },
 				model,
 				session_id: "session",
 				tool_use_id: id,
@@ -1123,14 +1135,45 @@ test("automatic invocation follows each model and consumes Claude hook identity 
 		});
 		assert.equal(hook.status, 0, hook.stderr);
 		assert.deepEqual(JSON.parse(hook.stdout), {});
-	}
+	};
+	hookFor("a", "fictional-small");
+	hookFor("b", "other");
 	for (const [id, model, expected] of [
 		["b", "other", /# 1\.0\.0/],
 		["a", "fictional-small", /# 1\.1\.0/],
 	]) {
 		assert.match(textOf(await call(codex, turn(model))), expected);
-		assert.match(textOf(await call(claude, tool(id))), expected);
+		const first = await call(claude, tool(id));
+		assert.match(textOf(first), expected);
+		const retrieve =
+			first._meta["agent-profiles/delivery"].source.sha256 + ":1";
+		hookFor(id + "-page", model, retrieve);
+		assert.match(
+			textOf(await call(claude, tool(id + "-page"), retrieve)),
+			/Retrieval complete/,
+		);
+		assert.equal(
+			(await call(claude, tool(id + "-page"), retrieve)).isError,
+			true,
+		);
 		assert.equal((await call(claude, tool(id))).isError, true);
 	}
 	assert.match(textOf(await call(codex, turn("other"))), /# 1\.0\.0/);
+});
+
+test("recovery preserves UTF-8 at page boundaries and rejects a changed selection", () => {
+	const original = `${"x".repeat(15999)}🙂${"y".repeat(16000)}`;
+	const hash = deliveryText(original).source.sha256;
+	let token = `${hash}:1`,
+		rebuilt = "";
+	while (token) {
+		const page = deliveryText(original, token);
+		rebuilt += page.text.slice(
+			page.text.indexOf("\n") + 1,
+			page.text.lastIndexOf("\n"),
+		);
+		token = page.next;
+	}
+	assert.equal(rebuilt, original);
+	assert.throws(() => deliveryText(`${original}!`, `${hash}:2`), /changed/);
 });

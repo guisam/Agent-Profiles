@@ -66,7 +66,7 @@ agent-profiles mcp --root /work/project --host claude --model claude-haiku-5-5 -
    identity stops delivery. Repeat `--invoke-skill` to permit more entry points.
 3. In the native registration, instruct the client to call this server's
    `resolve` tool with exactly `{"skills":["grill-me"]}`. Use the included
-   dependencies directly. Stop on failure or an incomplete response. The
+   dependencies directly. Recover incomplete text as described below. Stop on failure. The
    final line for this example is `End of Agent Profiles skill: grill-me`.
 
 This endpoint offers only `resolve`. It returns the requested instruction
@@ -82,7 +82,7 @@ It cannot restrict shell access, other servers or previously delivered
 context. Model metadata is a routing input. Use separate processes for
 different trust boundaries. Starting MCP alone does not create native registrations.
 
-### Check skill delivery (0.88.0, unreleased)
+### Check skill delivery (0.89.0, unreleased)
 
 A client can check whether it received the exact text AP prepared for a
 successful `--invoke-skill` call. Read `result._meta?.["agent-profiles/delivery"]`
@@ -113,8 +113,37 @@ if (receipt?.schema !== 1 || typeof observed !== "string" ||
 A match covers only the observed boundary. Later context trimming and model
 behavior remain unknown. The receipt is unsigned. Anyone who can replace both
 the text and metadata can change both. AP adds no persistent log here.
-After release, upgrade the MCP server to 0.88.0 and restart the client.
-Existing configurations need no changes.
+After release, upgrade the MCP server to 0.89.0 and restart the client.
+Preview the original `register` command and repeat with `--apply` to refresh
+the recovery instructions. AP upgrades exact, managed templates and refuses
+edited files. No YAML migration is required.
+
+#### Recover a partial skill
+
+If the initial response lacks its final marker, discard the preview. Copy the
+first line's recovery token into the same resolve call, for example
+`{"skills":["grill-me"],"retrieve":"<source-sha256>:1"}`. Each call checks
+the selected, approved packages again. A changed payload or invalid page
+fails. Interactive approvals may be requested again.
+
+Check that each page starts with the requested token. Follow the final
+`Next retrieve` token in sequence until the skill end marker and matching
+`Retrieval complete` trailer arrive. Stop on any missing page, token or error.
+Use only the assembled skill. No file access is required.
+
+For an independent client check, retain the original receipt's `source`.
+Verify each wire response as above. Strip the first and last lines and their
+separating newlines, verify the remaining UTF-8 text against `part`, then
+concatenate the parts without separators. Compare the byte count and SHA-256
+to `source`. This requires access to receipts or a trusted transport observer.
+A model reading the markers alone cannot establish byte-level integrity.
+
+In the [#220](https://github.com/guisam/Agent-Profiles/issues/220) experiment,
+Claude Code exposed a preview of a 56,248-byte synthetic skill. Four recovery
+pages reproduced the original text. Codex and Gemini CLI received that size
+directly. All three recovered an intentionally shortened small response.
+These observations apply to the tested clients and prompts. The 16,000-byte
+page size is a design choice, not a guaranteed client limit.
 
 ## Generate native skill registrations
 
