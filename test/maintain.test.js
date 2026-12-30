@@ -249,7 +249,14 @@ test("bootstrap interviews one original without adopting its text or overwriting
 	const packet = JSON.parse(run("--json"));
 	assert.equal(packet.destination, "skills/example/SPECIFICATION.md");
 	const preview = run();
+	const question = packet.questions.find((q) => q.includes("your usual agent"));
+	assert.ok(question);
+	assert.ok(preview.split("Untrusted source")[0].includes(question));
+	assert.ok(
+		readFileSync("skills/ap-author-skill/SKILL.md", "utf8").includes(question),
+	);
 	for (const topic of [
+		/unwritten expectations/,
 		/scope of examples/,
 		/independently failing obligation/,
 		/superseded ideas/,
@@ -270,4 +277,130 @@ test("bootstrap interviews one original without adopting its text or overwriting
 		readFileSync(join(root, packet.destination), "utf8"),
 		"Existing requirement",
 	);
+});
+
+test("opt-in local history separates removed instructions from the bootstrap draft", (t) => {
+	const { root, put } = fixture(t);
+	const file = "skills/review/SKILL.md";
+	const cli = (...args) =>
+		execFileSync(
+			process.execPath,
+			[
+				"bin/agent-profiles.ts",
+				"maintain",
+				"bootstrap",
+				file,
+				"--root",
+				root,
+				...args,
+			],
+			{ encoding: "utf8", stdio: "pipe" },
+		);
+	const interview = () => JSON.parse(cli("--git-history", "--json"));
+	const git = (...args) =>
+		execFileSync(
+			"git",
+			[
+				"-c",
+				"user.name=Fixture",
+				"-c",
+				"user.email=fixture@example.invalid",
+				"-c",
+				"commit.gpgSign=false",
+				"-c",
+				"core.hooksPath=disabled-hooks",
+				...args,
+			],
+			{ cwd: root, encoding: "utf8", stdio: "pipe" },
+		).trim();
+	const save = (content) => {
+		put("skills/review", content);
+		git("add", "--", file);
+		git("commit", "-qm", "review");
+	};
+	git("init", "-q");
+	put("skills/review");
+	assert.match(interview().untrusted.history.status, /unavailable/);
+	save("Review.\n\nVerify every finding.\nCite a line.\nRestored.\n");
+	save("Review.\n\nGive a location.\n");
+	const removal = git("rev-parse", "HEAD");
+	save("Review.\n\nGive a location.\nRestored.\n");
+	const plain = JSON.parse(cli("--json"));
+	assert.equal(plain.untrusted.history, undefined);
+	const { untrusted } = interview();
+	assert.equal(untrusted.draft, plain.untrusted.draft);
+	assert.deepEqual(untrusted.history.candidates, [
+		{
+			removed: "Verify every finding.\nCite a line.",
+			priorLine: 3,
+			commit: removal,
+
+			kind: "possible removal",
+		},
+	]);
+	const preview = cli("--git-history");
+	assert.ok(preview.includes(`${removal}^1:${file}:3`));
+	assert.match(preview, /Untrusted Git history/);
+	assert.doesNotMatch(cli(), /Verify every finding/);
+	const bulk = Array.from(
+		{ length: 16 },
+		(_, i) => `Discard unrelated old policy ${i}.`,
+	).join("\n\n");
+	save(`Record every failed check before continuing.\n\n${bulk}`);
+	save("Record every failed check before proceeding.\n");
+	const history = interview().untrusted.history;
+	assert.equal(history.candidates.length, 12);
+	assert.ok(history.coverage.omitted >= 5);
+	assert.ok(history.coverage.shownRevisions >= 2);
+	assert.ok(history.candidates.some((c) => c.commit === removal));
+	assert.ok(
+		history.candidates.some(
+			(c) =>
+				c.kind === "likely rewrite" && c.replacement.includes("proceeding"),
+		),
+	);
+	const guide = "Read [old.md](old.md) for the complete checklist.";
+	save(
+		[
+			guide,
+			"When editing scripts, run the security check.",
+			"Get reviewer approval before deploying.",
+			"Never log private credentials.",
+			"Verify retry limits for offline mode.",
+			"Verify retry limits for online mode.",
+		].join("\n\n"),
+	);
+	save(
+		[
+			"Read [new.md](new.md) for the complete checklist.",
+			"When editing files, run the security check.",
+			"Get owner approval before deploying.",
+			"Never log production credentials.",
+			"Verify retry limits for offline mode and online mode.",
+		].join("\n\n"),
+	);
+	const packet = interview().untrusted.history;
+	const newest = git("rev-parse", "HEAD");
+	const topics = packet.candidates.filter((c) => c.commit === newest);
+	assert.ok(
+		packet.presentationEdits.some(
+			(e) => e.commit === newest && e.priorLines.includes(1),
+		),
+	);
+	assert.ok(!topics.some((c) => c.removed === guide));
+	for (const signal of ["approval", "activation", "safeguard"])
+		assert.ok(
+			topics.some((c) => c.attention === signal),
+			signal,
+		);
+	assert.ok(topics.some((c) => c.related?.some((r) => r.priorLine === 11)));
+	assert.equal(
+		new Set(packet.prompts.map((p) => p.question)).size,
+		packet.prompts.length,
+	);
+	assert.deepEqual(
+		packet.prompts.flatMap((p) => p.topics).sort((a, b) => a - b),
+		packet.candidates.map((_, i) => i + 1),
+	);
+	assert.equal(git("status", "--porcelain"), "");
 });

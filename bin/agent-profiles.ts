@@ -285,6 +285,7 @@ try {
 			decision: { type: "string", multiple: true },
 			context: { type: "string" },
 			history: { type: "string" },
+			"git-history": { type: "boolean" },
 			original: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
@@ -326,6 +327,11 @@ try {
 	const comparing = command === "library" && positionals[1] === "compare";
 	if (values.feedback !== undefined && !comparing)
 		throw new Error("--feedback requires library compare");
+	if (
+		values["git-history"] &&
+		(command !== "maintain" || positionals[1] !== "bootstrap")
+	)
+		throw new Error("--git-history requires maintain bootstrap");
 	const contributing =
 		command === "maintain" && positionals[1] === "contribute";
 	if (values.route !== undefined && !contributing)
@@ -580,7 +586,7 @@ Commands:
   maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
-  maintain bootstrap <path/to/SKILL.md> [--root <directory>] [--json]  Prepare a read-only specification interview
+  maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]  Prepare a read-only specification interview
   maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
@@ -941,10 +947,10 @@ Examples:
 	} else if (command === "maintain" && positionals[1] === "bootstrap") {
 		if (
 			positionals.length !== 3 ||
-			[...seen].some((k) => !["root", "json"].includes(k))
+			[...seen].some((k) => !["root", "json", "git-history"].includes(k))
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain bootstrap <path/to/SKILL.md> [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]",
 			);
 		const { bootstrapSpecification, formatBootstrap } = await import(
 			"../src/maintain.ts"
@@ -952,6 +958,7 @@ Examples:
 		const packet = bootstrapSpecification(
 			values.root ?? process.cwd(),
 			positionals[2],
+			values["git-history"],
 		);
 		console.log(
 			values.json ? JSON.stringify(packet, null, 2) : formatBootstrap(packet),
