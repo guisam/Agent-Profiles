@@ -65,7 +65,9 @@ test("base controls cannot be weakened or silently dropped by a proposal", (t) =
 	assert.equal(report.policy.findings[0].rule, "max_skill_lines");
 	assert.equal(report.specification.requirements.length, 2);
 	assert.deepEqual(
-		report.changeFindings.filter((c) => c.severity === "error").map((c) => c.rule),
+		report.changeFindings
+			.filter((c) => c.severity === "error")
+			.map((c) => c.rule),
 		["policy-change", "contract-change", "contract-change"],
 	);
 	rmSync(join(base, policy));
