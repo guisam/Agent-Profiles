@@ -35,11 +35,37 @@ For the interview, [install or refresh ap-author-skill](#author-and-revise-a-ski
 
 > Use ap-author-skill to draft a specification for skills/review/SKILL.md. Cite the original for each proposed rule. Ask me one question at a time about anything that could change the outcome. Reconcile our decisions, explain the trade-offs and show the draft, proposed tests and paths before creating any files.
 
+Before wrapping up, ask **What, if anything, does your usual agent do automatically that you left out of the skill but still expect every agent to do?**
+
+For example, a reviewer might always cite the file and line for a finding. If a report without a location is unacceptable, confirm when the rule applies and test a report that omits the location. Credit the maintainer's answer in the recap. Each implementation can decide whether its model needs an explicit reminder. If the author simply prefers a particular layout, keep it optional.
+
+With the 0.81.2 preview, refresh the installed `ap-author-skill` and start a fresh session. Existing specifications stay unchanged. You can ask the same question during their next review.
+
 Check whether an example defines the scope. If an export example mentions CSV, ask whether the rule also covers JSON and when it should be skipped. Give each independently failing obligation a separate requirement ID and observable check. One file can hold several checks if each can pass or fail separately.
 
 Review the final choices against the original. Ask about any consequence you do not understand. For example, switching from cloud storage to local CSV avoids automatic uploads but changes how teammates share results. A passing mention of dashboards does not make them a requirement. If you correct the audience or storage choice, check the revised criteria and tests before approving the new draft. Approving a filename alone does not authorize saving.
 
 For example, if the skill says to search for a label before renaming it, ask whether searching is required or whether any method that finds affected shortcuts is acceptable. Your assistant drafts the requirements and requests confirmation. The CLI does not conduct the conversation. A manual test description is not a recorded result. Use [maintain init](#preview-first) later to track drift once an adaptation exists.
+
+### Recover behavior from earlier skill revisions
+
+In the 0.81.2 preview, refresh `ap-author-skill` and use a local Git checkout. No configuration migration is needed. The default interview still reads only the current skill. Deleted lines may contain secrets or private information. Inspect the history locally before sharing excerpts with an assistant.
+
+```sh
+agent-profiles maintain bootstrap skills/review/SKILL.md --git-history
+```
+
+Use this when creating a specification. The existing guard against replacing a specification still applies. With `--json`, inspect `untrusted.history` separately from the starting draft. Nothing is written. Each candidate cites the removal commit and the line in its first parent. Earlier passages include surrounding context. A similar new passage is a word-overlap match from that revision. Read both and check today's skill before deciding whether an outcome disappeared. A rewrite can reverse a rule, and a possible removal may survive elsewhere.
+
+For example, an earlier version might have said “Run the formatter and verify every finding.” Ask which result a different model must still deliver. If the maintainer requires verifiable findings but allows different formatting, capture that outcome with a failing example. Record the maintainer's answer and removal commit in the review. Leave retired methods and unresolved questions out of the requirements.
+
+In the 0.81.2 preview, the scan groups changed text by paragraph and heading across up to 20 first-parent changes at this path. It skips repeated passages and deleted lines restored in the working file. When several earlier explanations match one new passage in the same commit, review them together. Ask one question per unresolved outcome. A single table may cover multiple rules, so check for exceptions before treating them alike.
+
+The preview shows up to 12 topics, each with up to 20 related passages. Excerpts are capped at 2,000 characters. It reserves space for distinct revisions, a likely rewrite and changes that may affect activation, approval or safeguards. These are English wording heuristics. They can miss changes or flag harmless edits. Presentation edits such as renamed guides, formatting and isolated headings have separate file and line references. Check them if a reference might change the instructions an agent reads.
+
+Check `untrusted.history.coverage` for older local changes, binary patches, represented revisions and other candidates omitted from the preview. Counts cover local history only. Renames, shallow clones and uncommitted removals can leave gaps. If Git is unavailable or a command exceeds 10 seconds or 2 MiB, continue the interview directly. An empty list does not prove completeness.
+
+When upgrading, refresh the bundled author skill and rerun the same command. No configuration migration is needed. JSON consumers should handle optional `related` and `attention` fields per candidate. Shared `untrusted.history.prompts` reference one-based topic numbers. Inspect `untrusted.history.presentationEdits` for the separate references. The omitted count now measures topics after grouping.
 
 ## One specification, several implementations
 
