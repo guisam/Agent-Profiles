@@ -412,14 +412,15 @@ try {
 	if (values["personal-variant"] && !values.summary)
 		throw new Error("--personal-variant requires drift review --summary");
 	if (
-		(values.summary ||
+		((values.summary &&
+			!(command === "maintain" && positionals[1] === "init")) ||
 			(values.evidence !== undefined && !contributing && !comparing) ||
 			values["contributor-opt-in"]) &&
 		(command !== "drift" || positionals[1] !== "review")
 	)
 		throw new Error(
 			values.summary
-				? "--summary requires drift review"
+				? "--summary requires drift review or maintain init"
 				: "--evidence and --contributor-opt-in require drift review",
 		);
 	if (
@@ -548,7 +549,7 @@ try {
 			console.log(
 				values.json
 					? JSON.stringify(result, null, 2)
-					: `${(result.written ? "Created " : "Preview ") + result.file}\n\n${result.markdown}${result.replyDraft ? `\nContributor reply draft (not sent)\n${result.replyDraft}` : ""}`,
+					: `${(result.written ? "Created " : "Preview ") + result.file}\n\n${result.markdown}${result.summaryReminder ? `\n${result.summaryReminder}\n` : ""}${result.replyDraft ? `\nContributor reply draft (not sent)\n${result.replyDraft}` : ""}`,
 			);
 		}
 	} else if (contributing && values.help) {
@@ -587,7 +588,8 @@ Commands:
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]  Prepare a read-only specification interview
-  maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
+  maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]  Preview or verify the README decision table
+  maintain init [targets.json] [--summary] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
@@ -944,6 +946,31 @@ Examples:
 				? JSON.stringify(result, null, 2)
 				: formatContribution(result),
 		);
+	} else if (command === "maintain" && positionals[1] === "summary") {
+		if (
+			positionals.length !== 2 ||
+			[...seen].some(
+				(k) => !["root", "json", "apply", "expect", "check"].includes(k),
+			)
+		)
+			throw new Error(
+				"Usage: maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]",
+			);
+		const { maintainSummary } = await import("../src/maintain-summary.ts");
+		const result = maintainSummary(values.root ?? process.cwd(), values);
+		console.log(
+			values.json
+				? JSON.stringify(result, null, 2)
+				: values.check
+					? "README summary matches."
+					: result.block +
+						"\n" +
+						(result.applied
+							? "Updated README.md"
+							: result.changed
+								? `Apply with --apply --expect ${result.digest}`
+								: "No changes."),
+		);
 	} else if (command === "maintain" && positionals[1] === "bootstrap") {
 		if (
 			positionals.length !== 3 ||
@@ -1090,10 +1117,12 @@ Examples:
 		if (
 			positionals[1] !== "init" ||
 			positionals.length > 3 ||
-			[...seen].some((k) => !["root", "json", "apply", "expect"].includes(k))
+			[...seen].some(
+				(k) => !["root", "json", "apply", "expect", "summary"].includes(k),
+			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]",
+				"Usage: agent-profiles maintain init [targets.json] [--summary] [--root <directory>] [--apply --expect <digest>] [--json]",
 			);
 		const { maintainInit, formatMaintenance } = await import(
 			"../src/maintain.ts"
@@ -1101,6 +1130,7 @@ Examples:
 		const result = maintainInit({
 			root: values.root ?? process.cwd(),
 			targets: positionals[2],
+			summary: values.summary,
 			apply: values.apply,
 			expect: values.expect,
 		});

@@ -104,6 +104,12 @@ export function recordDecision(
 		file,
 		markdown,
 		written: apply,
+		...(apply && d.previous
+			? {
+					summaryReminder:
+						"Decision history changed. If you publish a README summary, run maintain summary --check and regenerate any stale table before sharing.",
+				}
+			: {}),
 		...(d.reply ? { replyDraft: d.reply } : {}),
 	};
 }

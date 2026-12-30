@@ -197,3 +197,16 @@ The [Actions workflow](../../.github/workflows/skill-drift.yml) runs on
 pilot changes or manual dispatch and writes the report to the run summary.
 For another repository, adjust the path filters and root and use the installed
 Agent Profiles CLI once 0.37.0 is available. No hosted app or model call is needed.
+
+<!-- agent-profiles:summary:start -->
+## Skill implementations
+
+**Snapshot only.** Before use, run `agent-profiles maintain summary --check` at this revision. Stop if it fails.
+Match the exact decision scope and verify local trust. A matching baseline only measures file drift. AP has not independently verified the reported sources.
+
+| Original | Client mapping | Implementation | Drift | Decision scope and limits | Adaptation rationale | Decision rationale | Reported sources (unverified) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| canonical | codex | clients/codex | Baseline matches | No decision linked | In this example&#44; free-form reports omitted the expected result. | No decision linked | Mapping · Illustrative case for the review walkthrough. <!-- e22bc537f0d95111ae3371de71f833445fc01b5bb2a6559935f9affcc33bf7c0 --> |
+| canonical | claude-code | clients/claude-code | Baseline matches | No decision linked | In this example&#44; bundled questions left reproduction steps unanswered. | No decision linked | No source listed <!-- 07c3ecabec4e7f40b636cc374b8546a1654a3186ba0652ef275d35f0f253143f --> |
+
+<!-- agent-profiles:summary:end -->
