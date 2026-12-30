@@ -35,11 +35,37 @@ For the interview, [install or refresh ap-author-skill](#author-and-revise-a-ski
 
 > Use ap-author-skill to draft a specification for skills/review/SKILL.md. Cite the original for each proposed rule. Ask me one question at a time about anything that could change the outcome. Reconcile our decisions, explain the trade-offs and show the draft, proposed tests and paths before creating any files.
 
+Before wrapping up, ask **What, if anything, does your usual agent do automatically that you left out of the skill but still expect every agent to do?**
+
+For example, a reviewer might always cite the file and line for a finding. If a report without a location is unacceptable, confirm when the rule applies and test a report that omits the location. Credit the maintainer's answer in the recap. Each implementation can decide whether its model needs an explicit reminder. If the author simply prefers a particular layout, keep it optional.
+
+With the 0.81.2 preview, refresh the installed `ap-author-skill` and start a fresh session. Existing specifications stay unchanged. You can ask the same question during their next review.
+
 Check whether an example defines the scope. If an export example mentions CSV, ask whether the rule also covers JSON and when it should be skipped. Give each independently failing obligation a separate requirement ID and observable check. One file can hold several checks if each can pass or fail separately.
 
 Review the final choices against the original. Ask about any consequence you do not understand. For example, switching from cloud storage to local CSV avoids automatic uploads but changes how teammates share results. A passing mention of dashboards does not make them a requirement. If you correct the audience or storage choice, check the revised criteria and tests before approving the new draft. Approving a filename alone does not authorize saving.
 
 For example, if the skill says to search for a label before renaming it, ask whether searching is required or whether any method that finds affected shortcuts is acceptable. Your assistant drafts the requirements and requests confirmation. The CLI does not conduct the conversation. A manual test description is not a recorded result. Use [maintain init](#preview-first) later to track drift once an adaptation exists.
+
+### Recover behavior from earlier skill revisions
+
+In the 0.81.2 preview, refresh `ap-author-skill` and use a local Git checkout. No configuration migration is needed. The default interview still reads only the current skill. Deleted lines may contain secrets or private information. Inspect the history locally before sharing excerpts with an assistant.
+
+```sh
+agent-profiles maintain bootstrap skills/review/SKILL.md --git-history
+```
+
+Use this when creating a specification. The existing guard against replacing a specification still applies. With `--json`, inspect `untrusted.history` separately from the starting draft. Nothing is written. Each candidate cites the removal commit and the line in its first parent. Earlier passages include surrounding context. A similar new passage is a word-overlap match from that revision. Read both and check today's skill before deciding whether an outcome disappeared. A rewrite can reverse a rule, and a possible removal may survive elsewhere.
+
+For example, an earlier version might have said “Run the formatter and verify every finding.” Ask which result a different model must still deliver. If the maintainer requires verifiable findings but allows different formatting, capture that outcome with a failing example. Record the maintainer's answer and removal commit in the review. Leave retired methods and unresolved questions out of the requirements.
+
+In the 0.81.2 preview, the scan groups changed text by paragraph and heading across up to 20 first-parent changes at this path. It skips repeated passages and deleted lines restored in the working file. When several earlier explanations match one new passage in the same commit, review them together. Ask one question per unresolved outcome. A single table may cover multiple rules, so check for exceptions before treating them alike.
+
+The preview shows up to 12 topics, each with up to 20 related passages. Excerpts are capped at 2,000 characters. It reserves space for distinct revisions, a likely rewrite and changes that may affect activation, approval or safeguards. These are English wording heuristics. They can miss changes or flag harmless edits. Presentation edits such as renamed guides, formatting and isolated headings have separate file and line references. Check them if a reference might change the instructions an agent reads.
+
+Check `untrusted.history.coverage` for older local changes, binary patches, represented revisions and other candidates omitted from the preview. Counts cover local history only. Renames, shallow clones and uncommitted removals can leave gaps. If Git is unavailable or a command exceeds 10 seconds or 2 MiB, continue the interview directly. An empty list does not prove completeness.
+
+When upgrading, refresh the bundled author skill and rerun the same command. No configuration migration is needed. JSON consumers should handle optional `related` and `attention` fields per candidate. Shared `untrusted.history.prompts` reference one-based topic numbers. Inspect `untrusted.history.presentationEdits` for the separate references. The omitted count now measures topics after grouping.
 
 ## One specification, several implementations
 
@@ -248,7 +274,25 @@ node bin/agent-profiles.ts maintain verify --root ../my-skills --implementation 
 
 The line count includes front matter and blank lines. An explicit mapping needs a nonempty `rationale` in `IMPLEMENTATION.yaml` when that rule is enabled. Explain why the instruction is needed for this target. AP checks presence only. A warning lets verification pass if all other checks succeed. Errors, malformed policies and unknown rules return a nonzero exit. With `--json`, inspect `policy.findings`, `errors` and `complete`.
 
-For CI, run a trusted CLI and append `--policy /trusted/base/policy.yaml` using a separately obtained file from the reviewed base revision. This required file replaces local policy discovery. Relative overrides resolve from the working directory. Keep the workflow and file outside contributor control. Review policy changes separately.
+### Verify a contribution against the trusted base
+
+In the 0.83.0 preview, use a separate clean checkout of the maintainer's exact base revision and a separately installed CLI. Update the CLI and refresh ap-author-skill together. No configuration migration is needed. From outside the proposed checkout run:
+
+```sh
+agent-profiles maintain verify SPECIFICATION.md --implementation clients/codex --root proposed --trusted-base trusted
+```
+
+Before reporting a fix, inspect the candidate diff against the intended base and confirm the expected edits are present. Unchanged files can also pass verification.
+
+Use --json for automation. The base must contain the existing implementation, specification, tests and .agent-profiles/policy.yaml. CRLF and LF line endings compare equally. Protected files larger than 1 MiB block verification. Changes to the policy, contract or referenced tests block this submission. Review them separately. A missing or invalid trusted policy blocks verification. Use the existing local workflow for new targets.
+
+- **blocked** means fix the structural or policy errors before submission. Check `changeFindings`, `policy.findings`, `errors`, the specification and individual mapping issues.
+- **pending-review** means the automated checks passed. Exit 0 never grants approval. Review the pending criteria even when marked error. Record a human security decision and actual behavioral evidence separately.
+- `changeFindings` lists findings only, not the full diff. Warnings identify new helper or fallback wording, changed delegates and evidence that needs rechecking. These are English text hints and file comparisons. They cannot establish provenance, detect every semantic change or prove behavior. A clean local run without a trusted base does not assess changes.
+
+The package includes `docs/workflows/skill-submission.yml`. Configure this as a required workflow from a separately protected source, with a reviewed CLI version available on npm. Adjust the specification and implementation paths in the trusted workflow for every supported target. See [GitHub rulesets](https://docs.github.com/en/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization) and [secure use](https://docs.github.com/en/actions/reference/security/secure-use). An editable PR workflow is advisory. Never install from the proposal, run its scripts or provide secrets. Keep the token read-only. The template does not provision a ruleset or make a merge decision.
+
+For a policy-only override, run a trusted CLI and append `--policy /trusted/base/policy.yaml` using a separately obtained file from the reviewed base revision. This required file replaces local policy discovery. Relative overrides resolve from the working directory. Keep the workflow and file outside contributor control. Review policy changes separately.
 
 Refresh unchanged copies with `maintain author-skill` and then `maintain author-skill --apply` after reviewing the preview. Start a fresh session and try the following prompt.
 
@@ -691,3 +735,24 @@ Optionally pass `--policy ./triage.json` from a trusted location. Entries under 
 The highest level wins. A moderator is suggested only when every affected variant routes to the same person. Otherwise the maintainer handles the group. Nothing is posted, assigned, approved or blocked automatically.
 
 Use `--json` to compare reviewed and current fingerprints and see the files for each variant. Match the stable drift key within this library to an existing ticket. Replace its findings on each run, including any independent edits to the same original. Only skills with no remaining drift across tracked variants appear in the retire list. Keep existing tickets open when the only remaining change is informational. If the original is restored but one variant now waives a required test in its changelog, keep the same ticket and narrow its scope to that variant. Check the retire list against open tickets before closing resolved items. Removing a mapping entirely removes it from the preview, so check deletions separately.
+
+## Publish a consumer decision table
+
+Starting with 0.82.0, run these commands from a library with a root `skill-drift.json`. Earlier versions can upgrade to 0.82.0 once published. No configuration migration is required. A custom companion that stages its manifest elsewhere needs to run the command in its assembled library and handle README publication separately.
+
+1. For a new library, preview `agent-profiles maintain init --summary`, then repeat with `--apply --expect <digest>` using the displayed digest. This opts the generated Node 24 pull request workflow into verification. The pinned AP version must be available on npm before that workflow can run.
+2. Optionally add a `"decision": "decisions/2026-01-01-review.md"` field to a matching row in `skill-drift.json` after initialization. Use a real record created with `maintain decision`. Review its scope and provenance yourself. AP cannot infer which implementation a free-text decision concerns.
+3. Run `agent-profiles maintain summary` to preview the public table. Review the paths, scope, rationale and evidence for private information. Run `agent-profiles maintain summary --apply --expect <digest>` with the new preview digest. Commit the README alongside the reviewed inputs. AP creates README.md if missing and replaces only its marked block on subsequent runs.
+4. Run `agent-profiles maintain summary --check`. In an existing workflow, update the pinned CLI and add this command after the drift report. For a workflow running from the runner temp directory, use `"$RUNNER_TEMP/ap/node_modules/.bin/agent-profiles" maintain summary --check --root "$GITHUB_WORKSPACE"`. Require the job in branch protection to block merges.
+
+CI regenerates the entire block and fails on missing, edited or stale content. Keep reviewed file line endings consistent across checkouts. Regenerate after changing the spec, implementation, rationale or linked decision. A matching table can accurately report drift or a declined implementation. Passing CI establishes consistency only.
+
+The table covers mapped pairs. Baseline matches mean the tracked files match their snapshot. Reported evidence comes from the mapping and is never fetched. Treat a changed implementation's old decision as history. For retired, narrowed or superseded records, inspect the successor before deliberately updating the link. No skills are installed or activated.
+
+### Verify restrictions and later decisions
+
+For the 0.82.0 preview, update the CLI and the workflow pin together once the package is published. Run `agent-profiles maintain summary`, review the expanded public text, apply with the new digest and commit the regenerated README. No manifest migration is required. Check the reason, source and reconsideration conditions for private information before publishing.
+
+The client mapping identifies the implementation. The decision limits who can use it, on which model and under which conditions. Read the terms even when the outcome says accept. A retired decision ends the earlier permission. The adaptation rationale explains why the instructions differ, while the decision rationale explains the maintainer's ruling. Mapping evidence and decision sources are reported claims. AP does not independently verify them.
+
+A README is a snapshot. Run `agent-profiles maintain summary --check` on the revision you intend to use. Check the latest trusted decision history for newer records that reference the linked path and follow successor links. Stop if the table is stale or current permission is uncertain. Recording a lifecycle change with `maintain decision --apply` now reminds maintainers to check the README. It leaves regeneration under their control.

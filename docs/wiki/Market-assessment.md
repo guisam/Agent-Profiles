@@ -20,7 +20,7 @@ The strongest reason to try AP is a repeated, costly mismatch between these thre
 
 ### What would change the decision
 
-The [next pilot](https://github.com/guisam/Agent-Profiles/issues/211) asks whether a portable index saves consumers the work of reconstructing review context. Measure the time to a correct choice, maintenance time per update and independent repeat use. Stop on unsafe recommendations or private disclosure. If a documented checkout is just as useful, keep the simpler workflow. Downloads and social feedback are leads for discovery, not proof of retention. Independent use, baseline costs and maintenance hours remain unknown.
+The [next pilot](https://github.com/guisam/Agent-Profiles/issues/211) compares a portable index with the README decision table available since 0.82.0. Measure the time to a correct choice, maintenance time per update and independent repeat use. Stop on unsafe recommendations or private disclosure. If a documented checkout is just as useful, keep the simpler workflow. Downloads and social feedback are leads for discovery, not proof of retention. Independent use, baseline costs and maintenance hours remain unknown.
 
 See the [current roadmap](https://github.com/guisam/Agent-Profiles/wiki/Project-roadmap) for the sequence and decision date.
 

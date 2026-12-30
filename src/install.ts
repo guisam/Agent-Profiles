@@ -35,6 +35,7 @@ import { mcpSetupLines } from "./mcp-setup.ts";
 import { noticeLevel, updateSummary } from "./notice.ts";
 import { outdatedPins } from "./outdated.ts";
 import type { Untyped } from "./packages.ts";
+import { resourceNotes } from "./persona-resources.ts";
 import { removeRegistrations } from "./registration.ts";
 import {
 	type ResolvedSkill,
@@ -435,6 +436,12 @@ export function doctor(
 			);
 		}
 		roleIDs = [...configuration.get("roles").keys()];
+		const localSkills: string[] = [];
+		for (const [id, binding] of configuration.get("skills") ?? []) {
+			if (binding.get("file") === `.agent-profiles/skills/${id}/SKILL.md`)
+				localSkills.push(id);
+		}
+		notes.push(...resourceNotes(root, localSkills));
 		if (configuration.get("version") === 3) {
 			const actors = new Map<string, Record<string, Untyped>>();
 			for (const link of configuration.get("workflow_links")?.values() ?? []) {

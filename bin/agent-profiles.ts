@@ -277,6 +277,7 @@ try {
 			external: { type: "boolean", default: false },
 			sources: { type: "string" },
 			baseline: { type: "string" },
+			"trusted-base": { type: "string" },
 			"review-root": { type: "string" },
 			feedback: { type: "string" },
 			previous: { type: "string" },
@@ -285,6 +286,7 @@ try {
 			decision: { type: "string", multiple: true },
 			context: { type: "string" },
 			history: { type: "string" },
+			"git-history": { type: "boolean" },
 			original: { type: "string" },
 			canonical: { type: "boolean" },
 			evidence: { type: "string" },
@@ -326,6 +328,11 @@ try {
 	const comparing = command === "library" && positionals[1] === "compare";
 	if (values.feedback !== undefined && !comparing)
 		throw new Error("--feedback requires library compare");
+	if (
+		values["git-history"] &&
+		(command !== "maintain" || positionals[1] !== "bootstrap")
+	)
+		throw new Error("--git-history requires maintain bootstrap");
 	const contributing =
 		command === "maintain" && positionals[1] === "contribute";
 	if (values.route !== undefined && !contributing)
@@ -344,6 +351,17 @@ try {
 		throw new Error("--auto-route requires register");
 	if (values["invoke-skill"] && command !== "mcp")
 		throw new Error("--invoke-skill requires mcp");
+	if (
+		values["trusted-base"] !== undefined &&
+		(command !== "maintain" ||
+			positionals[1] !== "verify" ||
+			!values.implementation ||
+			!values["trusted-base"].trim() ||
+			values.policy !== undefined)
+	)
+		throw new Error(
+			"--trusted-base requires maintain verify --implementation and a separate directory, without --policy",
+		);
 	if (
 		values.implementation !== undefined &&
 		(command !== "maintain" || !["review", "verify"].includes(positionals[1]))
@@ -406,14 +424,15 @@ try {
 	if (values["personal-variant"] && !values.summary)
 		throw new Error("--personal-variant requires drift review --summary");
 	if (
-		(values.summary ||
+		((values.summary &&
+			!(command === "maintain" && positionals[1] === "init")) ||
 			(values.evidence !== undefined && !contributing && !comparing) ||
 			values["contributor-opt-in"]) &&
 		(command !== "drift" || positionals[1] !== "review")
 	)
 		throw new Error(
 			values.summary
-				? "--summary requires drift review"
+				? "--summary requires drift review or maintain init"
 				: "--evidence and --contributor-opt-in require drift review",
 		);
 	if (
@@ -542,7 +561,7 @@ try {
 			console.log(
 				values.json
 					? JSON.stringify(result, null, 2)
-					: `${(result.written ? "Created " : "Preview ") + result.file}\n\n${result.markdown}${result.replyDraft ? `\nContributor reply draft (not sent)\n${result.replyDraft}` : ""}`,
+					: `${(result.written ? "Created " : "Preview ") + result.file}\n\n${result.markdown}${result.summaryReminder ? `\n${result.summaryReminder}\n` : ""}${result.replyDraft ? `\nContributor reply draft (not sent)\n${result.replyDraft}` : ""}`,
 			);
 		}
 	} else if (contributing && values.help) {
@@ -561,6 +580,8 @@ Commands:
   register --auto-route   Share apinvoke between Claude and Codex and install the Claude hook with --apply
   unregister <skill> [--apply] [--json]       Preview or remove managed native registrations
   uninstall   Remove managed bootstrap blocks; retain configuration
+  persona configure <directory> --root <project> [--role <id>]  Guide a local role import with confirmation
+  persona preview <directory> [--root <project>] [--json]  Review local persona and skill relationships without writes
   preset      Inspect, import, or export a local preset directory
   proof       Measure resolved instruction bytes and characters (read-only)
   visualize   Serve a local context explorer (read-only; Ctrl+C to stop)
@@ -578,10 +599,11 @@ Commands:
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
   maintain decision <decision.json|-> [--root <directory>] [--apply] [--json]  Record a maintainer decision
   maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
-  maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]  Check requirement IDs and test mappings without running tests
+  maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file> | --trusted-base <directory>]] [--root <directory>] [--json]  Check mappings without running tests. Use --trusted-base for submission findings against a separate maintainer checkout
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
-  maintain bootstrap <path/to/SKILL.md> [--root <directory>] [--json]  Prepare a read-only specification interview
-  maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
+  maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]  Prepare a read-only specification interview
+  maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]  Preview or verify the README decision table
+  maintain init [targets.json] [--summary] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
   drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
@@ -672,8 +694,9 @@ MCP service (stdio; stdout carries the protocol):
       --record-sessions, each resolution is recorded under ~/.agent-profiles/sessions/.
       --skills-extension (prototype, off by default; needs --model or --role) also serves
       the session's packaged skills over the MCP Skills extension (docs/mcp.md).
-  mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>]
+  mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>] [--record-sessions]
       Invocation only: resolve one allowed skill and its signed dependencies.
+      --record-sessions logs prepared responses and recovery pages, not client receipt.
       Requires require_approval. Bind a model or use Codex turn metadata.
       --host auto uses Codex turn metadata or a matching Claude invocation hook.
 
@@ -717,6 +740,47 @@ Examples:
   agent-profiles init --agent claude --mcp
   agent-profiles configure
   agent-profiles doctor`);
+	} else if (command === "persona" && positionals[1] === "configure") {
+		if (
+			positionals.length !== 3 ||
+			!positionals[2].trim() ||
+			!values.root?.trim() ||
+			(values.role?.length ?? 0) > 1 ||
+			[...seen].some((k) => !["root", "role"].includes(k))
+		)
+			throw new Error(
+				"Usage: agent-profiles persona configure <directory> --root <project> [--role <id>]",
+			);
+		if (!stdin.isTTY || !stdout.isTTY)
+			throw new Error(
+				"Persona configuration requires an interactive terminal. Use persona preview for read-only discovery.",
+			);
+		const { configurePersona } = await import("../src/persona-configure.ts");
+		await configurePersona({
+			source: positionals[2],
+			root: values.root,
+			role: values.role?.[0],
+			ask: question,
+			write: console.log,
+		});
+	} else if (command === "persona") {
+		if (
+			positionals[1] !== "preview" ||
+			positionals.length !== 3 ||
+			!positionals[2].trim() ||
+			values.root?.trim() === "" ||
+			[...seen].some((k) => k !== "json" && k !== "root")
+		)
+			throw new Error(
+				"Usage: agent-profiles persona preview <directory> [--root <project>] [--json]",
+			);
+		const { previewPersonas, formatPersonas } = await import(
+			"../src/persona-preview.ts"
+		);
+		const report = previewPersonas(positionals[2], values.root);
+		console.log(
+			values.json ? JSON.stringify(report, null, 2) : formatPersonas(report),
+		);
 	} else if (command === "register" || command === "unregister") {
 		const remove = command === "unregister";
 		const allowed = [
@@ -938,13 +1002,38 @@ Examples:
 				? JSON.stringify(result, null, 2)
 				: formatContribution(result),
 		);
+	} else if (command === "maintain" && positionals[1] === "summary") {
+		if (
+			positionals.length !== 2 ||
+			[...seen].some(
+				(k) => !["root", "json", "apply", "expect", "check"].includes(k),
+			)
+		)
+			throw new Error(
+				"Usage: maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]",
+			);
+		const { maintainSummary } = await import("../src/maintain-summary.ts");
+		const result = maintainSummary(values.root ?? process.cwd(), values);
+		console.log(
+			values.json
+				? JSON.stringify(result, null, 2)
+				: values.check
+					? "README summary matches."
+					: result.block +
+						"\n" +
+						(result.applied
+							? "Updated README.md"
+							: result.changed
+								? `Apply with --apply --expect ${result.digest}`
+								: "No changes."),
+		);
 	} else if (command === "maintain" && positionals[1] === "bootstrap") {
 		if (
 			positionals.length !== 3 ||
-			[...seen].some((k) => !["root", "json"].includes(k))
+			[...seen].some((k) => !["root", "json", "git-history"].includes(k))
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain bootstrap <path/to/SKILL.md> [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]",
 			);
 		const { bootstrapSpecification, formatBootstrap } = await import(
 			"../src/maintain.ts"
@@ -952,6 +1041,7 @@ Examples:
 		const packet = bootstrapSpecification(
 			values.root ?? process.cwd(),
 			positionals[2],
+			values["git-history"],
 		);
 		console.log(
 			values.json ? JSON.stringify(packet, null, 2) : formatBootstrap(packet),
@@ -1019,28 +1109,40 @@ Examples:
 		if (
 			positionals.length > 3 ||
 			[...seen].some(
-				(k) => !["root", "json", "implementation", "policy"].includes(k),
+				(k) =>
+					![
+						"root",
+						"json",
+						"implementation",
+						"policy",
+						"trusted-base",
+					].includes(k),
 			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file>]] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file> | --trusted-base <directory>]] [--root <directory>] [--json]",
 			);
 		const { verifySpecification, formatVerification } = await import(
 			"../src/skill-verification.ts"
 		);
 		const root = values.root ?? process.cwd();
-		const spec = verifySpecification(root, positionals[2]);
 		if (values.implementation !== undefined) {
-			const { verifyImplementation, formatImplementation } = await import(
-				"../src/implementation-verification.ts"
-			);
-			const report = verifyImplementation(
-				root,
-				values.implementation,
-				spec,
-				undefined,
-				{ policy: values.policy },
-			);
+			const { verifyImplementation, verifySubmission, formatImplementation } =
+				await import("../src/implementation-verification.ts");
+			const report = values["trusted-base"]
+				? verifySubmission(
+						root,
+						values.implementation,
+						positionals[2],
+						values["trusted-base"],
+					)
+				: verifyImplementation(
+						root,
+						values.implementation,
+						verifySpecification(root, positionals[2]),
+						undefined,
+						{ policy: values.policy },
+					);
 			console.log(
 				values.json
 					? JSON.stringify(report, null, 2)
@@ -1048,6 +1150,7 @@ Examples:
 			);
 			if (!report.complete) process.exitCode = 1;
 		} else {
+			const spec = verifySpecification(root, positionals[2]);
 			console.log(
 				values.json ? JSON.stringify(spec, null, 2) : formatVerification(spec),
 			);
@@ -1083,10 +1186,12 @@ Examples:
 		if (
 			positionals[1] !== "init" ||
 			positionals.length > 3 ||
-			[...seen].some((k) => !["root", "json", "apply", "expect"].includes(k))
+			[...seen].some(
+				(k) => !["root", "json", "apply", "expect", "summary"].includes(k),
+			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain init [targets.json] [--root <directory>] [--apply --expect <digest>] [--json]",
+				"Usage: agent-profiles maintain init [targets.json] [--summary] [--root <directory>] [--apply --expect <digest>] [--json]",
 			);
 		const { maintainInit, formatMaintenance } = await import(
 			"../src/maintain.ts"
@@ -1094,6 +1199,7 @@ Examples:
 		const result = maintainInit({
 			root: values.root ?? process.cwd(),
 			targets: positionals[2],
+			summary: values.summary,
 			apply: values.apply,
 			expect: values.expect,
 		});
@@ -2254,7 +2360,9 @@ Examples:
 			}
 			console.log(
 				result.valid
-					? "\nInstallation is ready."
+					? result.notes.some((note) => note.startsWith("Task resources:"))
+						? "\nAP routing is ready. Task resources need review."
+						: "\nInstallation is ready."
 					: "\nInstallation needs attention.",
 			);
 			if (discoveryOptions.external) {

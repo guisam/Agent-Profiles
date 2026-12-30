@@ -1,0 +1,37 @@
+# Use as a required workflow from a protected source. See docs/wiki/Maintain-init.md.
+name: Trusted skill submission
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the reviewed verifier outside both checkouts
+        working-directory: ${{ runner.temp }}
+        run: npm install --prefix "$RUNNER_TEMP/verifier" --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org @guisam/agent-profiles@0.83.0
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: proposed
+          persist-credentials: false
+      - name: Check submitted files as data
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(node -p 'crypto.randomUUID()')"
+          echo "::stop-commands::$token"
+          trap 'echo "::$token::"' EXIT
+          "$RUNNER_TEMP/verifier/node_modules/.bin/agent-profiles" maintain verify SPECIFICATION.md \
+            --implementation clients/codex --trusted-base "$GITHUB_WORKSPACE/trusted" --root "$GITHUB_WORKSPACE/proposed"

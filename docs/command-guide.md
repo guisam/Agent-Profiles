@@ -85,6 +85,8 @@ invocation remains host-controlled. Use `--help` for options and `--version` for
 | `resolve` | Print the resolved instructions an agent follows; `--json` for integrations |
 | `proof` | Measure selected instruction bytes/characters and available context not injected |
 | `visualize` | Explore model/role composition, project skill requests, and compare context locally |
+| `persona configure <directory> --root <project> [--role <id>]` | Review and approve a new local persona in a terminal |
+| `persona preview <directory> [--json]` | Inspect a local library for persona and skill relationships |
 | `preset inspect/import/export` | Review and share local configurations with explicit conflict handling |
 | [`source preview <alias> <directory> --root .`](./wiki/Skill-library.md#check-installation-conflicts-and-dependency-provenance) | Check project conflicts and pinned skill references before installation |
 | [`source`](./wiki/Skill-library.md#manage-github-sources) | Register, refresh, search and preview multiple public GitHub sources |
@@ -346,6 +348,80 @@ from the same resolver used by `proof`.
 The visualizer is read-only, stays on your machine, and makes no configuration
 changes. Stop the server with **Ctrl+C**. See the [visualizer guide](./visualize.md)
 for refresh behavior, accounting boundaries, and the local JSON endpoints.
+
+## Preview persona assignments
+
+Use a local library checkout at a revision you trust. Run the preview from the AP source checkout with Node 24.
+
+```sh
+node bin/agent-profiles.ts persona preview ../skill-library
+node bin/agent-profiles.ts persona preview ../skill-library --json
+```
+
+The 0.85.0 preview reads files without installing skills, running commands, granting tools or changing project settings. Once published, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.85.0` and substitute `npx --no agent-profiles` for `node bin/agent-profiles.ts`. No configuration migration is needed.
+
+Review the source lines before deciding what belongs in each AP role.
+
+- **Required** means the persona explicitly lists a catalog skill in its YAML front matter, such as `skills: [review]`. This records the library author's declaration. You still decide whether to adopt it.
+- **Recommended** means the wording suggests using a skill.
+- **Conditional** indicates delegated work or a condition such as a particular tool being available.
+- **Unresolved** covers missing skills, negative references, conflicting signals, simple mentions and personas without direct matches.
+- **Command only** shows a skill invoked by a parent command. For example, a release command may load a shipping checklist and then ask a reviewer to inspect the diff. Assigning the shipping checklist to the reviewer could duplicate work.
+
+The JSON report separates `findings`, `commandContext` and `toolOrPermissionHints` per persona. Check `warnings` for skipped inputs. The SHA-256 `sourceDigest` identifies the scanned paths and text. Record the checkout revision separately. Preview success does not establish compatibility or approval.
+
+### Review proposed roles and local adaptations
+
+Required skills load on every assignment. Available skills wait for a request. If no direct reference exists, AP can suggest catalog names sharing a topic with the role. These are questions for the project owner. A separate workflow, a negative reference and conflicting signals have distinct explanations. Review references to supporting files, other skills and possible tools in `dependencies`. Hints indicate mentions, not permissions or proven requirements.
+
+```sh
+node bin/agent-profiles.ts persona preview ../skill-library --root ../project --json
+```
+
+Compare the original checkout with an initialized project. Check `comparisons` for unchanged, adapted and absent standard copies in `.agent-profiles/roles/<id>.md` and `.agent-profiles/skills/<id>/SKILL.md`. AP ignores BOM and CRLF differences. It reports the first changed line and line counts without printing local text. Custom paths, package pins and active bindings are outside this comparison. An absent copy can be intentional.
+
+Inspect edits privately, for example with `git diff --no-index -- ../skill-library/skills/review/SKILL.md ../project/.agent-profiles/skills/review/SKILL.md`. Exit 1 means differences. Record the reason, removed behavior and evidence needed before accepting an adaptation. Keep the original YAML front matter. Check tool permissions separately with the project owner.
+
+**Check the role itself.** An optional remediation skill won't override a role that already requires a fix for every finding. Review the role's instructions and report template together. If you change either, show the diff to the project owner. For each supporting file, check the upstream path, review the content and confirm the link resolves from the local copy. The comparison covers role and skill Markdown only. It does not verify supporting files or enforce offline behavior.
+
+### Scope and limits
+
+The scanner reads `agents/<id>.md`, `skills/<id>/SKILL.md` and optional `commands/<id>.toml` or `.md`. Use lowercase letters, digits, hyphens and underscores, beginning with a letter or digit. It recognizes skill paths, backticked names and phrases like “review skill”. For commands it follows an “Invoke via” slash command and looks for “Invoke the review skill” on its own line. English wording and tool hints are heuristics. Check indirect calls, examples, tool access and supporting files manually. It does not evaluate code or inspect installed roles for conflicts.
+
+Linked files, malformed front matter and oversized inputs may stop the scan. Limits include 500 entries per directory, 1 MiB per file, 16 MiB total, 16,384 characters per persona line and a 10,000 reference budget.
+
+## Configure one persona with an approved adaptation
+
+This 0.87.0 source preview requires the guided configuration checkout. Once published, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.87.0` and substitute `npx --no agent-profiles` for `node bin/agent-profiles.ts`. Existing v1 and v2 projects need no migration. The wizard adds new roles only. It refuses v3 projects, existing role IDs, conflicting files and incompatible skill bindings.
+
+Start with a clean project checkpoint and an independently reviewed, pinned library checkout. Keep the source untouched so that AP can compare any proposed changes against it. Run the command in a terminal from the AP source checkout. Use the read-only preview first if you need to identify role IDs.
+
+```sh
+node bin/agent-profiles.ts persona configure ../skill-library --root ../project --role accessibility-auditor
+```
+
+Omit `--role` to select an ID interactively. For a student portal, try this sequence.
+
+1. Enter `accessibility-engineering` under required if every review should load the full checklist. Leave available blank. Type `?` for the full catalog. The wizard never selects suggestions automatically.
+2. Inspect the numbered source files. Enter the numbers of reviewed Markdown files separated by commas, `all` for every listed choice, or Enter for none. Select the accessibility checklist after reviewing it. Scripts and missing files are flagged for manual review and never copied.
+3. Leave the draft blank for the original persona. To adapt it, put a complete proposed copy in the project at `drafts/accessibility.md`. Add a request to report keyboard-only enrollment barriers, then enter that relative path using forward slashes.
+4. Read the diff as untrusted text. Check removed obligations, linked skills, tools and omissions. Type `revise` at the rationale, approval or save prompt to edit the draft without losing your skill and resource choices. Save it separately, then press Enter to reload the same path, give a different path, or type `upstream` to discard the draft. Review the new diff and provide a fresh rationale without secrets.
+5. For an edited persona, type the exact approval shown. Separately confirm the project save. Enter at either confirmation cancels without writing. Revisions invalidate earlier approvals. The reviewer should enter the confirmations personally.
+6. Review the project diff. The wizard writes the role, selected local skill and resource Markdown, configuration and a record at `.agent-profiles/personas/accessibility-auditor.json`. The record includes selected resource fingerprints, skipped references, role and skill fingerprints, adaptation status and rationale. It is a local decision record. It cannot authenticate a reviewer or prove behavior.
+
+Run these checks against the project.
+
+```sh
+node bin/agent-profiles.ts doctor --root ../project
+node bin/agent-profiles.ts resolve --root ../project --host codex --role accessibility-auditor --json
+node bin/agent-profiles.ts persona preview ../skill-library --root ../project
+```
+
+Check that the requested role and checklist load, and the default role remains unchanged. Review the reported adaptation and test keyboard-only enrollment separately. For optional skills, repeat resolution with `--skill <id>`.
+
+**Check task readiness.** A valid configuration can still lack required material. Doctor warns about missing direct references in standard local skill copies. A missing sign-off checklist means sign-off remains incomplete even if routing passes. Only directly referenced local Markdown under each skill's `references/` and `assets/` folders is offered. Resource discovery is heuristic. Check links in the role and supporting documents separately. Files are preserved relative to the skill, not automatically inserted into context.
+
+**Limits and rollback.** This imports local Markdown. It does not install tools, grant permissions, fetch remote resources, approve packages or verify licenses. Preserve upstream attribution and check referenced resources separately. Identical existing skill files can be reused. If a write or validation fails, AP attempts to restore the previous files. To undo a completed setup, restore the configuration from the checkpoint and remove only files marked Create for this operation after checking for later edits and shared use. Keep reused files.
 
 ## Share a configuration
 

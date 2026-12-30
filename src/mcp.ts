@@ -22,6 +22,7 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
 import { consumeInvocation } from "./claude-invocation.ts";
+import { deliveryText, fingerprint, retrievalPattern } from "./delivery.ts";
 import {
 	formatContext,
 	formatDependency,
@@ -84,6 +85,7 @@ export type McpOptions = {
 };
 
 type ToolResult = {
+	_meta?: Record<string, unknown>;
 	content: { type: "text"; text: string }[];
 	structuredContent?: Record<string, unknown>;
 	isError?: boolean;
@@ -366,9 +368,9 @@ function stampLine(selected: ResolveOptions): string {
 function invocationOptions(options: McpOptions) {
 	if (!options.root?.trim() || !options.host?.trim())
 		throw new Error("--invoke-skill requires --root and --host");
-	if (options.skillsExtension || options.recordSessions)
+	if (options.skillsExtension)
 		throw new Error(
-			"--invoke-skill cannot be combined with --skills-extension or --record-sessions",
+			"--invoke-skill cannot be combined with --skills-extension",
 		);
 	if (options.host === "auto") {
 		if (
@@ -393,20 +395,40 @@ function invocationOptions(options: McpOptions) {
 	};
 }
 
-function invocationText(
+function invocationResponse(
 	result: ReturnType<typeof resolveInstructions>,
 	id: string,
+	retrieve?: string,
 ) {
-	const sections = invocationBodies(result, id).map(
+	const bodies = invocationBodies(result, id);
+	const sections = bodies.map(
 		(entry) =>
 			`## ${entry.id} (${entry.name}@${entry.version})\n${entry.content}`,
 	);
-	return [
+	const payload = [
 		"Use these skill bodies directly. Dependencies are included first. Do not load another copy.",
 		...(result.skillLinks ?? []).map(formatDependency),
 		...sections,
 		`End of Agent Profiles skill: ${id}`,
 	].join("\n\n");
+	const { text: wire, ...delivery } = deliveryText(payload, retrieve);
+	return {
+		...text(wire),
+		_meta: {
+			"agent-profiles/delivery": {
+				schema: 1,
+				eventId: randomUUID(),
+				...fingerprint(wire),
+				...delivery,
+				packages: bodies.map(({ id, name, version, sha256 }) => ({
+					id,
+					name,
+					version,
+					sha256,
+				})),
+			},
+		},
+	};
 }
 
 function invocationSelection(
@@ -519,9 +541,16 @@ export function createServer(options: McpOptions = {}): McpServer {
 			{
 				title: "Invoke approved skill",
 				description:
-					"Return the selected skill and its approved dependencies. Supply exactly one registered skill ID.",
+					"Return the selected skill and its approved dependencies. Supply exactly one registered skill ID. For a missing end marker discard the preview and use retrieve with the recovery token. Follow Next retrieve in order until Retrieval complete. Stop on missing pages or errors.",
 				inputSchema: z.strictObject({
 					skills: z.array(z.string().min(1)).length(1),
+					retrieve: z
+						.string()
+						.regex(retrievalPattern)
+						.optional()
+						.describe(
+							"Only for incomplete results. Copy the AP recovery token or Next retrieve value exactly.",
+						),
 				}),
 				annotations: READ_ONLY,
 			},
@@ -541,7 +570,15 @@ export function createServer(options: McpOptions = {}): McpServer {
 						{ ...selected, skills: [id], requireSignedSkills: true },
 						confirmation(ctx),
 					);
-					return text(invocationText(result, id));
+					const response = invocationResponse(result, id, args.retrieve);
+					recorder?.delivery(
+						selected.root,
+						result,
+						id,
+						response._meta["agent-profiles/delivery"],
+						client(ctx),
+					);
+					return response;
 				} catch (error) {
 					if (error instanceof ConfirmationRequest) return error.response;
 					// Resolver diagnostics can reveal unrelated bindings, paths and versions.

@@ -150,6 +150,7 @@ test("a changed decision stays searchable without treating the old scope as curr
 		},
 		true,
 	);
+	assert.match(retired.summaryReminder, /maintain summary --check/);
 	assert.equal(state().status, "retired");
 	assert.equal(readFileSync(join(root, first.file), "utf8"), first.markdown);
 	const run = spawnSync(

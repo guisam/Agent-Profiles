@@ -6,13 +6,13 @@ Can someone who did not author a skill tell which implementation to use, why it 
 
 ## Where we are
 
-[0.79.1](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades) can compare installed pins, show dependency routes and preview a reversible switch. Maintainers can interview an author, verify requirement mappings, review contributor evidence, record decisions and triage drift. The missing step comes **before installation**. Today a consumer has to locate the matching source trees, review records and evidence.
+[0.90.0](https://github.com/guisam/Agent-Profiles/wiki/Versioning-and-upgrades) includes delivery receipts, recovery and optional local history. Consumers can compare installed versions and preview reversible switches. Since 0.82.0 maintainers can [publish a README decision table](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#publish-a-consumer-decision-table) with `agent-profiles maintain summary`. The open question is whether a separate index helps people choose before installation.
 
 ## Now · Compare one library before installation
 
-1. **Capture the baseline.** Give a tester a pinned library and its README. With the documented 0.79.1 workflow, time how long it takes to identify the eligible version, the rejected alternative and the missing evidence. Record what they have to assemble. Stop at a blocker instead of granting extra trust.
-2. **Try a hand-written index.** Use the [Working Backwards example](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards#compare-a-skill-before-installing-it) and [#211](https://github.com/guisam/Agent-Profiles/issues/211). The [companion library](https://github.com/guisam/Agent-Profiles/issues/88) supplies the rejected case. A synthetic approved pair checks that an eligible version remains discoverable. Keep the author’s directory layout.
-3. **Make the decision.** Alternate the order of the two workflows using matched cases. Ask testers to explain their choice without coaching. Record author minutes to update the index after a change. Only prototype generation if the index reduces work and every known blocker stays visible. If a README works as well, publish the recipe and stop.
+1. **Use the README as the baseline.** Pin the library revision, generate the decision table and verify freshness with `agent-profiles maintain summary --check`. Time how long a new reader takes to identify the eligible version, the rejected alternative and missing evidence. Stop at a blocker instead of granting extra trust.
+2. **Compare a separate index.** Use the [Working Backwards example](https://github.com/guisam/Agent-Profiles/wiki/Working-backwards#compare-a-skill-before-installing-it) and [#211](https://github.com/guisam/Agent-Profiles/issues/211). Pair a rejected [companion library](https://github.com/guisam/Agent-Profiles/issues/88) candidate with a synthetic approved example. Keep the author’s directory layout.
+3. **Decide whether to expand.** Alternate the order using matched cases. Ask independent testers to explain their choice without coaching. Record author minutes to update each format. Only expand the catalog if it reduces work and every known blocker stays visible. If the README works as well, keep the table and stop.
 
 ## Next · Prove delivery and review
 

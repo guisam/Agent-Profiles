@@ -66,21 +66,120 @@ agent-profiles mcp --root /work/project --host claude --model claude-haiku-5-5 -
    identity stops delivery. Repeat `--invoke-skill` to permit more entry points.
 3. In the native registration, instruct the client to call this server's
    `resolve` tool with exactly `{"skills":["grill-me"]}`. Use the included
-   dependencies directly. Stop on failure or an incomplete response. The
+   dependencies directly. Recover incomplete text as described below. Stop on failure. The
    final line for this example is `End of Agent Profiles skill: grill-me`.
 
 This endpoint offers only `resolve`. It returns the requested instruction
 package and its declared dependencies in dependency order. A dependency
 cannot be requested directly unless separately enabled. The call cannot
 change the project, role, store, host or model. No profile text, unrelated
-role requirements, library resources, session recording or Skills extension
-are served. Omit `--record-sessions` and `--skills-extension`.
+role requirements, library resources or Skills extension are served.
+Omit `--skills-extension`. Delivery history is optional.
 
 Keep the management endpoint out of the same client session if browsing
 must be unavailable. This restriction applies only to this MCP server.
 It cannot restrict shell access, other servers or previously delivered
 context. Model metadata is a routing input. Use separate processes for
 different trust boundaries. Starting MCP alone does not create native registrations.
+
+### Check skill delivery (0.89.0, unreleased)
+
+A client can check whether it received the exact text AP prepared for a
+successful `--invoke-skill` call. Read `result._meta?.["agent-profiles/delivery"]`
+before rendering the response. Schema 1 contains the UTF-8 byte count
+(`bytes`), lowercase hex `sha256` of the entire decoded text block, and
+`packages` in delivery order. Each entry records the skill ID, package name,
+version and package SHA-256. Native fallbacks have no delivered package body.
+
+For a trusted AP response, compare the receipt against the text at the
+boundary you want to check. Keep all whitespace and line endings intact.
+
+```js
+import { createHash } from "node:crypto";
+
+const receipt = result._meta?.["agent-profiles/delivery"];
+const observed = result.content[0]?.text;
+if (receipt?.schema !== 1 || typeof observed !== "string" ||
+    !Number.isSafeInteger(receipt.bytes) || receipt.bytes < 0 ||
+    !/^[a-f0-9]{64}$/.test(receipt.sha256)) {
+  console.log("unobserved");
+} else {
+  const hash = createHash("sha256").update(observed, "utf8").digest("hex");
+  console.log(Buffer.byteLength(observed) === receipt.bytes &&
+    hash === receipt.sha256 ? "matched" : "mismatched");
+}
+```
+
+A match covers only the observed boundary. Later context trimming and model
+behavior remain unknown. The receipt is unsigned. Anyone who can replace both
+the text and metadata can change both. AP adds no persistent log here.
+After release, upgrade the MCP server to 0.89.0 and restart the client.
+Preview the original `register` command and repeat with `--apply` to refresh
+the recovery instructions. AP upgrades exact, managed templates and refuses
+edited files. No YAML migration is required.
+
+#### Recover a partial skill
+
+If the initial response lacks its final marker, discard the preview. Copy the
+first line's recovery token into the same resolve call, for example
+`{"skills":["grill-me"],"retrieve":"<source-sha256>:1"}`. Each call checks
+the selected, approved packages again. A changed payload or invalid page
+fails. Interactive approvals may be requested again.
+
+Check that each page starts with the requested token. Follow the final
+`Next retrieve` token in sequence until the skill end marker and matching
+`Retrieval complete` trailer arrive. Stop on any missing page, token or error.
+Use only the assembled skill. No file access is required.
+
+For an independent client check, retain the original receipt's `source`.
+Verify each wire response as above. Strip the first and last lines and their
+separating newlines, verify the remaining UTF-8 text against `part`, then
+concatenate the parts without separators. Compare the byte count and SHA-256
+to `source`. This requires access to receipts or a trusted transport observer.
+A model reading the markers alone cannot establish byte-level integrity.
+
+In the [#220](https://github.com/guisam/Agent-Profiles/issues/220) experiment,
+Claude Code exposed a preview of a 56,248-byte synthetic skill. Four recovery
+pages reproduced the original text. Codex and Gemini CLI received that size
+directly. All three recovered an intentionally shortened small response.
+These observations apply to the tested clients and prompts. The 16,000-byte
+page size is a design choice, not a guaranteed client limit.
+
+### Review delivery history (0.90.0, unreleased)
+
+After release, upgrade the invocation server to 0.90.0, add `--record-sessions`
+to its existing arguments and restart the client. Recording is off by default.
+No configuration migration or new registration is needed for history.
+
+```sh
+agent-profiles mcp --root /work/project --host codex --invoke-skill grill-me --record-sessions
+```
+
+From another terminal, inspect recent sessions for the project.
+
+```sh
+agent-profiles sessions --root /work/project
+agent-profiles sessions --root /work/project --json
+```
+
+Each successful invocation produces a local `via: "invoke"` entry with its
+host, model, role and package versions. Compare package hashes and revision
+digests in JSON to investigate a regression. The `delivery.source` hash covers
+the full skill payload including dependencies. It stays the same on recovery.
+The `delivery.response` hash covers the actual response text including framing.
+Match `delivery.eventId` with the MCP receipt's `eventId` for that exact call.
+
+A null page means the initial response. Numbered pages show recovery requests.
+Even the last page only proves AP prepared that response. Client receipt,
+reassembly and model behavior need separate evidence. One session spans an MCP
+server process. Identical source hashes can recur across tasks, so avoid
+grouping calls into a single attempt by hash alone.
+
+Records stay under `~/.agent-profiles/sessions/` or `AGENT_PROFILES_SESSIONS`.
+They include project paths and client identifiers. Review before sharing.
+Invocation entries omit prompts, bodies, recovery tokens, unrelated skills
+and refused calls. Remove the flag and restart to stop recording. Existing
+files remain until you delete them.
 
 ## Generate native skill registrations
 
