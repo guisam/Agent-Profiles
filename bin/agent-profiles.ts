@@ -2359,7 +2359,9 @@ Examples:
 			}
 			console.log(
 				result.valid
-					? "\nInstallation is ready."
+					? result.notes.some((note) => note.startsWith("Task resources:"))
+						? "\nAP routing is ready. Task resources need review."
+						: "\nInstallation is ready."
 					: "\nInstallation needs attention.",
 			);
 			if (discoveryOptions.external) {

@@ -160,3 +160,100 @@ test("v2 reuses identical local text but never replaces a modified skill", async
 		"verify",
 	);
 });
+
+test("revision keeps choices but needs new approval and saves only reviewed Markdown", async (t) => {
+	const { root, put, output } = fixture(t);
+	const ref = "skills/audit/references/check.md";
+	put(
+		"source/skills/audit/SKILL.md",
+		"---\nname: audit\ndescription: Audit\n---\nSee references/check.md and scripts/run.sh.",
+	);
+	put(`source/${ref}`, "Check first");
+	put("source/skills/audit/scripts/run.sh", "never run");
+	const inputs = [
+		"tester",
+		"audit",
+		"verify",
+		"all",
+		"draft.md",
+		"First rationale",
+	];
+	const approvals = [];
+	let revised = false;
+	const ask = async (q) => {
+		if (inputs.length) return inputs.shift();
+		if (q.startsWith("Edit your")) return "";
+		if (q.startsWith("Rationale")) return "Second rationale";
+		const code = q.match(/"([^"]+)"/)?.[1];
+		if (q.startsWith("Accept")) approvals.push(code);
+		if (code.startsWith("apply") && !revised) {
+			revised = true;
+			put("draft.md", "Revised role");
+			return "revise";
+		}
+		return code;
+	};
+	assert.ok(
+		await configurePersona({
+			root,
+			source: join(root, "source"),
+			ask,
+			write: (l) => output.push(l),
+		}),
+	);
+	assert.equal(approvals.length, 2);
+	assert.notEqual(approvals[0], approvals[1]);
+	assert.equal(
+		readFileSync(join(root, ".agent-profiles", ref), "utf8"),
+		"Check first",
+	);
+	assert.equal(
+		readFileSync(join(root, ".agent-profiles/roles/tester.md"), "utf8"),
+		"Revised role",
+	);
+	assert.ok(
+		!existsSync(join(root, ".agent-profiles/skills/audit/scripts/run.sh")),
+	);
+	const record = JSON.parse(
+		readFileSync(join(root, ".agent-profiles/personas/tester.json"), "utf8"),
+	);
+	assert.equal(record.reason, "Second rationale");
+	assert.equal(record.resources[0].file, ref);
+	assert.deepEqual(record.skippedResources, ["skills/audit/scripts/run.sh"]);
+	assert.doesNotMatch(
+		output.join("\n"),
+		/sourceDigest|toolHints|supportingFiles/,
+	);
+});
+test("Enter omits references and changed approved resources invalidate confirmation", async (t) => {
+	const { root, put, unchanged } = fixture(t);
+	const file = "skills/audit/references/check.md";
+	put(
+		"source/skills/audit/SKILL.md",
+		"---\nname: audit\ndescription: Audit\n---\nSee references/check.md",
+	);
+	put(`source/${file}`, "Before");
+	async function run(answer) {
+		const inputs = ["tester", "audit", "", answer, ""];
+		return configurePersona({
+			source: join(root, "source"),
+			root,
+			write: () => {},
+			ask: async (q) => {
+				if (inputs.length) return inputs.shift();
+				if (answer) put(`source/${file}`, "After");
+				return q.match(/"([^"]+)"/)?.[1];
+			},
+		});
+	}
+	await assert.rejects(run("1"), /changed after preview/);
+	unchanged();
+	assert.ok(await run(""));
+	assert.ok(!existsSync(join(root, ".agent-profiles", file)));
+	const { doctor } = await import("../src/install.ts");
+	assert.ok(
+		doctor(root).notes.some((n) =>
+			n.includes("missing audit/references/check.md"),
+		),
+	);
+});

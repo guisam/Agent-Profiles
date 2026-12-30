@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { parse } from "yaml";
 import { safePath } from "./files.ts";
+import { references } from "./persona-resources.ts";
 import { localFile } from "./skill-verification.ts";
 
 type Status = "required" | "recommended" | "conditional" | "unresolved";
@@ -139,21 +140,23 @@ export function previewPersonas(
 			toolHints: string[] = [];
 		lines.forEach((line, i) => {
 			const source = `skills/${skill}/SKILL.md:${i + 1}`;
-			if (
-				/\b(?:MCP|npx|npm audit|API_KEY|curl|credentials)\b|^allowed-tools:/i.test(
-					line,
-				)
-			) {
+			const tools = new Set(
+				[
+					...line.matchAll(
+						/\b(?:MCP|npx|(?:p?npm|yarn) audit|API_KEY|curl)\b|^allowed-tools:/gi,
+					),
+				].map((m) => m[0].toLowerCase()),
+			);
+			if (tools.size) {
 				reserve(1);
-				toolHints.push(source);
+				toolHints.push(`${source} (${[...tools].join(", ")})`);
 			}
-			for (const m of line.matchAll(
-				/\b(?:references|scripts|assets)\/[a-z0-9_./-]+|`([a-z0-9_-]+)`/gi,
-			)) {
-				if (!m[1]) {
-					reserve(1);
-					supportingFiles.add(m[0].replace(/\.+$/, ""));
-				} else if (m[1] !== skill && catalog.has(m[1])) {
+			for (const ref of references(line)) {
+				reserve(1);
+				supportingFiles.add(ref);
+			}
+			for (const m of line.matchAll(/`([a-z0-9_-]+)`/gi)) {
+				if (m[1] !== skill && catalog.has(m[1])) {
 					reserve(1);
 					relatedSkills.add(m[1]);
 				}
