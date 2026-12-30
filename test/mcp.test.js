@@ -18,6 +18,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { deliveryText, verifyDelivery } from "../src/delivery.ts";
 import { formatContext } from "../src/diagnostics.ts";
 import {
 	bootstrapBlock,
@@ -890,6 +891,8 @@ test("invocation exposes only approved skill bodies and denies selector override
 	const f = fixture(t);
 	const signed = signedFixture(t, { policy: { require_approval: true } });
 	f.env.AGENT_PROFILES_TRUST = signed.trust;
+	const history = path.join(f.base, "delivery-history");
+	f.env.AGENT_PROFILES_SESSIONS = history;
 	const args = [
 		"--root",
 		signed.root,
@@ -924,6 +927,41 @@ test("invocation exposes only approved skill bodies and denies selector override
 	approve(signed, "1.0.0");
 	const ok = await request();
 	assert.ok(!ok.isError, textOf(ok));
+	const receipt = ok._meta["agent-profiles/delivery"];
+	const received = textOf(ok);
+	assert.equal(
+		receipt.sha256,
+		createHash("sha256").update(received).digest("hex"),
+	);
+	assert.equal(receipt.bytes, Buffer.byteLength(received));
+	assert.deepEqual(
+		receipt.packages.map((p) => [p.id, p.version]),
+		[["review", "1.0.0"]],
+	);
+	assert.match(receipt.packages[0].sha256, /^[a-f0-9]{64}$/);
+	assert.equal(verifyDelivery(receipt, received), "matched");
+	const token = `${receipt.source.sha256}:1`;
+	const page = await request({ retrieve: token });
+	assert.ok(textOf(page).endsWith(`Retrieval complete: ${token}`));
+	assert.equal(
+		verifyDelivery(page._meta["agent-profiles/delivery"], textOf(page)),
+		"matched",
+	);
+	for (const retrieve of [
+		`${"0".repeat(64)}:1`,
+		`${receipt.source.sha256}:2`,
+	]) {
+		const stale = await request({ retrieve });
+		assert.equal(stale.isError, true);
+		assert.doesNotMatch(textOf(stale), /# 1\.0\.0/);
+	}
+	assert.equal(verifyDelivery(receipt, received.slice(0, -1)), "mismatched");
+	assert.equal(
+		verifyDelivery(receipt, received.replace("1.0.0", "1.0.1")),
+		"mismatched",
+	);
+	assert.equal(verifyDelivery(receipt, undefined), "unobserved");
+	assert.equal(verifyDelivery(undefined, received), "unobserved");
 	assert.match(textOf(ok), /# 1\.0\.0/);
 	assert.doesNotMatch(textOf(ok), /1\.1\.0|# Base|# Reviewer/);
 	assert.equal((await request({}, null)).isError, true);
@@ -938,17 +976,56 @@ test("invocation exposes only approved skill bodies and denies selector override
 		assert.equal(denied.isError, true, JSON.stringify(extra));
 		assert.doesNotMatch(textOf(denied), /# 1\.0\.0/);
 	}
+	assert.ok(!existsSync(history));
 	const fixed = await connect(
 		f,
-		[...args, "--model", "fictional-small"],
+		[...args, "--model", "fictional-small", "--record-sessions"],
 		f.root,
 		{ era: "modern" },
 	);
 	const call = () =>
 		fixed.callTool({ name: "resolve", arguments: { skills: ["review"] } });
-	assert.match(textOf(await call()), /# 1\.0\.0/);
+	const initial = await call();
+	assert.match(textOf(initial), /# 1\.0\.0/);
+	const first = initial._meta["agent-profiles/delivery"];
+	const recovery = await fixed.callTool({
+		name: "resolve",
+		arguments: { skills: ["review"], retrieve: first.source.sha256 + ":1" },
+	});
+	const last = recovery._meta["agent-profiles/delivery"];
 	rmSync(signed.trust);
 	assert.equal((await call()).isError, true);
+	const listed = run(f, "sessions", "--root", signed.root, "--json");
+	assert.equal(listed.status, 0, listed.stderr);
+	assert.doesNotMatch(
+		listed.stdout,
+		/# 1\.0\.0|AP recovery token|Use these skill bodies|1\.1\.0|x-codex-turn-metadata/,
+	);
+	const events = JSON.parse(listed.stdout).sessions[0].resolutions;
+	assert.equal(events.length, 2);
+	assert.deepEqual(
+		events.map((e) => e.delivery.eventId),
+		[first.eventId, last.eventId],
+	);
+	assert.notEqual(first.eventId, last.eventId);
+	assert.deepEqual(
+		events.map((e) => e.delivery.page),
+		[null, 1],
+	);
+	assert.equal(events[1].delivery.finalPage, true);
+	for (const [i, e] of events.entries()) {
+		assert.equal(e.via, "invoke");
+		assert.equal(e.model, "fictional-small");
+		assert.deepEqual(e.delivery.source, first.source);
+		assert.equal(e.delivery.response.sha256, [first, last][i].sha256);
+		assert.deepEqual(
+			e.packages.map((p) => p.sha256),
+			[first.packages[0].sha256],
+		);
+	}
+	const report = run(f, "sessions", "--root", signed.root);
+	assert.match(report.stdout, /recovery page 1 .*client receipt unknown/);
+	assert.doesNotMatch(report.stdout, /undefined/);
 });
 
 test("invocation refuses incomplete and mixed modes", () => {
@@ -973,7 +1050,6 @@ test("invocation refuses incomplete and mixed modes", () => {
 			"--model",
 			"other",
 		],
-		[...common, "--record-sessions"],
 		[...common, "--skills-extension", "--role", "reviewer"],
 		["--root", project, "--host", "claude", "--invoke-skill", "review"],
 	]) {
@@ -1065,10 +1141,10 @@ test("automatic invocation follows each model and consumes Claude hook identity 
 		"--invoke-skill",
 		"review",
 	];
-	const call = (client, meta) =>
+	const call = (client, meta, retrieve = undefined) =>
 		client.callTool({
 			name: "resolve",
-			arguments: { skills: ["review"] },
+			arguments: { skills: ["review"], retrieve },
 			_meta: meta,
 		});
 	const codex = await connect(f, args, f.root, {
@@ -1084,17 +1160,14 @@ test("automatic invocation follows each model and consumes Claude hook identity 
 		true,
 	);
 	assert.equal((await call(claude, tool("a"))).isError, true);
-	for (const [id, model] of [
-		["a", "fictional-small"],
-		["b", "other"],
-	]) {
+	const hookFor = (id, model, retrieve = undefined) => {
 		const hook = spawnSync(process.execPath, [cli, "claude-invoke"], {
 			env: f.env,
 			encoding: "utf8",
 			input: JSON.stringify({
 				hook_event_name: "PreToolUse",
 				tool_name: "mcp__apinvoke__resolve",
-				tool_input: { skills: ["review"] },
+				tool_input: { skills: ["review"], retrieve },
 				model,
 				session_id: "session",
 				tool_use_id: id,
@@ -1102,14 +1175,45 @@ test("automatic invocation follows each model and consumes Claude hook identity 
 		});
 		assert.equal(hook.status, 0, hook.stderr);
 		assert.deepEqual(JSON.parse(hook.stdout), {});
-	}
+	};
+	hookFor("a", "fictional-small");
+	hookFor("b", "other");
 	for (const [id, model, expected] of [
 		["b", "other", /# 1\.0\.0/],
 		["a", "fictional-small", /# 1\.1\.0/],
 	]) {
 		assert.match(textOf(await call(codex, turn(model))), expected);
-		assert.match(textOf(await call(claude, tool(id))), expected);
+		const first = await call(claude, tool(id));
+		assert.match(textOf(first), expected);
+		const retrieve =
+			first._meta["agent-profiles/delivery"].source.sha256 + ":1";
+		hookFor(id + "-page", model, retrieve);
+		assert.match(
+			textOf(await call(claude, tool(id + "-page"), retrieve)),
+			/Retrieval complete/,
+		);
+		assert.equal(
+			(await call(claude, tool(id + "-page"), retrieve)).isError,
+			true,
+		);
 		assert.equal((await call(claude, tool(id))).isError, true);
 	}
 	assert.match(textOf(await call(codex, turn("other"))), /# 1\.0\.0/);
+});
+
+test("recovery preserves UTF-8 at page boundaries and rejects a changed selection", () => {
+	const original = `${"x".repeat(15999)}🙂${"y".repeat(16000)}`;
+	const hash = deliveryText(original).source.sha256;
+	let token = `${hash}:1`,
+		rebuilt = "";
+	while (token) {
+		const page = deliveryText(original, token);
+		rebuilt += page.text.slice(
+			page.text.indexOf("\n") + 1,
+			page.text.lastIndexOf("\n"),
+		);
+		token = page.next;
+	}
+	assert.equal(rebuilt, original);
+	assert.throws(() => deliveryText(`${original}!`, `${hash}:2`), /changed/);
 });

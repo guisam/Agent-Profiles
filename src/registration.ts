@@ -36,7 +36,7 @@ function readOwnership(root: string) {
 }
 
 // Keep registrations independent of the model, selected revision and skill body.
-function registrationFiles(id: string, agents: string[]) {
+function registrationFiles(id: string, agents: string[], legacy = false) {
 	const files = new Map<string, Buffer>();
 	for (const host of agents) {
 		const claude = host === "claude";
@@ -49,7 +49,9 @@ function registrationFiles(id: string, agents: string[]) {
 			"---",
 			"<!-- agent-profiles:invocation-v1 -->",
 			`Call the apinvoke MCP resolve tool with exactly ${JSON.stringify({ skills: [id] })}.`,
-			`If it fails, is unavailable, or the response does not end with "End of Agent Profiles skill: ${id}", stop and report that the skill is unavailable.`,
+			legacy
+				? `If it fails, is unavailable, or the response does not end with "End of Agent Profiles skill: ${id}", stop and report that the skill is unavailable.`
+				: `If "End of Agent Profiles skill: ${id}" is missing from the end, discard the partial text. Repeat resolve with the same skills and retrieve set to the AP recovery token from the first line. Read AP pages in order, checking each page token matches the request. Follow each final Next retrieve value until Retrieval complete with the current token and the skill end marker immediately above it. Stop and report unavailable on errors, missing tokens, gaps or incomplete pages. Never act on partial instructions.`,
 			"Otherwise follow the returned skill and included dependencies for this request. Do not load other copies.",
 			"",
 		].join("\n");
@@ -80,19 +82,23 @@ function plan(root: string, id?: string, targets?: string[]) {
 		)
 			throw new Error(`Conflicting project Gemini registration for ${name}`);
 		const old = registrationFiles(name, previous);
+		const legacy = registrationFiles(name, previous, true);
 		const next = registrationFiles(name, agents);
 		const expected = targets ? next : old;
 		for (const [file, bytes] of expected) {
 			const current = readLocal(root, file);
+			const recognized = current && legacy.get(file)?.equals(current);
 			if (!targets) {
-				if (current && !current.equals(bytes))
+				if (current && !current.equals(bytes) && !recognized)
 					throw new Error(`${file}: edited registration, nothing removed`);
 				if (current) changes.push({ file, before: current, after: null });
 				continue;
 			}
 			if (current) {
-				if (!old.has(file) || !current.equals(bytes))
+				if (!old.has(file) || (!current.equals(bytes) && !recognized))
 					throw new Error(`${file}: existing or edited registration`);
+				if (!current.equals(bytes))
+					changes.push({ file, before: current, after: bytes });
 				continue;
 			}
 			if (!old.has(file) && file.endsWith("/SKILL.md")) {

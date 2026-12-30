@@ -24,6 +24,7 @@ export function invocationBodies(
 			id: skill,
 			name: entry.package.name,
 			version: entry.package.version,
+			sha256: entry.package.sha256,
 			content: entry.content,
 		});
 	}

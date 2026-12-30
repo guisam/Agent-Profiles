@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { retrievalPattern } from "./delivery.ts";
 
 // The hook and the MCP server are separate processes. Never cache a "current"
 // model by session: parallel calls and model changes can overlap.
@@ -41,7 +42,10 @@ export function recordInvocation(
 ) {
 	if (
 		!valid(event.model) ||
-		Object.keys(args).length !== 1 ||
+		Object.keys(args).some((k) => k !== "skills" && k !== "retrieve") ||
+		("retrieve" in args &&
+			(typeof args.retrieve !== "string" ||
+				!retrievalPattern.test(args.retrieve))) ||
 		!Array.isArray(args.skills) ||
 		args.skills.length !== 1
 	)
