@@ -22,6 +22,7 @@ import {
 } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod";
 import { consumeInvocation } from "./claude-invocation.ts";
+import { fingerprint } from "./delivery.ts";
 import {
 	formatContext,
 	formatDependency,
@@ -84,6 +85,7 @@ export type McpOptions = {
 };
 
 type ToolResult = {
+	_meta?: Record<string, unknown>;
 	content: { type: "text"; text: string }[];
 	structuredContent?: Record<string, unknown>;
 	isError?: boolean;
@@ -393,20 +395,36 @@ function invocationOptions(options: McpOptions) {
 	};
 }
 
-function invocationText(
+function invocationResponse(
 	result: ReturnType<typeof resolveInstructions>,
 	id: string,
 ) {
-	const sections = invocationBodies(result, id).map(
+	const bodies = invocationBodies(result, id);
+	const sections = bodies.map(
 		(entry) =>
 			`## ${entry.id} (${entry.name}@${entry.version})\n${entry.content}`,
 	);
-	return [
+	const payload = [
 		"Use these skill bodies directly. Dependencies are included first. Do not load another copy.",
 		...(result.skillLinks ?? []).map(formatDependency),
 		...sections,
 		`End of Agent Profiles skill: ${id}`,
 	].join("\n\n");
+	return {
+		...text(payload),
+		_meta: {
+			"agent-profiles/delivery": {
+				schema: 1,
+				...fingerprint(payload),
+				packages: bodies.map(({ id, name, version, sha256 }) => ({
+					id,
+					name,
+					version,
+					sha256,
+				})),
+			},
+		},
+	};
 }
 
 function invocationSelection(
@@ -541,7 +559,7 @@ export function createServer(options: McpOptions = {}): McpServer {
 						{ ...selected, skills: [id], requireSignedSkills: true },
 						confirmation(ctx),
 					);
-					return text(invocationText(result, id));
+					return invocationResponse(result, id);
 				} catch (error) {
 					if (error instanceof ConfirmationRequest) return error.response;
 					// Resolver diagnostics can reveal unrelated bindings, paths and versions.

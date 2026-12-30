@@ -211,7 +211,12 @@ test("brainstorming hands off to an approved planner for the current Codex model
 			assert.equal(prompts, 1);
 			consent = true;
 			assert.match(JSON.stringify(await request(other)), /Canonical planner/);
-			assert.match(JSON.stringify(await request(exact)), /Codex planner/);
+			const delivered = await request(exact);
+			assert.match(JSON.stringify(delivered), /Codex planner/);
+			assert.deepEqual(
+				delivered._meta["agent-profiles/delivery"].packages.map((p) => p.id),
+				[dep, owner],
+			);
 			assert.equal(prompts, 2);
 		} finally {
 			await client.close();

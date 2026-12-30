@@ -18,6 +18,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { verifyDelivery } from "../src/delivery.ts";
 import { formatContext } from "../src/diagnostics.ts";
 import {
 	bootstrapBlock,
@@ -924,6 +925,26 @@ test("invocation exposes only approved skill bodies and denies selector override
 	approve(signed, "1.0.0");
 	const ok = await request();
 	assert.ok(!ok.isError, textOf(ok));
+	const receipt = ok._meta["agent-profiles/delivery"];
+	const received = textOf(ok);
+	assert.equal(
+		receipt.sha256,
+		createHash("sha256").update(received).digest("hex"),
+	);
+	assert.equal(receipt.bytes, Buffer.byteLength(received));
+	assert.deepEqual(
+		receipt.packages.map((p) => [p.id, p.version]),
+		[["review", "1.0.0"]],
+	);
+	assert.match(receipt.packages[0].sha256, /^[a-f0-9]{64}$/);
+	assert.equal(verifyDelivery(receipt, received), "matched");
+	assert.equal(verifyDelivery(receipt, received.slice(0, -1)), "mismatched");
+	assert.equal(
+		verifyDelivery(receipt, received.replace("1.0.0", "1.0.1")),
+		"mismatched",
+	);
+	assert.equal(verifyDelivery(receipt, undefined), "unobserved");
+	assert.equal(verifyDelivery(undefined, received), "unobserved");
 	assert.match(textOf(ok), /# 1\.0\.0/);
 	assert.doesNotMatch(textOf(ok), /1\.1\.0|# Base|# Reviewer/);
 	assert.equal((await request({}, null)).isError, true);

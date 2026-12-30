@@ -688,6 +688,40 @@ It cannot restrict shell access, other servers or previously delivered
 context. Model metadata is a routing input. Use separate processes for
 different trust boundaries. Starting MCP alone does not create native registrations.
 
+### Check skill delivery (0.88.0, unreleased)
+
+A client can check whether it received the exact text AP prepared for a
+successful `--invoke-skill` call. Read `result._meta?.["agent-profiles/delivery"]`
+before rendering the response. Schema 1 contains the UTF-8 byte count
+(`bytes`), lowercase hex `sha256` of the entire decoded text block, and
+`packages` in delivery order. Each entry records the skill ID, package name,
+version and package SHA-256. Native fallbacks have no delivered package body.
+
+For a trusted AP response, compare the receipt against the text at the
+boundary you want to check. Keep all whitespace and line endings intact.
+
+```js
+import { createHash } from "node:crypto";
+
+const receipt = result._meta?.["agent-profiles/delivery"];
+const observed = result.content[0]?.text;
+if (receipt?.schema !== 1 || typeof observed !== "string" ||
+    !Number.isSafeInteger(receipt.bytes) || receipt.bytes < 0 ||
+    !/^[a-f0-9]{64}$/.test(receipt.sha256)) {
+  console.log("unobserved");
+} else {
+  const hash = createHash("sha256").update(observed, "utf8").digest("hex");
+  console.log(Buffer.byteLength(observed) === receipt.bytes &&
+    hash === receipt.sha256 ? "matched" : "mismatched");
+}
+```
+
+A match covers only the observed boundary. Later context trimming and model
+behavior remain unknown. The receipt is unsigned. Anyone who can replace both
+the text and metadata can change both. AP adds no persistent log here.
+After release, upgrade the MCP server to 0.88.0 and restart the client.
+Existing configurations need no changes.
+
 ## Generate native skill registrations
 
 Use an existing version 2 project with signed, locked instruction packages.
