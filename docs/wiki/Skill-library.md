@@ -679,8 +679,8 @@ This endpoint offers only `resolve`. It returns the requested instruction
 package and its declared dependencies in dependency order. A dependency
 cannot be requested directly unless separately enabled. The call cannot
 change the project, role, store, host or model. No profile text, unrelated
-role requirements, library resources, session recording or Skills extension
-are served. Omit `--record-sessions` and `--skills-extension`.
+role requirements, library resources or Skills extension are served.
+Omit `--skills-extension`. Delivery history is optional.
 
 Keep the management endpoint out of the same client session if browsing
 must be unavailable. This restriction applies only to this MCP server.
@@ -750,6 +750,42 @@ pages reproduced the original text. Codex and Gemini CLI received that size
 directly. All three recovered an intentionally shortened small response.
 These observations apply to the tested clients and prompts. The 16,000-byte
 page size is a design choice, not a guaranteed client limit.
+
+### Review delivery history (0.90.0, unreleased)
+
+After release, upgrade the invocation server to 0.90.0, add `--record-sessions`
+to its existing arguments and restart the client. Recording is off by default.
+No configuration migration or new registration is needed for history.
+
+```sh
+agent-profiles mcp --root /work/project --host codex --invoke-skill grill-me --record-sessions
+```
+
+From another terminal, inspect recent sessions for the project.
+
+```sh
+agent-profiles sessions --root /work/project
+agent-profiles sessions --root /work/project --json
+```
+
+Each successful invocation produces a local `via: "invoke"` entry with its
+host, model, role and package versions. Compare package hashes and revision
+digests in JSON to investigate a regression. The `delivery.source` hash covers
+the full skill payload including dependencies. It stays the same on recovery.
+The `delivery.response` hash covers the actual response text including framing.
+Match `delivery.eventId` with the MCP receipt's `eventId` for that exact call.
+
+A null page means the initial response. Numbered pages show recovery requests.
+Even the last page only proves AP prepared that response. Client receipt,
+reassembly and model behavior need separate evidence. One session spans an MCP
+server process. Identical source hashes can recur across tasks, so avoid
+grouping calls into a single attempt by hash alone.
+
+Records stay under `~/.agent-profiles/sessions/` or `AGENT_PROFILES_SESSIONS`.
+They include project paths and client identifiers. Review before sharing.
+Invocation entries omit prompts, bodies, recovery tokens, unrelated skills
+and refused calls. Remove the flag and restart to stop recording. Existing
+files remain until you delete them.
 
 ## Generate native skill registrations
 

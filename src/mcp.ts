@@ -368,9 +368,9 @@ function stampLine(selected: ResolveOptions): string {
 function invocationOptions(options: McpOptions) {
 	if (!options.root?.trim() || !options.host?.trim())
 		throw new Error("--invoke-skill requires --root and --host");
-	if (options.skillsExtension || options.recordSessions)
+	if (options.skillsExtension)
 		throw new Error(
-			"--invoke-skill cannot be combined with --skills-extension or --record-sessions",
+			"--invoke-skill cannot be combined with --skills-extension",
 		);
 	if (options.host === "auto") {
 		if (
@@ -417,6 +417,7 @@ function invocationResponse(
 		_meta: {
 			"agent-profiles/delivery": {
 				schema: 1,
+				eventId: randomUUID(),
 				...fingerprint(wire),
 				...delivery,
 				packages: bodies.map(({ id, name, version, sha256 }) => ({
@@ -569,7 +570,15 @@ export function createServer(options: McpOptions = {}): McpServer {
 						{ ...selected, skills: [id], requireSignedSkills: true },
 						confirmation(ctx),
 					);
-					return invocationResponse(result, id, args.retrieve);
+					const response = invocationResponse(result, id, args.retrieve);
+					recorder?.delivery(
+						selected.root,
+						result,
+						id,
+						response._meta["agent-profiles/delivery"],
+						client(ctx),
+					);
+					return response;
 				} catch (error) {
 					if (error instanceof ConfirmationRequest) return error.response;
 					// Resolver diagnostics can reveal unrelated bindings, paths and versions.

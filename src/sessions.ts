@@ -33,10 +33,25 @@ type Package = {
 	revisionDigest: string | null;
 };
 
+type Digest = { bytes: number; sha256: string };
+type DeliveryReceipt = Digest & {
+	eventId: string;
+	source: Digest;
+	page?: number;
+	next?: string | null;
+	packages: { id: string; name: string; version: string; sha256: string }[];
+};
 export type SessionResolution = {
 	at: string;
 	/** What produced it: the bound server instructions, a resolve/explain call, or the CLI. */
-	via: "bound" | "resolve" | "explain" | "cli";
+	via: "bound" | "resolve" | "explain" | "cli" | "invoke";
+	delivery?: {
+		eventId: string;
+		source: Digest;
+		response: Digest;
+		page: number | null;
+		finalPage: boolean;
+	};
 	root: string;
 	host: string | null;
 	model: string | null;
@@ -145,6 +160,13 @@ const timestamp = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 export type SessionRecorder = {
 	readonly id: string;
+	delivery(
+		root: string,
+		resolution: Resolution,
+		skill: string,
+		receipt: DeliveryReceipt,
+		client: SessionRecord["client"],
+	): void;
 	/** Record one resolution; never throws (a failure is reported on stderr). */
 	record(
 		via: SessionResolution["via"],
@@ -187,8 +209,61 @@ export function createSessionRecorder({
 		resolutions: [],
 	};
 	let warned = false;
+	function save() {
+		mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+		const temporary = `${file}.${process.pid}.tmp`;
+		writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, {
+			mode: 0o600,
+		});
+		renameSync(temporary, file);
+	}
+	function failed(error: unknown) {
+		if (!warned) warn(`session record not written (${errorMessage(error)})`);
+		warned = true;
+	}
 	return {
 		id,
+		delivery(root, resolution, skill, receipt, client) {
+			try {
+				if (client) record.client = client;
+				// Project only the invoked graph. A resolution may contain unrelated role skills.
+				record.resolutions.push({
+					at: now().toISOString(),
+					via: "invoke",
+					root,
+					host: resolution.host,
+					model: resolution.model,
+					role: resolution.role,
+					profile: resolution.profile,
+					stamp: null,
+					requested: [skill],
+					withheld: [],
+					packages: receipt.packages.map(({ id, name, version, sha256 }) => {
+						const pkg = resolution.loaded.find(
+							(e) => e.id === id && e.package?.sha256 === sha256,
+						)?.package;
+						return {
+							skill: id,
+							name,
+							version,
+							sha256,
+							binding: pkg?.binding ?? null,
+							revisionDigest: pkg?.revisionDigest ?? null,
+						};
+					}),
+					delivery: {
+						eventId: receipt.eventId,
+						source: receipt.source,
+						response: { bytes: receipt.bytes, sha256: receipt.sha256 },
+						page: receipt.page ?? null,
+						finalPage: receipt.next === null,
+					},
+				});
+				save();
+			} catch (error) {
+				failed(error);
+			}
+		},
 		record(via, selected, resolution, client) {
 			try {
 				if (client) record.client = client;
@@ -251,14 +326,9 @@ export function createSessionRecorder({
 						.filter((entry) => entry.kind === "requested-skill")
 						.map((entry) => entry.id),
 				});
-				mkdirSync(path.dirname(file), { recursive: true });
-				const temporary = `${file}.${process.pid}.tmp`;
-				writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`);
-				renameSync(temporary, file);
+				save();
 			} catch (error) {
-				if (!warned)
-					warn(`session record not written (${errorMessage(error)})`);
-				warned = true;
+				failed(error);
 			}
 		},
 	};
@@ -324,7 +394,14 @@ export function formatSessions(result: ReturnType<typeof listSessions>) {
 		);
 		for (const entry of session.resolutions)
 			lines.push(
-				`  ${entry.at} ${entry.via}: ${entry.role} × ${entry.model ?? "no model"} × ${entry.host ?? "no host"} → ${entry.profile}; stamp ${entry.stamp ?? `unavailable (${entry.stampError})`}`,
+				`  ${entry.at} ${entry.via}: ${entry.role} × ${entry.model ?? "no model"} × ${entry.host ?? "no host"} → ${entry.profile}${entry.delivery ? "" : `; stamp ${entry.stamp ?? `unavailable (${entry.stampError})`}`}`,
+				...(entry.delivery
+					? [
+							`    Prepared ${entry.requested[0]} ${entry.delivery.page === null ? "initial response" : `recovery page ${entry.delivery.page}${entry.delivery.finalPage ? " (last)" : ""}`} · client receipt unknown`,
+							`    Source ${entry.delivery.source.bytes} bytes sha256 ${entry.delivery.source.sha256}`,
+							`    Response ${entry.delivery.response.bytes} bytes sha256 ${entry.delivery.response.sha256} · event ${entry.delivery.eventId}`,
+						]
+					: []),
 				...(entry.configuration?.mode === "composed"
 					? [
 							`    configuration: composed with adapter ${entry.configuration.adapter?.label ?? (entry.configuration.adapter ? `reference ${entry.configuration.adapter.referenceDigest.slice(0, 12)}` : "unknown")}; sha256 ${entry.configuration.digest ?? "unavailable"}`,

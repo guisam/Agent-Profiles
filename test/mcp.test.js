@@ -891,6 +891,8 @@ test("invocation exposes only approved skill bodies and denies selector override
 	const f = fixture(t);
 	const signed = signedFixture(t, { policy: { require_approval: true } });
 	f.env.AGENT_PROFILES_TRUST = signed.trust;
+	const history = path.join(f.base, "delivery-history");
+	f.env.AGENT_PROFILES_SESSIONS = history;
 	const args = [
 		"--root",
 		signed.root,
@@ -974,17 +976,56 @@ test("invocation exposes only approved skill bodies and denies selector override
 		assert.equal(denied.isError, true, JSON.stringify(extra));
 		assert.doesNotMatch(textOf(denied), /# 1\.0\.0/);
 	}
+	assert.ok(!existsSync(history));
 	const fixed = await connect(
 		f,
-		[...args, "--model", "fictional-small"],
+		[...args, "--model", "fictional-small", "--record-sessions"],
 		f.root,
 		{ era: "modern" },
 	);
 	const call = () =>
 		fixed.callTool({ name: "resolve", arguments: { skills: ["review"] } });
-	assert.match(textOf(await call()), /# 1\.0\.0/);
+	const initial = await call();
+	assert.match(textOf(initial), /# 1\.0\.0/);
+	const first = initial._meta["agent-profiles/delivery"];
+	const recovery = await fixed.callTool({
+		name: "resolve",
+		arguments: { skills: ["review"], retrieve: first.source.sha256 + ":1" },
+	});
+	const last = recovery._meta["agent-profiles/delivery"];
 	rmSync(signed.trust);
 	assert.equal((await call()).isError, true);
+	const listed = run(f, "sessions", "--root", signed.root, "--json");
+	assert.equal(listed.status, 0, listed.stderr);
+	assert.doesNotMatch(
+		listed.stdout,
+		/# 1\.0\.0|AP recovery token|Use these skill bodies|1\.1\.0|x-codex-turn-metadata/,
+	);
+	const events = JSON.parse(listed.stdout).sessions[0].resolutions;
+	assert.equal(events.length, 2);
+	assert.deepEqual(
+		events.map((e) => e.delivery.eventId),
+		[first.eventId, last.eventId],
+	);
+	assert.notEqual(first.eventId, last.eventId);
+	assert.deepEqual(
+		events.map((e) => e.delivery.page),
+		[null, 1],
+	);
+	assert.equal(events[1].delivery.finalPage, true);
+	for (const [i, e] of events.entries()) {
+		assert.equal(e.via, "invoke");
+		assert.equal(e.model, "fictional-small");
+		assert.deepEqual(e.delivery.source, first.source);
+		assert.equal(e.delivery.response.sha256, [first, last][i].sha256);
+		assert.deepEqual(
+			e.packages.map((p) => p.sha256),
+			[first.packages[0].sha256],
+		);
+	}
+	const report = run(f, "sessions", "--root", signed.root);
+	assert.match(report.stdout, /recovery page 1 .*client receipt unknown/);
+	assert.doesNotMatch(report.stdout, /undefined/);
 });
 
 test("invocation refuses incomplete and mixed modes", () => {
@@ -1009,7 +1050,6 @@ test("invocation refuses incomplete and mixed modes", () => {
 			"--model",
 			"other",
 		],
-		[...common, "--record-sessions"],
 		[...common, "--skills-extension", "--role", "reviewer"],
 		["--root", project, "--host", "claude", "--invoke-skill", "review"],
 	]) {

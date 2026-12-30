@@ -694,8 +694,9 @@ MCP service (stdio; stdout carries the protocol):
       --record-sessions, each resolution is recorded under ~/.agent-profiles/sessions/.
       --skills-extension (prototype, off by default; needs --model or --role) also serves
       the session's packaged skills over the MCP Skills extension (docs/mcp.md).
-  mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>]
+  mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>] [--record-sessions]
       Invocation only: resolve one allowed skill and its signed dependencies.
+      --record-sessions logs prepared responses and recovery pages, not client receipt.
       Requires require_approval. Bind a model or use Codex turn metadata.
       --host auto uses Codex turn metadata or a matching Claude invocation hook.
 

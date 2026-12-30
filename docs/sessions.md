@@ -1,6 +1,6 @@
 # Session records
 
-A session record says which instructions a session actually ran:
+A standard session record captures the selection AP resolved. It includes
 - the stamp digest of its resolution;
 - the model, role, host and project;
 - the client (for MCP, the host's name and version);
@@ -13,6 +13,14 @@ the exact profile state. This is phase 7 of #38.
 Records are **opt-in** and **machine-local**. They live under
 `~/.agent-profiles/sessions/`, or the folder named by `AGENT_PROFILES_SESSIONS`.
 Nothing is written to the project or the store.
+
+## Invocation history
+
+For `mcp --invoke-skill`, [enable delivery history](mcp.md#review-delivery-history-0900-unreleased)
+to capture prepared responses and recovery pages. These entries use `via: "invoke"`
+and carry a delivery receipt summary instead of a configuration stamp.
+Only packages in the returned skill graph are listed. The standard resolution
+fields below describe management and CLI sessions.
 
 ## Turning it on
 
