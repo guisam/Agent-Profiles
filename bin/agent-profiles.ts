@@ -277,6 +277,8 @@ try {
 			external: { type: "boolean", default: false },
 			sources: { type: "string" },
 			baseline: { type: "string" },
+			"review-root": { type: "string" },
+			feedback: { type: "string" },
 			previous: { type: "string" },
 			implementation: { type: "string" },
 			policy: { type: "string" },
@@ -321,6 +323,9 @@ try {
 		.filter((token) => token.kind === "positional")
 		.map((token) => token.value);
 	const [command] = positionals;
+	const comparing = command === "library" && positionals[1] === "compare";
+	if (values.feedback !== undefined && !comparing)
+		throw new Error("--feedback requires library compare");
 	const contributing =
 		command === "maintain" && positionals[1] === "contribute";
 	if (values.route !== undefined && !contributing)
@@ -402,7 +407,7 @@ try {
 		throw new Error("--personal-variant requires drift review --summary");
 	if (
 		(values.summary ||
-			(values.evidence !== undefined && !contributing) ||
+			(values.evidence !== undefined && !contributing && !comparing) ||
 			values["contributor-opt-in"]) &&
 		(command !== "drift" || positionals[1] !== "review")
 	)
@@ -425,11 +430,20 @@ try {
 		throw new Error(
 			"--previous requires drift triage and a previous proposal directory",
 		);
+
+	if (
+		values["review-root"] !== undefined &&
+		(!comparing || !values["review-root"].trim())
+	)
+		throw new Error("--review-root requires library compare and a directory");
 	if (
 		values.baseline !== undefined &&
-		(command !== "drift" || !values.baseline.trim())
+		((command !== "drift" && !(comparing && values["review-root"])) ||
+			!values.baseline.trim())
 	)
-		throw new Error("--baseline requires a directory and the drift command");
+		throw new Error(
+			"--baseline requires a directory and the drift command or library compare with --review-root",
+		);
 	await loadCommandModules(command);
 	// #85: while an adapter is configured, commands that don't compose it refuse
 	// rather than read or write only the committed layer.
@@ -623,6 +637,8 @@ Library (local unless you explicitly use github):
                                                Search public GitHub or preview one pinned skill
   library prepare <directory> <skill> <github-tree-url> [--starter <fresh-project>] [--apply --expect <digest>] [--json]
               Preview first local packages for a skill and referenced helpers at a pinned GitHub directory
+  library compare <skill-id> --host <id> --model <id> [--role <id>] [--root <project>] [--review-root <library> [--baseline <reviewed>] [--feedback <file> --evidence <file>]] [--store <directory>] [--json]
+                                               Compare the default and configured skill pins without activating
   library preview <directory> [--query <text>] [--source-revision <label>] [--json]
                                                Discover local skills and review compatibility before import
   library list [--type skill|instruction]     Every package and its versions, newest first
@@ -1266,6 +1282,21 @@ Examples:
 	} else if (command === "library") {
 		const action = positionals[1];
 		const shapes: Record<string, { count: number; options: string[] }> = {
+			compare: {
+				count: 3,
+				options: [
+					"host",
+					"model",
+					"role",
+					"root",
+					"review-root",
+					"baseline",
+					"store",
+					"json",
+					"feedback",
+					"evidence",
+				],
+			},
 			github: { count: 3, options: ["json", "query", "path"] },
 			prepare: {
 				count: 5,
@@ -1291,7 +1322,7 @@ Examples:
 		const shape = Object.hasOwn(shapes, action) ? shapes[action] : undefined;
 		if (!shape || positionals.length !== shape.count)
 			throw new Error(
-				"Usage: agent-profiles library list [--type skill|instruction] | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | prepare <directory> <skill> <github-tree-url> [--starter <fresh-project>] [--apply --expect <digest>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>] | publish <directory> [--store <directory>] [--json]",
+				"Usage: agent-profiles library list [--type skill|instruction] | compare <skill-id> --host <id> --model <id> | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | prepare <directory> <skill> <github-tree-url> [--starter <fresh-project>] [--apply --expect <digest>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>] | publish <directory> [--store <directory>] [--json]",
 			);
 		for (const option of seen)
 			if (!shape.options.includes(option))
@@ -1299,7 +1330,43 @@ Examples:
 		const storeRoot = values.store;
 		const print = (result: unknown, text: () => string) =>
 			console.log(values.json ? JSON.stringify(result, null, 2) : text());
-		if (action === "github") {
+		if (action === "compare") {
+			if (
+				!values.host ||
+				!values.model?.trim() ||
+				(values.role?.length ?? 0) > 1
+			)
+				throw new Error(
+					"Usage: library compare <skill-id> --host <id> --model <id> [--role <id>]",
+				);
+			if (
+				(values.feedback !== undefined || values.evidence !== undefined) &&
+				(!values.feedback || !values.evidence || !values["review-root"])
+			)
+				throw new Error(
+					"Supply --review-root, --feedback and --evidence together",
+				);
+			const { comparePins, formatPins } = await import(
+				"../src/consumer-verification.ts"
+			);
+			const result = comparePins({
+				root: values.root ?? findRoot(),
+				storeRoot,
+				host: values.host,
+				model: values.model,
+				role: values.role?.[0],
+				id: positionals[2],
+				reviewRoot: values["review-root"],
+				baseline: values.baseline,
+				feedback: values.feedback
+					? readReport(values.feedback, "feedback")
+					: undefined,
+				evidence: values.evidence
+					? readReport(values.evidence, "execution evidence")
+					: undefined,
+			});
+			print(result, () => formatPins(result));
+		} else if (action === "github") {
 			const { githubSkills, formatGithub } = await import(
 				"../src/github-skills.ts"
 			);

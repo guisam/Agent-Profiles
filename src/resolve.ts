@@ -1317,6 +1317,7 @@ function resolveCore(
 	}: ResolveOptions = {},
 	candidate: Candidate | null = null,
 	checkWorkflow = true,
+	previewDefault?: string,
 ) {
 	if (!["required", "validation"].includes(lockMode))
 		fail("lockMode", "expected required, validation, or an omitted value");
@@ -1484,7 +1485,10 @@ function resolveCore(
 	function selectPackages(context: Record<string, unknown>) {
 		const selected = new Map<string, SelectedPackage>();
 		for (const [binding, { source, rules, pins }] of bindings) {
-			const rule = selectRule(binding, rules, context);
+			const rule =
+				binding === previewDefault
+					? undefined
+					: selectRule(binding, rules, context);
 			const reference = rule
 				? (rule.source ??
 					new Map([
@@ -2303,7 +2307,12 @@ function resolveCore(
 }
 
 function checkedSelection(input: ResolveOptions = {}) {
-	const resolved = resolveCore(input).resolution;
+	return checkResolved(input, resolveCore(input).resolution);
+}
+function checkResolved(
+	input: ResolveOptions,
+	resolved: ReturnType<typeof resolveCore>["resolution"],
+) {
 	const root = realpathSync(input.root ?? process.cwd());
 	const trust = loadTrustPolicy({ root });
 	const result = withholdUntrusted(resolved, input, root, trust);
@@ -2540,6 +2549,37 @@ export async function resolveInteractive(
 		throw new Error("Selection changed during confirmation. Resolve again.");
 	return fresh;
 }
+
+// Only metadata escapes the hypothetical selection. Normal delivery has no override.
+export const previewSkillPin = inStoreSession(
+	(input: ResolveOptions, id: string, original: boolean) => {
+		const options = { ...input, skills: [id], requireSignedSkills: true };
+		const selected = resolveCore(
+			options,
+			null,
+			true,
+			original ? `skills.${id}` : undefined,
+		).resolution;
+		const pin = selected.loaded.find(
+			(entry) => entry.package?.binding === `skills.${id}`,
+		)?.package;
+		if (!pin || selected.workflow || selected.installRequired)
+			throw new Error("Expected a locked, role-accessible skill package");
+		let blocked: string | null = null;
+		try {
+			const checked = checkResolved(options, selected);
+			invocationBodies(checked, id);
+		} catch (error) {
+			blocked = errorMessage(error);
+		}
+		return {
+			pin,
+			role: selected.role,
+			routes: selected.skillLinks ?? [],
+			blocked,
+		};
+	},
+);
 
 export function previewInvocation(input: ResolveOptions, id: string) {
 	const result = checkSelection({

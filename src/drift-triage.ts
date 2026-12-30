@@ -60,7 +60,7 @@ function revision(review: Row["current"] | Row["reviewed"]) {
 function highest(values: Level[]) {
 	return levels[Math.max(...values.map((level) => levels.indexOf(level)))];
 }
-function assess(row: Row, limits: Rules) {
+export function assess(row: Row, limits: Rules = defaults) {
 	const categories = new Set<keyof Rules>();
 	const unknown: string[] = [];
 	const holds: string[] = [];

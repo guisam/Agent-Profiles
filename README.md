@@ -40,6 +40,10 @@ T3 Code is the interface. Each agent discovers its own native entry. AP’s proj
 
 Look for `apinvoke.resolve` returning `grilling` followed by `grill-me`. A picker entry alone cannot confirm delivery. Follow step 9 for updates, rollback and cleanup.
 
+### Compare installed skill versions
+
+In the 0.79.0 source preview, use `node bin/agent-profiles.ts library compare review --host codex --model <model-id> --role reviewer --root <project>` from the AP checkout. Substitute a configured skill ID and role. [Compare the default and selected pins](https://github.com/guisam/Agent-Profiles/wiki/Skill-library#compare-installed-skill-versions) before invoking a skill. Approval, structural review and reported behavior answer different questions.
+
 ## Maintain a skill library
 
 A contributor wants to shorten your Codex instructions. Can you tell whether the new wording still covers every requirement? Try this fictional test-driven development example in the project from Quick start. **Requires AP 0.74.1 or later** for the bundled files. No source checkout, API key or client registration is needed.
@@ -60,7 +64,7 @@ For a single original with no adaptation yet, [draft a specification with a main
 
 For your own library, [pair an original skill with an adaptation](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init) using `npx --no agent-profiles maintain init` from that library after installing AP there. Record why the instructions differ and what must stay true. Review drift when either changes. The installed guide is in `node_modules/@guisam/agent-profiles/docs/wiki/Maintain-init.md`.
 
-In the 0.78.2 source preview, run `node bin/agent-profiles.ts drift triage --root <library> --baseline <reviewed-directory>` from the AP checkout. [Preview one ticket per affected skill](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prioritize-drift-across-variants) with all its affected models before deciding who should review it.
+With 0.78.2 or later, run `agent-profiles drift triage --root <library> --baseline <reviewed-directory>`. [Preview one ticket per affected skill](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#prioritize-drift-across-variants) with all its affected models before deciding who should review it.
 
 - [Set review criteria](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-behavioral-scope) and [review submissions](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#review-a-contribution-on-one-screen).
 - [Record decisions and their rationale](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#record-a-maintainer-decision) and [revise earlier decisions](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#change-a-decision-without-erasing-history).
