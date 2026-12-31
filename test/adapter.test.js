@@ -1,6 +1,7 @@
 // #85: an ignored local reference composes one external adapter over the
 // committed configuration without changing it, its lock, or its trust.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -120,6 +121,42 @@ function fixture(t) {
 		put(path.join(root, LOCAL_REFERENCE), stringify({ adapter: target }));
 	return { dir, store, root, config, link };
 }
+
+test("unknown roles suggest a usable next step for the active configuration", (t) => {
+	const f = fixture(t);
+	function diagnostic() {
+		const before = tree(f.dir);
+		const result = spawnSync(
+			process.execPath,
+			[
+				path.join(import.meta.dirname, "../bin/agent-profiles.ts"),
+				"resolve",
+				"--root",
+				f.root,
+				"--store",
+				f.store,
+				"--role",
+				"reviwer",
+			],
+			{ encoding: "utf8", cwd: f.root },
+		);
+		assert.equal(result.status, 1, result.stderr);
+		assert.deepEqual(tree(f.dir), before);
+		assert.match(result.stderr, /reviwer is not declared in roles/);
+		assert.match(result.stderr, /\bimplementer\b/);
+		assert.match(result.stderr, /\breviewer\b/);
+		return result.stderr;
+	}
+	const plain = diagnostic();
+	assert.match(plain, /agent-profiles configure/);
+	assert.doesNotMatch(plain, /auditor/);
+	f.link();
+	installDependencies({ root: f.root, storeRoot: f.store });
+	const composed = diagnostic();
+	assert.match(composed, /\bauditor\b/);
+	assert.doesNotMatch(composed, /agent-profiles configure/);
+	assert.match(composed, /adapter.*agents\.yaml/);
+});
 
 const skillIds = (resolution) => resolution.required.map((skill) => skill.id);
 
