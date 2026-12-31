@@ -76,6 +76,15 @@ approvals. It can add skills, roles and assignments; it can't override project
 policy or trust. See [project adapter](https://github.com/guisam/Agent-Profiles/blob/main/docs/project-adapter.md)
 for precedence, supported commands and snapshot-backed migration.
 
+**0.93.1 development preview.** If `resolve --role` reports an unknown role,
+retry with a listed role. To create a personal role with an active adapter,
+follow the reference in `.agent-profiles/agents.local.yaml` and add the role
+under `roles` in that adapter's `.agent-profiles/agents.yaml`. Keep the
+adapter connected. Without an adapter, run `agent-profiles configure`.
+
+After release, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.93.1`.
+No configuration migration is required.
+
 - Don't hide local edits with `git update-index --skip-worktree`. It hides them
   from review, not from a commit made from another tool, a pack or a release.
 - Don't release from a checkout that carries local adoption. Release from CI

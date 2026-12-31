@@ -1477,11 +1477,15 @@ function resolveCore(
 			? families.get(resolvedFamily as string).get("profile")
 			: defaultProfile;
 	const selectedRole = role ?? defaultRole;
-	if (!roles.has(selectedRole))
+	if (!roles.has(selectedRole)) {
+		const guidance = validated.adapter
+			? "add a new role under roles in the adapter's .agent-profiles/agents.yaml"
+			: "run agent-profiles configure to create it";
 		fail(
 			"role",
-			`${selectedRole} is not declared in roles; choose ${[...roles.keys()].join(", ")} or run agent-profiles configure to create it`,
+			`${selectedRole} is not declared in roles; choose ${[...roles.keys()].join(", ")} or ${guidance}`,
 		);
+	}
 	function selectPackages(context: Record<string, unknown>) {
 		const selected = new Map<string, SelectedPackage>();
 		for (const [binding, { source, rules, pins }] of bindings) {
