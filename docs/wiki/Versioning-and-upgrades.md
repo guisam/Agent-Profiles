@@ -1,5 +1,14 @@
 # Versioning and upgrades
 
+## 0.92.2 development preview — Windows file identity
+
+Skill review and specification checks now compare full file IDs. This prevents
+distinct files with large IDs from being mistaken for the same input. Hard
+links to the same file still fail the distinct-input check.
+
+After release, install `@guisam/agent-profiles@0.92.2` or a later version
+containing the fix and rerun the affected review. No YAML migration is needed.
+
 ## 0.92.1 development preview — Separate starter files
 
 New projects still get the implementer, reviewer and researcher roles. AP's
