@@ -21,7 +21,31 @@ or add both flags to your existing MCP arguments. Restart the server. New
 management and invocation records keep `client` null. Routing still uses the
 client identity. The flag requires recording and has no effect on older files.
 Paths, model names, package metadata and fingerprints can still identify a
-project. Inspect the JSON before sharing it.
+project. Even an ID with valid syntax may carry identifying information.
+
+## Share a diagnostic summary
+
+**0.93.0 development preview.** To share counts in an issue, run
+`agent-profiles sessions --share` in the project. This prints JSON locally
+and sends nothing. It counts sessions, ordinary resolutions, unavailable
+stamps, initial skill responses and recovery pages. The default covers the
+latest 20 matching sessions. Unreadable records are skipped. A prepared
+response does not prove the client received it.
+
+After release, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.93.0`
+and restart the MCP server using the updated installation. No configuration
+migration is needed. New records use a fixed stamp error code and omit
+malformed model IDs. Old logs remain unchanged. Keep raw logs private.
+
+Use `--limit N` to adjust the session count or `--all` to include every
+project. For a shared MCP process the default counts only entries for the
+selected project. `--share` takes precedence over `--json`, including when
+reading older records. Only share the successful JSON output. CLI errors
+can contain paths. To remove older records, delete the relevant local files.
+
+Model IDs must start with an ASCII letter or digit and use up to 128 ASCII
+letters, digits or characters from `._:/-`. Other values are recorded as
+`null`. The original value is still used for routing.
 
 ## Invocation history
 
@@ -86,7 +110,7 @@ Each resolution holds:
 - **The selectors:** `root`, `host`, `model`, `role`, and the resolved `profile`.
 - **`stamp`:** the stamp digest of the configured selection. It's the same digest
   `agent-profiles stamp` would record with the same selectors. If it couldn't be
-  computed, `stampError` gives the reason.
+  computed, `stampError` is `stamp-unavailable` in new records. Older records may contain raw error text.
 - **`configuration`** (since 0.22.0, #98): `{mode: "committed"}`, or, with a
   [project adapter](project-adapter.md#stamps-verify-diff-and-evidence),
   `{mode: "composed", digest, adapter: {label, referenceDigest}}`. `digest` is the

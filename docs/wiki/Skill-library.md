@@ -786,9 +786,23 @@ For new records, add `--redact-client` alongside `--record-sessions` and restart
 the MCP server to omit the reported client name and version. The flag leaves
 routing intact and stores `client: null`. Earlier records remain unchanged.
 Review project paths, host, model, role and package identifiers before sharing.
-Invocation entries omit prompts, bodies, recovery tokens, unrelated skills
-and refused calls. Remove the flag and restart to stop recording. Existing
-files remain until you delete them.
+Invocation entries omit prompts, bodies, unrelated skills and refused calls.
+The source digest and page information can reconstruct recovery tokens.
+Retrieval still requires an approved selection. To stop recording, remove both
+`--record-sessions` and `--redact-client` and restart. Existing files remain
+until you delete them.
+
+**0.93.0 development preview.** To share counts in an issue, run
+`agent-profiles sessions --share` in the project. This prints JSON locally
+and sends nothing. It counts sessions, ordinary resolutions, unavailable
+stamps, initial skill responses and recovery pages. The default covers the
+latest 20 matching sessions. Unreadable records are skipped. A prepared
+response does not prove the client received it.
+
+After release, upgrade with `npm install --save-dev --save-exact @guisam/agent-profiles@0.93.0`
+and restart the MCP server using the updated installation. No configuration
+migration is needed. New records use a fixed stamp error code and omit
+malformed model IDs. Old logs remain unchanged. Keep raw logs private.
 
 ## Generate native skill registrations
 
