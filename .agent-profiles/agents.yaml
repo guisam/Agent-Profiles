@@ -33,3 +33,28 @@ roles:
     skills:
       required: []
       available: []
+
+  # AP maintenance team. See docs/maintainer-personas.md for scope and provenance.
+  product-manager:
+    file: roles/product-manager.md
+    skills:
+      required: [ap-working-backwards]
+      available: [idea-refine]
+
+  software-engineer:
+    file: roles/software-engineer.md
+    skills:
+      required: []
+      available: [testing, incremental-implementation, debugging-and-error-recovery, test-driven-development]
+
+  test-engineer:
+    file: roles/test-engineer.md
+    skills:
+      required: [ap-test-value]
+      available: [testing, test-driven-development]
+
+  code-reviewer:
+    file: roles/code-reviewer.md
+    skills:
+      required: [code-review-and-quality]
+      available: [testing]
