@@ -14,10 +14,19 @@ function checkPath(name: string) {
 export function localFile(root: string, name: string) {
 	checkPath(name);
 	const path = safePath(root, name);
-	const stat = lstatSync(path, { throwIfNoEntry: false });
+	// Windows file IDs can differ only in bits lost by JavaScript numbers.
+	const stat = lstatSync(path, { bigint: true, throwIfNoEntry: false });
 	if (!stat?.isFile() || !stat.size)
 		throw new Error("Expected a nonempty regular file");
-	return { path, stat };
+	return {
+		path,
+		stat: {
+			dev: stat.dev,
+			ino: stat.ino,
+			size: Number(stat.size),
+			nlink: Number(stat.nlink),
+		},
+	};
 }
 
 export type Requirement = { id: string; description: string; tests: string[] };
