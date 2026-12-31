@@ -1,5 +1,18 @@
 # Versioning and upgrades
 
+## 0.92.1 development preview — Separate starter files
+
+New projects still get the implementer, reviewer and researcher roles. AP's
+own maintainer personas stay in its development checkout. The package
+ships the starter from `starter/.agent-profiles/` and installs it into
+`.agent-profiles/` in your project.
+
+After publication, upgrade on Node 24 with
+`npm install --save-dev --save-exact @guisam/agent-profiles@0.92.1` or a later
+release containing this fix. No YAML migration is needed.
+If you tried the unreleased persona branch, review any extra roles before
+removing them. Running `init` again preserves existing role definitions.
+
 ## 0.77.0 — Confirmed and native dependency fallback (unreleased)
 
 After release, use `npm install --save-dev --save-exact @guisam/agent-profiles@0.77.0` in the project. Update the MCP server installation and restart clients. Existing bindings need no changes. For the v2 example below, replace `strict` with the chosen mode, run `npx --no agent-profiles install --offline`, then preview registration and verify actual delivery. Install all clients capable of reading the new fields before sharing a changed configuration.

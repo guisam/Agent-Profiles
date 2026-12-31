@@ -58,9 +58,11 @@ if (!located)
 		"Cannot locate the agent-profiles package root (package.json)",
 	);
 const packageRoot: string = located;
+// The repository root contains AP maintainer roles, never consumer defaults.
+const starterRoot = path.join(packageRoot, "starter");
 export function starterConfiguration() {
 	return readFileSync(
-		path.join(packageRoot, ".agent-profiles/agents.yaml"),
+		path.join(starterRoot, ".agent-profiles/agents.yaml"),
 		"utf8",
 	);
 }
@@ -68,7 +70,7 @@ const protocolFile = ".agent-profiles/BOOTSTRAP.md";
 const ownershipFile = ".agent-profiles/permissions.json";
 // BOOTSTRAP.md is a managed reference, compared without regard to line endings, which Git may convert.
 const packagedProtocol = () =>
-	readFileSync(path.join(packageRoot, protocolFile));
+	readFileSync(path.join(starterRoot, protocolFile));
 const sameText = (a: Buffer, b: Buffer) =>
 	a.toString("utf8").replace(/\r\n/g, "\n") ===
 	b.toString("utf8").replace(/\r\n/g, "\n");
@@ -734,8 +736,8 @@ export function install({
 				".agent-profiles exists without agents.yaml; restore or move it before init (nothing overwritten)",
 			);
 		}
-		resolveInstructions({ root: packageRoot });
-		const templates = path.join(packageRoot, ".agent-profiles");
+		resolveInstructions({ root: starterRoot });
+		const templates = path.join(starterRoot, ".agent-profiles");
 		for (const file of templateFiles(templates)) {
 			changes.push({
 				file: `.agent-profiles/${file}`,

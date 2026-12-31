@@ -121,7 +121,8 @@ and defects caught only by wider checks in the PR summary.
 - `src/presets.ts`, `src/preset-wizard.ts`: local preset inspection, import/export
   plans, and prompts reusing the existing selector and role wizard.
 - `bin/agent-profiles.ts`: public CLI, including the agent-facing `resolve` command.
-- `.agent-profiles/`: complete, minimal example shipped with the package. Only the
+- `.agent-profiles/` contains AP's own development roles and skills.
+- `starter/.agent-profiles/` contains the minimal starter for new projects. Only the
   files named in `package.json` `files` ship, and `init` copies them into new
   projects. Add a new template there by name; keep local locks, approvals, host
   settings and personal roles out of it (`test/package-files.test.js` checks this).

@@ -34,7 +34,7 @@ function fixture(t) {
 	fs.mkdirSync(root);
 	fs.mkdirSync(home);
 	fs.cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(root, ".agent-profiles"),
 		{ recursive: true },
 	);
@@ -356,7 +356,7 @@ test("external selection stores portable bindings, round-trips presets and retai
 	const target = path.join(f.base, "second-repo");
 	fs.mkdirSync(target);
 	fs.cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(target, ".agent-profiles"),
 		{ recursive: true },
 	);

@@ -34,7 +34,7 @@ below open until their evidence is reviewed.
    An isolated manifest/lockfile-only `npm ci --ignore-scripts` also passed;
    this checks dependency installation, not a clean full-checkout CI run.
 7. [x] Run the complete test suite and packed-package smoke; inspect the final
-   tarball inventory, especially bundled `.agent-profiles/`, docs, and presets.
+   tarball inventory, especially `starter/.agent-profiles/`, docs, and presets.
    The full run reported 2,081 passes, one skip, and one version-mismatch failure
    caused by editing the manifest during the run. With the version stable, all
    48 protocol/workflow tests passed. Packed-package smoke passed on Windows.
