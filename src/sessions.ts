@@ -183,12 +183,14 @@ export type SessionRecorder = {
 export function createSessionRecorder({
 	source,
 	agentProfiles,
+	redactClient = false,
 	now = () => new Date(),
 	warn = (message: string) =>
 		process.stderr.write(`Agent Profiles: ${message}\n`),
 }: {
 	source: SessionRecord["source"];
 	agentProfiles: string;
+	redactClient?: boolean;
 	now?: () => Date;
 	warn?: (message: string) => void;
 }): SessionRecorder {
@@ -225,7 +227,7 @@ export function createSessionRecorder({
 		id,
 		delivery(root, resolution, skill, receipt, client) {
 			try {
-				if (client) record.client = client;
+				if (!redactClient && client) record.client = client;
 				// Project only the invoked graph. A resolution may contain unrelated role skills.
 				record.resolutions.push({
 					at: now().toISOString(),
@@ -266,7 +268,7 @@ export function createSessionRecorder({
 		},
 		record(via, selected, resolution, client) {
 			try {
-				if (client) record.client = client;
+				if (!redactClient && client) record.client = client;
 				let stamp: string | null = null;
 				let stampError: string | undefined;
 				let configuration: SessionConfiguration = { mode: "committed" };

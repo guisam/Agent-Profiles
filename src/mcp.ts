@@ -75,6 +75,7 @@ export type McpOptions = {
 	cwd?: string;
 	/** #38 phase 7: write a machine-local session record of each resolution. */
 	recordSessions?: boolean;
+	redactClient?: boolean;
 	/**
 	 * #127 prototype, off by default: serve the bound session's packaged skills over
 	 * the MCP Skills extension. Needs a bound model or role.
@@ -471,7 +472,11 @@ export function createServer(options: McpOptions = {}): McpServer {
 	);
 	// Session records (#38 phase 7) go only to the machine-local sessions folder.
 	const recorder = options.recordSessions
-		? createSessionRecorder({ source: "mcp", agentProfiles: ownVersion })
+		? createSessionRecorder({
+				source: "mcp",
+				agentProfiles: ownVersion,
+				redactClient: options.redactClient === true,
+			})
 		: null;
 	// 2026-07-28 has no initialize: the client names itself in each request's _meta.
 	const client = (ctx?: ServerContext) => {

@@ -312,6 +312,7 @@ try {
 			reason: { type: "string" },
 			key: { type: "string" },
 			"record-sessions": { type: "boolean" },
+			"redact-client": { type: "boolean" },
 			"auto-route": { type: "boolean" },
 			"invoke-skill": { type: "string", multiple: true },
 			"skills-extension": { type: "boolean" },
@@ -688,13 +689,14 @@ Library (local unless you explicitly use github):
 MCP service (stdio; stdout carries the protocol):
   mcp [--root <directory>] [--store <directory>] [--host <id>] [--model <id>] [--family <id>]
       [--identity-source host|host-stated|user] [--role <id>]
-      [--record-sessions] [--skills-extension]
+      [--record-sessions [--redact-client]] [--skills-extension]
       Tools: resolve, explain, verify, diff, report (all read-only). With --model or --role,
       the server's instructions carry the resolved profile for that session. With
       --record-sessions, each resolution is recorded under ~/.agent-profiles/sessions/.
+      --redact-client omits the client name and version from new session records.
       --skills-extension (prototype, off by default; needs --model or --role) also serves
       the session's packaged skills over the MCP Skills extension (docs/mcp.md).
-  mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>] [--record-sessions]
+  mcp --root <directory> --host <id> --invoke-skill <id> ... [--model <id>] [--record-sessions [--redact-client]]
       Invocation only: resolve one allowed skill and its signed dependencies.
       --record-sessions logs prepared responses and recovery pages, not client receipt.
       Requires require_approval. Bind a model or use Codex turn metadata.
@@ -848,6 +850,7 @@ Examples:
 			"identity-source",
 			"role",
 			"record-sessions",
+			"redact-client",
 			"invoke-skill",
 			"skills-extension",
 		];
@@ -862,6 +865,8 @@ Examples:
 			throw new Error(
 				"--skills-extension needs a bound session: pass --model or --role",
 			);
+		if (values["redact-client"] && !values["record-sessions"])
+			throw new Error("--redact-client requires --record-sessions");
 		if ((values.role?.length ?? 0) > 1)
 			throw new Error("mcp accepts one --role");
 		for (const option of ["root", "store"] as const)
@@ -882,6 +887,7 @@ Examples:
 				| undefined,
 			role: values.role?.[0],
 			recordSessions: values["record-sessions"] === true,
+			redactClient: values["redact-client"] === true,
 			invokeSkills: values["invoke-skill"],
 			skillsExtension: values["skills-extension"] === true,
 		});
