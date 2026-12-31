@@ -75,7 +75,7 @@ function fixture(t) {
 	mkdirSync(root);
 	mkdirSync(home);
 	cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(root, ".agent-profiles"),
 		{ recursive: true },
 	);
@@ -626,6 +626,9 @@ test("roots: a tool argument overrides --root; missing roots are refused", async
 
 test("the mcp command validates its options", (t) => {
 	const f = fixture(t);
+	const redaction = run(f, "mcp", "--redact-client");
+	assert.equal(redaction.status, 1);
+	assert.match(redaction.stderr, /requires --record-sessions/);
 	const extra = run(f, "mcp", "extra");
 	assert.equal(extra.status, 1);
 	assert.match(extra.stderr, /accepts no positional arguments/);
@@ -801,7 +804,7 @@ test("Codex turn metadata routes each MCP call independently and stays out of th
 	f.env.AGENT_PROFILES_SESSIONS = sessions;
 	const client = await connect(
 		f,
-		["--host", "codex", "--record-sessions"],
+		["--host", "codex", "--record-sessions", "--redact-client"],
 		f.root,
 		{
 			era: "modern",
@@ -838,7 +841,11 @@ test("Codex turn metadata routes each MCP call independently and stays out of th
 		),
 		"utf8",
 	);
-	assert.doesNotMatch(record, /private-workspace|x-codex-turn-metadata/);
+	assert.equal(JSON.parse(record).client, null);
+	assert.doesNotMatch(
+		record,
+		/codex-mcp-client|private-workspace|x-codex-turn-metadata/,
+	);
 	assert.deepEqual(
 		JSON.parse(record).resolutions.map((r) => r.model),
 		["gpt-6.2-astra", "gpt-6.3-astra", null],
@@ -889,7 +896,10 @@ test("invocation exposes only approved skill bodies and denies selector override
 	skip: noKeygen,
 }, async (t) => {
 	const f = fixture(t);
-	const signed = signedFixture(t, { policy: { require_approval: true } });
+	const signed = signedFixture(t, {
+		skillSuffix: "recovery sample ".repeat(1100) + "END OF SAMPLE",
+		policy: { require_approval: true },
+	});
 	f.env.AGENT_PROFILES_TRUST = signed.trust;
 	const history = path.join(f.base, "delivery-history");
 	f.env.AGENT_PROFILES_SESSIONS = history;
@@ -940,16 +950,33 @@ test("invocation exposes only approved skill bodies and denies selector override
 	);
 	assert.match(receipt.packages[0].sha256, /^[a-f0-9]{64}$/);
 	assert.equal(verifyDelivery(receipt, received), "matched");
-	const token = `${receipt.source.sha256}:1`;
-	const page = await request({ retrieve: token });
-	assert.ok(textOf(page).endsWith(`Retrieval complete: ${token}`));
-	assert.equal(
-		verifyDelivery(page._meta["agent-profiles/delivery"], textOf(page)),
-		"matched",
-	);
+	// Simulate a client with a truncated preview and no access to MCP metadata.
+	const preview = received.split("\n", 1)[0];
+	let token = /^AP recovery token: ([a-f0-9]{64}:1)\./.exec(preview)?.[1];
+	assert.ok(token);
+	const parts = [];
+	for (let number = 1; number <= 2; number++) {
+		const page = await request({ retrieve: token });
+		assert.ok(!page.isError);
+		const wire = textOf(page);
+		const lines = wire.split("\n");
+		assert.equal(lines.shift(), `AP page ${token}`);
+		const trailer = lines.pop();
+		parts.push(lines.join("\n"));
+		if (number === 1) {
+			token = /^Next retrieve: ([a-f0-9]{64}:2)$/.exec(trailer)?.[1];
+			assert.ok(token);
+		} else assert.equal(trailer, `Retrieval complete: ${token}`);
+		assert.equal(
+			verifyDelivery(page._meta["agent-profiles/delivery"], wire),
+			"matched",
+		);
+	}
+	assert.equal(parts.join(""), received.slice(preview.length + 1));
+	assert.ok(parts.join("").endsWith("End of Agent Profiles skill: review"));
 	for (const retrieve of [
 		`${"0".repeat(64)}:1`,
-		`${receipt.source.sha256}:2`,
+		`${receipt.source.sha256}:3`,
 	]) {
 		const stale = await request({ retrieve });
 		assert.equal(stale.isError, true);
@@ -979,7 +1006,13 @@ test("invocation exposes only approved skill bodies and denies selector override
 	assert.ok(!existsSync(history));
 	const fixed = await connect(
 		f,
-		[...args, "--model", "fictional-small", "--record-sessions"],
+		[
+			...args,
+			"--model",
+			"fictional-small",
+			"--record-sessions",
+			"--redact-client",
+		],
 		f.root,
 		{ era: "modern" },
 	);
@@ -990,7 +1023,7 @@ test("invocation exposes only approved skill bodies and denies selector override
 	const first = initial._meta["agent-profiles/delivery"];
 	const recovery = await fixed.callTool({
 		name: "resolve",
-		arguments: { skills: ["review"], retrieve: first.source.sha256 + ":1" },
+		arguments: { skills: ["review"], retrieve: `${first.source.sha256}:2` },
 	});
 	const last = recovery._meta["agent-profiles/delivery"];
 	rmSync(signed.trust);
@@ -1001,6 +1034,8 @@ test("invocation exposes only approved skill bodies and denies selector override
 		listed.stdout,
 		/# 1\.0\.0|AP recovery token|Use these skill bodies|1\.1\.0|x-codex-turn-metadata/,
 	);
+	assert.equal(JSON.parse(listed.stdout).sessions[0].client, null);
+	assert.doesNotMatch(listed.stdout, /agent-profiles-test/);
 	const events = JSON.parse(listed.stdout).sessions[0].resolutions;
 	assert.equal(events.length, 2);
 	assert.deepEqual(
@@ -1010,7 +1045,7 @@ test("invocation exposes only approved skill bodies and denies selector override
 	assert.notEqual(first.eventId, last.eventId);
 	assert.deepEqual(
 		events.map((e) => e.delivery.page),
-		[null, 1],
+		[null, 2],
 	);
 	assert.equal(events[1].delivery.finalPage, true);
 	for (const [i, e] of events.entries()) {
@@ -1024,7 +1059,7 @@ test("invocation exposes only approved skill bodies and denies selector override
 		);
 	}
 	const report = run(f, "sessions", "--root", signed.root);
-	assert.match(report.stdout, /recovery page 1 .*client receipt unknown/);
+	assert.match(report.stdout, /recovery page 2 .*client receipt unknown/);
 	assert.doesNotMatch(report.stdout, /undefined/);
 });
 

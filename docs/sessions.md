@@ -14,6 +14,15 @@ Records are **opt-in** and **machine-local**. They live under
 `~/.agent-profiles/sessions/`, or the folder named by `AGENT_PROFILES_SESSIONS`.
 Nothing is written to the project or the store.
 
+## Omit the client name and version
+
+Start the server with `agent-profiles mcp --record-sessions --redact-client`
+or add both flags to your existing MCP arguments. Restart the server. New
+management and invocation records keep `client` null. Routing still uses the
+client identity. The flag requires recording and has no effect on older files.
+Paths, model names, package metadata and fingerprints can still identify a
+project. Inspect the JSON before sharing it.
+
 ## Invocation history
 
 For `mcp --invoke-skill`, [enable delivery history](mcp.md#review-delivery-history-0900-unreleased)

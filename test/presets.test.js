@@ -92,7 +92,7 @@ function fixture(t) {
 	const source = path.join(directory, "preset");
 	fs.mkdirSync(root);
 	fs.cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(root, ".agent-profiles"),
 		{ recursive: true },
 	);

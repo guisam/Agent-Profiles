@@ -26,7 +26,7 @@ function repository(t) {
 		rmSync(root, { recursive: true, force: true });
 	});
 	cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(root, ".agent-profiles"),
 		{ recursive: true },
 	);
@@ -662,4 +662,52 @@ test("metadata handles CRLF, BOM, UTF-8, folded descriptions, and chunk boundari
 		() => resolveInstructions({ root: repo.root }),
 		/expected YAML frontmatter/,
 	);
+});
+
+test("AP maintenance roles load only their own checklist and keep TDD opt-in", () => {
+	for (const host of ["codex", "claude", "gemini"]) {
+		const options = { root: project, host, model: "unlisted" };
+		assert.equal(resolveInstructions(options).role, "implementer");
+		for (const [role, required, available] of [
+			["product-manager", ["ap-working-backwards"], ["idea-refine"]],
+			[
+				"software-engineer",
+				[],
+				[
+					"testing",
+					"incremental-implementation",
+					"debugging-and-error-recovery",
+					"test-driven-development",
+				],
+			],
+			[
+				"test-engineer",
+				["ap-test-value"],
+				["testing", "test-driven-development"],
+			],
+			["code-reviewer", ["code-review-and-quality"], ["testing"]],
+		]) {
+			const base = resolveInstructions({ ...options, role });
+			assert.deepEqual(
+				base.loaded.map((item) => item.id),
+				["constrained", role, ...required],
+			);
+			assert.deepEqual(
+				base.available.map((item) => item.id),
+				available,
+			);
+			const request = () =>
+				resolveInstructions({
+					...options,
+					role,
+					skills: ["test-driven-development"],
+				});
+			if (available.includes("test-driven-development")) {
+				assert.deepEqual(
+					request().loaded.map((item) => item.id),
+					["constrained", role, ...required, "test-driven-development"],
+				);
+			} else assert.throws(request, /not required or available/);
+		}
+	}
 });

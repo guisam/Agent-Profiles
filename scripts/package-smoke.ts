@@ -200,8 +200,8 @@ try {
 		"docs/setup.md",
 		"src/external-skills.js",
 		"docs/hosts/external-skill-sources.md",
-		".agent-profiles/agents.yaml",
-		".agent-profiles/BOOTSTRAP.md",
+		"starter/.agent-profiles/agents.yaml",
+		"starter/.agent-profiles/BOOTSTRAP.md",
 		"docs/configure.md",
 		"src/presets.js",
 		"src/preset-wizard.js",
@@ -236,7 +236,7 @@ try {
 		assert.ok(files.has(file), `Missing package file: ${file}`);
 	for (const file of files) {
 		assert.ok(
-			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|examples\/skill-verification\/|examples\/maintainer-policies\/minimalist\.yaml$|\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
+			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|examples\/skill-verification\/|examples\/maintainer-policies\/minimalist\.yaml$|starter\/\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
 				file,
 			),
 			`Unexpected package file: ${file}`,

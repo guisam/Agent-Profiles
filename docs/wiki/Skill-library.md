@@ -782,7 +782,10 @@ server process. Identical source hashes can recur across tasks, so avoid
 grouping calls into a single attempt by hash alone.
 
 Records stay under `~/.agent-profiles/sessions/` or `AGENT_PROFILES_SESSIONS`.
-They include project paths and client identifiers. Review before sharing.
+For new records, add `--redact-client` alongside `--record-sessions` and restart
+the MCP server to omit the reported client name and version. The flag leaves
+routing intact and stores `client: null`. Earlier records remain unchanged.
+Review project paths, host, model, role and package identifiers before sharing.
 Invocation entries omit prompts, bodies, recovery tokens, unrelated skills
 and refused calls. Remove the flag and restart to stop recording. Existing
 files remain until you delete them.

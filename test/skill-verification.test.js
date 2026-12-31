@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
 	cpSync,
+	linkSync,
+	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -17,7 +19,7 @@ import {
 	implementationReview,
 } from "../src/implementation-review.ts";
 import { verifyImplementation } from "../src/implementation-verification.ts";
-import { verifySpecification } from "../src/skill-verification.ts";
+import { localFile, verifySpecification } from "../src/skill-verification.ts";
 
 function setup(t) {
 	const root = mkdtempSync(join(tmpdir(), "ap-verify-"));
@@ -258,6 +260,17 @@ test("maintainer policy distinguishes advisory findings from required fixes and 
 	assert.equal(check("--policy", join(root, "missing.yaml")).status, 1);
 	writeFileSync(policy, "version: 1\nrules: {run: arbitrary}\n");
 	assert.equal(check().status, 1);
+});
+
+test("verification preserves full file IDs and refuses hard links", (t) => {
+	const { root } = setup(t);
+	const file = join(root, "check.js");
+	const expected = lstatSync(file, { bigint: true });
+	const { stat } = localFile(root, "check.js");
+	assert.equal(stat.ino, expected.ino);
+	assert.equal(stat.dev, expected.dev);
+	linkSync(file, join(root, "alias.js"));
+	assert.throws(() => localFile(root, "alias.js"), /linked files/);
 });
 
 test("original skill review surfaces untrusted scope beyond mapped IDs without approving it", (t) => {

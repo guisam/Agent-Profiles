@@ -37,7 +37,7 @@ function fixture(t) {
 	);
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	fs.cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(root, ".agent-profiles"),
 		{ recursive: true },
 	);

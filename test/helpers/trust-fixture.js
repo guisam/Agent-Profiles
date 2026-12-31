@@ -43,7 +43,7 @@ export function keygen(file, comment) {
 
 export function fixture(
 	t,
-	{ policy = {}, effects = [], signingKey = true } = {},
+	{ policy = {}, effects = [], signingKey = true, skillSuffix = "" } = {},
 ) {
 	const dir = fs.realpathSync(
 		fs.mkdtempSync(path.join(os.tmpdir(), "agent-profiles-approve-")),
@@ -64,7 +64,7 @@ export function fixture(
 		);
 		put(
 			path.join(source, "SKILL.md"),
-			`---\ndescription: x\n---\n# ${version}\n`,
+			`---\ndescription: x\n---\n# ${version}\n${skillSuffix}`,
 		);
 		publishPackage({ storeRoot: store, sourceDirectory: source });
 	}
