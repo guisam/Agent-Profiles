@@ -26,7 +26,7 @@ function repository(t) {
 		rmSync(root, { recursive: true, force: true });
 	});
 	cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(root, ".agent-profiles"),
 		{ recursive: true },
 	);

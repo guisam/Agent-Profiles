@@ -75,7 +75,7 @@ function fixture(t) {
 	mkdirSync(root);
 	mkdirSync(home);
 	cpSync(
-		path.join(project, ".agent-profiles"),
+		path.join(project, "starter/.agent-profiles"),
 		path.join(root, ".agent-profiles"),
 		{ recursive: true },
 	);
