@@ -228,6 +228,36 @@ test("resolve --record-session and the sessions command", (t) => {
 	assert.equal(result.sessions[0].source, "cli");
 	assert.equal(result.sessions[0].resolutions[0].via, "cli");
 	assert.match(run("sessions").stdout, /fictional-small/);
+	// A mixed-project legacy record and malformed file must not leak into the summary.
+	const day = path.join(f.sessions, "2025-01-01");
+	fs.mkdirSync(day, { recursive: true });
+	fs.writeFileSync(
+		path.join(day, "private.json"),
+		JSON.stringify({
+			schema: 1,
+			startedAt: "2025-01-01",
+			client: { name: "private" },
+			resolutions: [
+				{ root: result.root, via: "resolve", stampError: "private" },
+				{
+					root: result.root,
+					via: "invoke",
+					delivery: { page: 1, source: { sha256: "private" } },
+				},
+				{ root: "other", via: "invoke", delivery: { page: null } },
+			],
+		}),
+	);
+	fs.writeFileSync(path.join(day, "private-broken.json"), "{");
+	const shared = run("sessions", "--share");
+	assert.equal(shared.status, 0, shared.stderr);
+	assert.deepEqual(JSON.parse(shared.stdout), {
+		sessions: 2,
+		resolutions: 2,
+		unavailableStamps: 1,
+		initialResponses: 0,
+		recoveryPages: 1,
+	});
 	const bad = run("stamp", "--model", TUPLE.model, "--record-session");
 	assert.notEqual(bad.status, 0);
 	assert.match(bad.stderr, /--record-session is only supported by resolve/);
@@ -271,7 +301,36 @@ test("records keep withheld skills; a write failure never fails the resolution",
 	]);
 	// A stamp that can't be computed is recorded as unavailable, not thrown.
 	assert.equal(listed.sessions[0].resolutions[0].stamp, null);
-	assert.ok(listed.sessions[0].resolutions[0].stampError);
+	assert.equal(
+		listed.sessions[0].resolutions[0].stampError,
+		"stamp-unavailable",
+	);
+	const privateModel = {
+		...resolution,
+		model: "private text bob@example.test",
+	};
+	recorder.record("explain", { root: dir }, privateModel);
+	recorder.delivery(dir, privateModel, "test", {
+		eventId: "id",
+		source: { bytes: 1, sha256: "hash" },
+		bytes: 1,
+		sha256: "hash",
+		packages: [],
+	});
+	const raw = fs.readFileSync(
+		path.join(
+			listed.directory,
+			listed.sessions[0].startedAt.slice(0, 10),
+			`${recorder.id}.json`,
+		),
+		"utf8",
+	);
+	assert.ok(!raw.includes(privateModel.model));
+	const entries = JSON.parse(raw).resolutions;
+	assert.deepEqual(
+		entries.map((entry) => entry.model),
+		["m", null, null],
+	);
 
 	// An unwritable sessions folder: one warning, no throw.
 	fs.writeFileSync(path.join(dir, "blocked"), "");

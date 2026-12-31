@@ -20,6 +20,13 @@ import { readAdapter, referenceDigest } from "./adapter.ts";
 import { errorMessage } from "./files.ts";
 import { previewStamp } from "./stamps.ts";
 
+// Match the host model ID format without changing selection or rejecting a call.
+function recordedModel(model: string | null) {
+	return model && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(model)
+		? model
+		: null;
+}
+
 export const sessionsDirectory = () =>
 	process.env.AGENT_PROFILES_SESSIONS ||
 	path.join(os.homedir(), ".agent-profiles", "sessions");
@@ -234,7 +241,7 @@ export function createSessionRecorder({
 					via: "invoke",
 					root,
 					host: resolution.host,
-					model: resolution.model,
+					model: recordedModel(resolution.model),
 					role: resolution.role,
 					profile: resolution.profile,
 					stamp: null,
@@ -290,8 +297,9 @@ export function createSessionRecorder({
 							digest: composed.configuration.digest,
 							adapter: { ...composed.adapter },
 						};
-				} catch (error) {
-					stampError = errorMessage(error);
+				} catch {
+					// Parser messages may quote private configuration lines.
+					stampError = "stamp-unavailable";
 				}
 				// Without a stamp, the resolution still says whether an adapter composed.
 				if (stamp === null && resolution.adapter) {
@@ -311,7 +319,7 @@ export function createSessionRecorder({
 					via,
 					root: selected.root,
 					host: resolution.host,
-					model: resolution.model,
+					model: recordedModel(resolution.model),
 					role: resolution.role,
 					profile: resolution.profile,
 					stamp,
@@ -378,6 +386,35 @@ export function listSessions({
 		total: records.length,
 		problems,
 	};
+}
+
+// Only emit our own counters. Legacy records and parse errors can contain arbitrary text.
+export function sessionSummary({
+	sessions,
+	root,
+}: ReturnType<typeof listSessions>) {
+	const counts = {
+		sessions: sessions.length,
+		resolutions: 0,
+		unavailableStamps: 0,
+		initialResponses: 0,
+		recoveryPages: 0,
+	};
+	for (const session of sessions) {
+		for (const entry of session.resolutions) {
+			// A single MCP process can serve several projects.
+			if (!entry || (root !== null && entry.root !== root)) continue;
+			if (entry.via === "invoke") {
+				if (entry.delivery?.page === null) counts.initialResponses++;
+				else if (typeof entry.delivery?.page === "number")
+					counts.recoveryPages++;
+			} else {
+				counts.resolutions++;
+				if (entry.stampError) counts.unavailableStamps++;
+			}
+		}
+	}
+	return counts;
 }
 
 export function formatSessions(result: ReturnType<typeof listSessions>) {

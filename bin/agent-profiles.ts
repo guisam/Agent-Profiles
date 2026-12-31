@@ -311,6 +311,7 @@ try {
 			sharing: { type: "string" },
 			reason: { type: "string" },
 			key: { type: "string" },
+			share: { type: "boolean" },
 			"record-sessions": { type: "boolean" },
 			"redact-client": { type: "boolean" },
 			"auto-route": { type: "boolean" },
@@ -464,6 +465,8 @@ try {
 		throw new Error(
 			"--baseline requires a directory and the drift command or library compare with --review-root",
 		);
+	if (values.share && command !== "sessions")
+		throw new Error("--share is only supported by sessions");
 	await loadCommandModules(command);
 	// #85: while an adapter is configured, commands that don't compose it refuse
 	// rather than read or write only the committed layer.
@@ -703,7 +706,8 @@ MCP service (stdio; stdout carries the protocol):
       --host auto uses Codex turn metadata or a matching Claude invocation hook.
 
 Session records (machine-local; see docs/sessions.md):
-  sessions [--root <directory>] [--all] [--limit <n>] [--json]
+  sessions [--root <directory>] [--all] [--limit <n>] [--json] [--share]
+      --share prints only aggregate JSON counts for sharing.
       Which stamp, model, role, host and package versions each recorded session ran.
       resolve --record-session records a CLI resolution the same way.
 
@@ -962,21 +966,27 @@ Examples:
 		// #38 phase 7: machine-local session records (read-only).
 		if (positionals.length !== 1)
 			throw new Error(
-				"Usage: agent-profiles sessions [--root <directory>] [--all] [--limit <n>] [--json]",
+				"Usage: agent-profiles sessions [--root <directory>] [--all] [--limit <n>] [--json] [--share]",
 			);
 		for (const option of seen)
-			if (!["root", "json", "limit", "all"].includes(option))
+			if (!["root", "json", "limit", "all", "share"].includes(option))
 				throw new Error(`--${option} is not supported by sessions`);
 		const limit = values.limit === undefined ? 20 : Number(values.limit);
 		if (!Number.isInteger(limit) || limit < 1)
 			throw new Error("--limit expects a positive whole number");
-		const { formatSessions, listSessions } = await import("../src/sessions.ts");
+		const { formatSessions, listSessions, sessionSummary } = await import(
+			"../src/sessions.ts"
+		);
 		const result = listSessions({
 			root: values.all ? undefined : realpathSync(values.root ?? findRoot()),
 			limit,
 		});
 		console.log(
-			values.json ? JSON.stringify(result, null, 2) : formatSessions(result),
+			values.share
+				? JSON.stringify(sessionSummary(result), null, 2)
+				: values.json
+					? JSON.stringify(result, null, 2)
+					: formatSessions(result),
 		);
 	} else if (contributing) {
 		if (
