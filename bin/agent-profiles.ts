@@ -300,6 +300,7 @@ try {
 			query: { type: "string" },
 			path: { type: "string" },
 			"source-revision": { type: "string" },
+			"include-claims": { type: "boolean" },
 			offline: { type: "boolean", default: false },
 			"frozen-lockfile": { type: "boolean", default: false },
 			adapter: { type: "string" },
@@ -466,6 +467,17 @@ try {
 	)
 		throw new Error(
 			"--baseline requires a directory and drift, library evaluation-summary or library compare with --review-root",
+		);
+	if (
+		values["include-claims"] &&
+		!(
+			command === "library" &&
+			positionals[1] === "evaluation-summary" &&
+			values.baseline
+		)
+	)
+		throw new Error(
+			"--include-claims requires library evaluation-summary with --baseline",
 		);
 	if (values.share && command !== "sessions")
 		throw new Error("--share is only supported by sessions");
@@ -667,7 +679,7 @@ Library (local unless you explicitly use github):
               Preview first local packages for a skill and referenced helpers at a pinned GitHub directory
   library compare <skill-id> --host <id> --model <id> [--role <id>] [--root <project>] [--review-root <library> [--baseline <reviewed>] [--feedback <file> --evidence <file>]] [--store <directory>] [--json]
                                                Compare the default and configured skill pins without activating
-  library evaluation-summary <directory> <skill> --model <executor> [--baseline <directory>]  Print a shareable JSON summary
+  library evaluation-summary <directory> <skill> --model <executor> [--baseline <directory> [--include-claims]]  Print a shareable JSON summary
   library preview <directory> [--query <text>] [--source-revision <label>] [--json]
                                                Discover local skills and review compatibility before import
   library list [--type skill|instruction]     Every package and its versions, newest first
@@ -1429,7 +1441,7 @@ Examples:
 			},
 			"evaluation-summary": {
 				count: 4,
-				options: ["model", "json", "baseline"],
+				options: ["model", "json", "baseline", "include-claims"],
 			},
 			preview: { count: 3, options: ["json", "query", "source-revision"] },
 			list: { count: 2, options: ["store", "json", "type"] },
@@ -1451,7 +1463,7 @@ Examples:
 		const shape = Object.hasOwn(shapes, action) ? shapes[action] : undefined;
 		if (!shape || positionals.length !== shape.count)
 			throw new Error(
-				"Usage: agent-profiles library list [--type skill|instruction] | compare <skill-id> --host <id> --model <id> | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | prepare <directory> <skill> <github-tree-url> [--starter <fresh-project>] [--apply --expect <digest>] | evaluation-summary <directory> <skill> --model <executor> [--baseline <directory>] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>] | publish <directory> [--store <directory>] [--json]",
+				"Usage: agent-profiles library list [--type skill|instruction] | compare <skill-id> --host <id> --model <id> | github <owner/repo[#cursor:name|#claude:name][@commit]> [--query <text> | --path <skill-directory>] | prepare <directory> <skill> <github-tree-url> [--starter <fresh-project>] [--apply --expect <digest>] | evaluation-summary <directory> <skill> --model <executor> [--baseline <directory> [--include-claims]] | preview <directory> [--query <text>] [--source-revision <label>] | search <text> | info <@namespace/name>[@<version>] [--root <directory>] | read <@namespace/name>@<version> <path> | lint <@namespace/name>@<version> | approve <@namespace/name>@<version> [--key <file>] [--principal <id>] [--root <directory>] | evidence <@namespace/name>[@<version>] [--model <id>] [--role <id>] [--host <id>] [--root <directory>] | import <@namespace/name>@<installed> <new-version> [--apply --expect <digest>] | publish <directory> [--store <directory>] [--json]",
 			);
 		for (const option of seen)
 			if (!shape.options.includes(option))
@@ -1538,6 +1550,7 @@ Examples:
 						name,
 						values.model,
 						values.baseline,
+						values["include-claims"],
 					),
 					null,
 					2,

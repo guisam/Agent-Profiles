@@ -14,6 +14,58 @@ const pairedScope = {
 	baseline: "declared without skill",
 } as const;
 
+const claimScope = {
+	...pairedScope,
+	format: "ap-evaluation-summary-v3",
+} as const;
+
+function aggregate(
+	review: {
+		status: string;
+		assessed: number;
+		affected?: number;
+		contradicted?: number;
+		insufficientEvidence?: number;
+	},
+	side: string,
+) {
+	const { assessed, affected, contradicted, insufficientEvidence } = review;
+	if (
+		review.status !== "complete" ||
+		affected === undefined ||
+		contradicted === undefined ||
+		insufficientEvidence === undefined
+	)
+		throw new Error(
+			`Complete claim review required for ${side}. Review every case or omit --include-claims.`,
+		);
+	return { assessed, affected, contradicted, insufficientEvidence };
+}
+function validAggregate(value: unknown, cases: number) {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+	const row = value as Record<string, unknown>;
+	const keys = ["assessed", "affected", "contradicted", "insufficientEvidence"];
+	if (
+		Object.keys(row).length !== keys.length ||
+		!keys.every(
+			(k) =>
+				Object.hasOwn(row, k) &&
+				Number.isSafeInteger(row[k]) &&
+				Number(row[k]) >= 0,
+		)
+	)
+		return false;
+	const { assessed, affected, contradicted, insufficientEvidence } =
+		row as ReturnType<typeof aggregate>;
+	const flags = contradicted + insufficientEvidence;
+	return (
+		assessed === cases &&
+		affected <= cases &&
+		affected <= flags &&
+		(affected === 0) === (flags === 0) &&
+		flags <= affected * 65536
+	);
+}
 function publicModel(model: unknown): model is string {
 	return (
 		typeof model === "string" &&
@@ -35,6 +87,7 @@ export function evaluationSummary(
 	name: string,
 	model?: string,
 	baseline?: string,
+	includeClaims = false,
 ) {
 	if (!publicModel(model))
 		throw new Error("Choose an explicit public executor ID with --model");
@@ -76,6 +129,8 @@ export function evaluationSummary(
 		passedExpectations,
 		totalExpectations,
 	};
+	if (includeClaims && baseline === undefined)
+		throw new Error("--include-claims requires --baseline");
 	if (baseline === undefined) return { ...scope, ...counts };
 	const dir = path.resolve(baseline);
 	const stat = lstatSync(dir);
@@ -115,6 +170,14 @@ export function evaluationSummary(
 			);
 		baselinePassedExpectations += grade.passed;
 	}
+	if (includeClaims)
+		return {
+			...claimScope,
+			...counts,
+			baselinePassedExpectations,
+			claimReview: aggregate(results.claimReview, "the skill"),
+			baselineClaimReview: aggregate(other.results.claimReview, "the baseline"),
+		};
 	return { ...pairedScope, ...counts, baselinePassedExpectations };
 }
 
@@ -122,7 +185,8 @@ type Summary = ReturnType<typeof evaluationSummary>;
 function valid(v: unknown, name: string): v is Summary {
 	if (!v || typeof v !== "object" || Array.isArray(v)) return false;
 	const row = v as Record<string, unknown>;
-	const paired = row.format === pairedScope.format;
+	const claims = row.format === claimScope.format;
+	const paired = claims || row.format === pairedScope.format;
 	const counts = [
 		"behavioralCases",
 		"gradedCases",
@@ -137,6 +201,7 @@ function valid(v: unknown, name: string): v is Summary {
 		"skillSha256",
 		"suiteSha256",
 		...counts,
+		...(claims ? ["claimReview", "baselineClaimReview"] : []),
 	];
 	if (
 		Object.keys(row).length !== fields.length ||
@@ -144,7 +209,7 @@ function valid(v: unknown, name: string): v is Summary {
 	)
 		return false;
 	if (
-		!Object.entries(paired ? pairedScope : scope).every(
+		!Object.entries(claims ? claimScope : paired ? pairedScope : scope).every(
 			([k, value]) => row[k] === value,
 		) ||
 		row.skill !== name ||
@@ -167,6 +232,9 @@ function valid(v: unknown, name: string): v is Summary {
 		totalExpectations,
 	} = row as Summary;
 	return (
+		(!claims ||
+			(validAggregate(row.claimReview, gradedCases) &&
+				validAggregate(row.baselineClaimReview, gradedCases))) &&
 		gradedCases > 0 &&
 		gradedCases <= behavioralCases &&
 		gradedCases <= 256 &&

@@ -348,7 +348,7 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 	const cases = "evals/cases/interview.json";
 	for (const prefix of ["", "control/"])
 		put(prefix + cases, JSON.stringify(suite));
-	function grade(prefix, id, passed, model = "demo") {
+	function grade(prefix, id, passed, model = "demo", claim_review) {
 		put(
 			`${prefix}evals/results/interview.eval-${id}.grading.json`,
 			JSON.stringify({
@@ -362,13 +362,14 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 					pass_rate: +passed,
 				},
 				run: { executor_model: model },
+				claim_review,
 			}),
 		);
 	}
 	const cli = fileURLToPath(
 		new URL("../bin/agent-profiles.ts", import.meta.url),
 	);
-	const compare = (dir = "control") =>
+	const compare = (dir = "control", ...flags) =>
 		execFileSync(
 			process.execPath,
 			[
@@ -381,6 +382,7 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 				"demo",
 				"--baseline",
 				dir,
+				...flags,
 			],
 			{ cwd: root, encoding: "utf8", stdio: "pipe" },
 		);
@@ -412,6 +414,66 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 	grade("control/", 2, false);
 	put(dest, compare());
 	assert.match(formatPreview(previewSkills(root)), /\+50 percentage points/);
+	const share = () => compare("control", "--include-claims");
+	const clean = { complete: true, findings: [] };
+	const flagged = {
+		complete: true,
+		findings: [
+			{
+				claim: "secret assertion",
+				reason: "hidden rationale",
+				category: "contradicted",
+			},
+			{
+				claim: "another private assertion",
+				reason: "private notes",
+				category: "insufficient-evidence",
+			},
+		],
+	};
+	grade("", 1, true, "demo", flagged);
+	grade("", 2, false, "demo", clean);
+	grade("control/", 1, false, "demo", clean);
+	assert.throws(share, /complete claim review/i);
+	grade("control/", 2, false, "demo", clean);
+	assert.equal(JSON.parse(compare()).format, "ap-evaluation-summary-v2");
+	const shared = share();
+	assert.doesNotMatch(
+		shared,
+		/secret|hidden|private|sensitive|rubric|findings/,
+	);
+	const paired = JSON.parse(shared);
+	assert.deepEqual(paired.claimReview, {
+		assessed: 2,
+		affected: 1,
+		contradicted: 1,
+		insufficientEvidence: 1,
+	});
+	assert.equal(paired.baselineClaimReview.affected, 0);
+	put(dest, shared);
+	assert.match(
+		formatPreview(previewSkills(root)),
+		/1 of 2 affected.*0 of 2 affected/,
+	);
+	for (const bad of [
+		{ assessed: 1 },
+		{ affected: 0 },
+		{ affected: 3 },
+		{ notes: "private" },
+		{ contradicted: -1 },
+	]) {
+		put(
+			dest,
+			JSON.stringify({
+				...paired,
+				claimReview: { ...paired.claimReview, ...bad },
+			}),
+		);
+		assert.equal(
+			previewSkills(root).skills[0].publishedSummary.status,
+			"invalid",
+		);
+	}
 	put(`control/${cases}`, JSON.stringify({ ...suite, extra: true }));
 	assert.throws(() => compare(), /identical/);
 });

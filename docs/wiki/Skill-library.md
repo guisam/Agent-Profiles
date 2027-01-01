@@ -397,7 +397,19 @@ zero affected cases across the suite when coverage is complete.
 
 The summary can span several executors. Inspect per-case models before
 comparing runs. AP reports reviewer judgments and does not decide truth.
-The portable export omits both the annotations and these counts.
+By default, portable exports omit both the annotations and these counts.
+
+### Share claim counts in a baseline comparison
+
+To share the totals, review every case in both runs for the same executor and use a matched no-skill baseline.
+
+```sh
+agent-profiles library evaluation-summary ./with-skill code-review-and-quality --model qwen4-35b-a3b-compact --baseline ./without-skill --include-claims
+```
+
+The version 3 report adds only aggregate review counts for each side. Claim text, notes and evidence stay private. If either review is incomplete, finish it or omit `--include-claims` to export a version 2 comparison. “Claim counts not shared” leaves the result unknown. Zero affected cases means the reviewer assessed every case and flagged none.
+
+In library preview, **affected** counts cases with at least one flag. **Contradicted** and **insufficient evidence** count individual claims, so one case can contribute several flags. Read these alongside the expectation score. The review reflects a person's judgment on the sampled outputs, and AP cannot independently verify a shared report.
 
 ## Load a model-specific skill dependency
 
