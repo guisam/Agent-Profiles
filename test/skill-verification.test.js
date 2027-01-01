@@ -438,3 +438,58 @@ test("context adds sourced claims to untrusted review material without clearing 
 	assert.notEqual(invalid.status, 0);
 	assert.doesNotMatch(invalid.stderr, /sensitive missing source/);
 });
+
+test("domain review links local Markdown to requirements without disclosing text or accepting a new baseline", (t) => {
+	const { root } = setup(t);
+	cpSync("examples/skill-verification", root, { recursive: true });
+	const map = join(root, "domain.json");
+	const doc = join(root, "guide.md");
+	const link = { id: "TDD-001", path: "guide.md" };
+	const save = (rows) => writeFileSync(map, JSON.stringify(rows));
+	const run = () =>
+		spawnSync(
+			process.execPath,
+			[
+				"bin/agent-profiles.ts",
+				"maintain",
+				"review",
+				"--root",
+				root,
+				"--implementation",
+				"clients/codex",
+				"--domain",
+				"domain.json",
+				"--json",
+			],
+			{ encoding: "utf8" },
+		);
+	function review() {
+		const result = run();
+		assert.equal(result.status, 0, result.stderr);
+		assert.doesNotMatch(result.stdout, /PRIVATE GUIDE/);
+		const packet = JSON.parse(result.stdout);
+		assert.equal(packet.status, "pending semantic review");
+		return packet.untrusted.domain;
+	}
+	writeFileSync(doc, "PRIVATE GUIDE");
+	save([link]);
+	const [first] = review();
+	assert.equal(first.status, "unreviewed");
+	assert.match(first.currentSha256, /^[a-f0-9]{64}$/);
+	const pinned = { ...link, sha256: first.currentSha256 };
+	save([pinned, { id: "TDD-002", path: "missing.md" }]);
+	assert.deepEqual(
+		review().map((d) => d.status),
+		["unchanged", "unavailable"],
+	);
+	writeFileSync(doc, "PRIVATE GUIDE revised");
+	const [changed] = review();
+	assert.equal(changed.status, "changed");
+	assert.equal(changed.id, "TDD-001");
+	assert.equal(changed.sha256, pinned.sha256);
+	assert.deepEqual(JSON.parse(readFileSync(map, "utf8"))[0], pinned);
+	save([{ ...link, path: "../outside.md" }]);
+	assert.match(run().stderr, /domain links/);
+	save([{ ...link, id: "UNKNOWN-001" }]);
+	assert.match(run().stderr, /Unknown domain requirement/);
+});

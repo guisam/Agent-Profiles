@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.103.0 development preview — Domain references in review
+
+After release, install `@guisam/agent-profiles@0.103.0` on Node 24. No migration is required. Optionally [link requirements to project documents](Maintain-init#check-domain-references) with `maintain review --domain domain.json`. Older versions should omit this option.
+
 ## 0.102.0 development preview — Guided ratings and portable comparisons
 
 After release, install `@guisam/agent-profiles@0.102.0` or later on Node 24. No YAML migration is needed. Use [the guide](Skill-library#define-outcomes-for-your-skill) for fingerprints and [share paired counts](Skill-library#share-maintainer-outcome-comparisons) with `--include-maintainer-outcomes`. Earlier formats stay available.

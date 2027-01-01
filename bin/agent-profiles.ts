@@ -284,6 +284,7 @@ try {
 			implementation: { type: "string" },
 			policy: { type: "string" },
 			decision: { type: "string", multiple: true },
+			domain: { type: "string" },
 			context: { type: "string" },
 			history: { type: "string" },
 			"git-history": { type: "boolean" },
@@ -390,13 +391,17 @@ try {
 			"--policy requires maintain verify or review with --implementation and a policy file, or drift triage with a policy file",
 		);
 	if (
-		(values.context !== undefined || values.decision !== undefined) &&
+		(values.domain !== undefined ||
+			values.context !== undefined ||
+			values.decision !== undefined) &&
 		(command !== "maintain" || positionals[1] !== "review")
 	)
 		throw new Error(
 			values.decision
 				? "--decision requires maintain review"
-				: "--context requires maintain review",
+				: values.domain !== undefined
+					? "--domain requires maintain review"
+					: "--context requires maintain review",
 		);
 	if (
 		(values.history !== undefined || values.original !== undefined) &&
@@ -620,7 +625,7 @@ Commands:
   maintain contribute <observation.json|-> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]  Plan a local contribution
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
   maintain decision <decision.json|-> [--root <directory>] [--apply] [--json]  Record a maintainer decision
-  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
+  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--domain <map.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file> | --trusted-base <directory>]] [--root <directory>] [--json]  Check mappings without running tests. Use --trusted-base for submission findings against a separate maintainer checkout
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]  Prepare a read-only specification interview
@@ -1114,6 +1119,7 @@ Examples:
 						"implementation",
 						"history",
 						"context",
+						"domain",
 						"decision",
 						"original",
 						"policy",
@@ -1121,7 +1127,7 @@ Examples:
 			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--domain <map.json>] [--decision <file.md> ...] [--root <directory>] [--json]",
 			);
 		const { implementationReview, formatImplementationReview } = await import(
 			"../src/implementation-review.ts"
@@ -1135,6 +1141,7 @@ Examples:
 			values.policy,
 			values.context,
 			values.decision,
+			values.domain,
 		);
 		console.log(
 			values.json

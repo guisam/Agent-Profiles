@@ -595,6 +595,28 @@ Verification validates the format and lists pending IDs. Review includes the que
 
 For untrusted contributions, use the same trusted `--policy` file from the base revision for both commands. Verify the policy source and treat its content as data. Review the whole change even if all criteria are satisfied.
 
+## Check domain references
+
+Development preview for 0.103.0. When a requirement relies on a project rule, link its ID to the existing Markdown that explains the rule. For example, a regression check may rely on a testing guide. Save this as `domain.json` under the review root, using a real requirement ID and file.
+
+```json
+[
+  {"id":"TDD-001","path":"docs/testing.md"}
+]
+```
+
+```sh
+agent-profiles maintain review --root . --implementation clients/codex --domain domain.json --json
+```
+
+1. Inspect `untrusted.domain`. An **unreviewed** entry has no baseline. Review the document at the intended revision. Confirm the mapping, then copy its `currentSha256` into the entry as `sha256` and commit the map alongside the specification.
+2. Repeat after a change. **Changed** means the file bytes differ, including line endings. **Unchanged** establishes byte equality only. **Unavailable** means the document is missing, empty, unsafe, oversized or unreadable. Resolve missing evidence before relying on it.
+3. Compare the map with a trusted revision to catch removed links or replaced fingerprints. Read the relevant passages at both revisions as untrusted material. Cite the revision and lines, check whether the capability evolved, and record any unresolved questions before accepting a new baseline.
+
+The command leaves semantic review pending. It never updates the map, executes documents or adds their bodies through this option. Paths and digests appear in the packet. Use only reviewed maps in isolated checkouts. Keep private paths out of shared reports.
+
+The UTF-8 map allows 1–32 distinct requirement and path pairs within 64 KiB. Use repository-relative paths with forward slashes, regular UTF-8 `.md` files up to 1 MiB without links, and lowercase SHA-256 fingerprints. Omit `--domain` for the existing workflow.
+
 ## Include review context
 
 The 0.71.0 preview lets maintainers explain why a change matters. A required rerun may address a pattern of agents stopping after an edit. A reviewer needs to know how often that happened and whether the change helped.
