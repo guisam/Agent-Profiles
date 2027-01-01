@@ -252,8 +252,22 @@ In the 0.94.0 development preview, point AP at the checkout containing both
 agent-profiles library preview ./library --query code-review-and-quality
 ```
 
-For a uniquely named skill, AP looks for `evals/cases/<name>.json` with
-a matching `skill_name`. It counts behavioral cases with a prompt and
+AP looks for `evals/cases/<id>.json` with a matching `skill_name`.
+
+In the 0.100.1 development preview, a skill named `AP Test Value` inside
+`skills/ap-test-value/` uses `ap-test-value` as its evaluation ID. Use that
+ID for the suite, grading files, shared report and `library evaluation-summary`.
+The display name and dependency references stay unchanged. Look for
+`Evaluation ID` in text preview when it differs, or `skills[].evaluationId`
+in JSON.
+
+A valid existing name always wins, even when its suite is missing. IDs start
+with a lowercase ASCII letter or digit and use up to 128 lowercase letters,
+digits, underscores or hyphens. For a display label, AP tries the exact
+containing folder name within the library. It skips path-like names and
+unsafe IDs. Duplicate IDs withhold evidence even in a filtered preview.
+
+AP counts behavioral cases with a prompt and
 nonempty expectations separately from positive and negative trigger prompts.
 Add `--json` to inspect `skills[].evaluation`. The preview reads up to 64 KiB
 per suite and 2 MiB in total. It does not run helpers or print case content.

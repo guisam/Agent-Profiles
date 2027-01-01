@@ -164,6 +164,65 @@ test("local preview separates available cases from outcomes and hides suite cont
 	assert.equal(previewSkills(root).skills[0].evaluation.status, "invalid");
 });
 
+test("display names use a safe evaluation ID without changing skill selection", (t) => {
+	const { root, put } = fixture(t);
+	const label =
+		"---\nname: AP Test Value\ndescription: Check coverage\n---\nBody";
+	put("entry/SKILL.md", label);
+	put(
+		"evals/cases/entry.json",
+		JSON.stringify({
+			skill_name: "entry",
+			evals: [{ id: 1, prompt: "private", expectations: ["checks coverage"] }],
+		}),
+	);
+	put(
+		"evals/results/entry.eval-1.grading.json",
+		JSON.stringify({
+			run: { executor_model: "demo" },
+			expectations: [
+				{ id: 1, text: "checks coverage", passed: true, evidence: "private" },
+			],
+			summary: { passed: 1, failed: 0, total: 1, pass_rate: 1 },
+		}),
+	);
+	const read = () => previewSkills(root, "AP Test Value");
+	const skill = read().skills[0];
+	assert.equal(skill.name, "AP Test Value");
+	assert.equal(skill.evaluationId, "entry");
+	assert.equal(skill.evaluation.status, "available");
+	assert.match(formatPreview(read()), /Evaluation ID: entry/);
+	assert.equal(previewSkills(root, "entry", undefined, true).matched, 0);
+	const cli = fileURLToPath(
+		new URL("../bin/agent-profiles.ts", import.meta.url),
+	);
+	const exportReport = () =>
+		execFileSync(
+			process.execPath,
+			[cli, "library", "evaluation-summary", ".", "entry", "--model", "demo"],
+			{ cwd: root, encoding: "utf8", stdio: "pipe" },
+		);
+	const report = exportReport();
+	assert.equal(JSON.parse(report).skill, "entry");
+	put("evals/summaries/entry.json", report);
+	assert.equal(read().skills[0].publishedSummary.suite, "matched");
+	put("other/SKILL.md", label.replace("AP Test Value", "entry"));
+	assert.equal(read().skills[0].evaluation.status, "ambiguous");
+	assert.equal(read().skills[0].publishedSummary, undefined);
+	assert.throws(exportReport, /unique/);
+});
+
+test("unsafe directory labels never become evaluation paths", (t) => {
+	const { root, put } = fixture(t);
+	put(
+		"bad id/SKILL.md",
+		"---\nname: Other Label\ndescription: Check\n---\nBody",
+	);
+	const [skill] = previewSkills(root, "Other Label").skills;
+	assert.equal(skill.evaluation.status, "unsupported name");
+	assert.equal(skill.evaluationId, null);
+});
+
 test("local preview withholds ambiguous or linked suite counts", (t) => {
 	const { root, put } = fixture(t);
 	assert.equal(previewSkills(root).skills[0].evaluation.status, "not found");

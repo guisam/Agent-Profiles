@@ -18,7 +18,9 @@ function prompts(value: unknown, behavioral = false) {
 	);
 }
 
-// This convention identifies a suite by name only, never by the skill's tree digest.
+export function validEvaluationId(id: string) {
+	return /^[a-z0-9][a-z0-9_-]{0,127}$/.test(id);
+}
 export function discoverEvaluation(
 	root: string,
 	name: string,
@@ -26,8 +28,7 @@ export function discoverEvaluation(
 	budget: Budget,
 ) {
 	if (!unique) return { status: "ambiguous" } as const;
-	if (!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(name))
-		return { status: "unsupported name" } as const;
+	if (!validEvaluationId(name)) return { status: "unsupported name" } as const;
 	const source = `evals/cases/${name}.json`;
 	const input = readJson(root, source, budget);
 	if (input.status !== "ok") return input;

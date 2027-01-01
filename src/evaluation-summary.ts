@@ -154,7 +154,7 @@ export function evaluationSummary(
 	report: {
 		root: string;
 		skills: {
-			name: string;
+			evaluationId?: string | null;
 			sha256: string;
 			bodySha256: string;
 			evaluation?: ReturnType<typeof discoverEvaluation>;
@@ -168,7 +168,7 @@ export function evaluationSummary(
 ) {
 	if (!publicModel(model))
 		throw new Error("Choose an explicit public executor ID with --model");
-	const skill = report.skills.find((s) => s.name === name);
+	const skill = report.skills.find((s) => s.evaluationId === name);
 	const suite = skill?.evaluation;
 	if (
 		!skill ||
