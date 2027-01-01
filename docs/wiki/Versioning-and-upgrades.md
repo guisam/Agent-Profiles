@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.99.0 development preview — Portable claim counts
+
+After release, install `@guisam/agent-profiles@0.99.0` or later to [share claim counts in a baseline comparison](Skill-library#share-claim-counts-in-a-baseline-comparison). No YAML migration is required. Versions 1 and 2 of the report remain supported. If an older reader rejects version 3, export again without `--include-claims`.
+
 ## 0.98.0 development preview — Private claim review
 
 After release, upgrade to `@guisam/agent-profiles@0.98.0` or later and

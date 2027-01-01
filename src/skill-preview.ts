@@ -320,6 +320,15 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 					? `Shared report (unverified): ${shared.model}, ${shared.gradedCases} of ${shared.behavioralCases} cases graded, ${shared.passedExpectations} of ${shared.totalExpectations} expectations passed. Suite ${shared.suite}. Tested revision unverified. ${shared.baseline === "unknown" ? "Baseline unknown." : formatBaseline(shared)}`
 					: `Shared report: ${shared.status}`,
 			);
+		if (shared?.status === "reported" && shared.baseline !== "unknown") {
+			if (shared.format === "ap-evaluation-summary-v3") {
+				const describe = (r: typeof shared.claimReview) =>
+					`${r.affected} of ${r.assessed} affected (${r.contradicted} contradicted, ${r.insufficientEvidence} insufficient evidence)`;
+				lines.push(
+					`Shared claim review: skill ${describe(shared.claimReview)}. Baseline ${describe(shared.baselineClaimReview)}.`,
+				);
+			} else lines.push("Claim counts not shared.");
+		}
 		if (s.manifest) {
 			const { package: pkg, behavior } = s.manifest;
 			lines.push(
