@@ -77,3 +77,66 @@ observations do not establish support for every model or delegation path.
 
 See the [mixed-model reviewer case study](Mixed-model-reviewer-case-study) for
 the later bounded Sonnet/Opus observations, with fixture and contamination limits.
+
+## Verify startup instructions (0.108.0 preview)
+
+The MCP initialization message only prompts the client to call the resolver. When a rule appears to be missing, inspect a successful ordinary MCP `resolve` response at the client. Its `_meta["agent-profiles/delivery"]` receipt has `stage: "context"`. Compare the UTF-8 byte count and SHA-256 of the first decoded text block against `bytes` and `sha256` before trimming or rendering. Both equal means **matched**. A difference means **mismatched**. Missing text or a missing or invalid receipt means **unobserved**.
+
+For two runs, keep each `eventId`, project commit if known, host, model, role, package IDs, versions and digests, plus the observed result. Compare each response to its own receipt first. If both match but the hashes differ, AP prepared different text. Check the selections and revisions before attributing a regression to the model. Local edits can change the hash without changing the final marker. A hash cannot identify a Git commit.
+
+- **Codex and Claude Code** — The test MCP client can inspect the tool response. Claude’s invocation hook supplies model identity. Check skill text on the subsequent tool call.
+- **Gemini CLI** — A separate test process reads the generated BeforeModel hook reply and checks the instruction prefix against a fixture before the synthetic task. This measures hook output only. A normal MCP call uses the same context receipt as other hosts.
+- **OpenCode and Hermes** — Live bootstrap consumption remains unobserved. A project file alone provides no receipt.
+- **Shell fallback** — A parent process can compare stdout to known fixture text, including the final newline. The CLI emits no new metadata.
+
+These tests do not observe the live model request or prove compliance. Receipts are unsigned. Startup verification adds no prompt log or persistent delivery history. Treat receipt metadata as private. The dedicated skill invocation endpoint retains its own recovery protocol.
+
+## Recover incomplete startup instructions
+
+In the 0.109.0 preview, ordinary MCP `resolve` starts with an AP recovery token. A client seeing a saved preview or missing final context marker should discard the partial result. Repeat the original call with `retrieve` set to the token, then use each `Next retrieve` in order until `Retrieval complete`. Keep the original project, host, model, role and skills. Each page resolves again under current policy. Stop on an error, missing page or changed source. Start a fresh resolution for a changed selection.
+
+A marker alone cannot detect a same-length edit. Node 24 integrations with access to the original MCP result can check it **before** giving text to the agent. Use the same client and turn metadata for each request.
+
+```js
+import { receiveContext } from "@guisam/agent-profiles/dist/src/delivery.js";
+
+async function startup(client, selection) {
+  const resolve = args => client.callTool({ name: "resolve", arguments: args });
+  const result = await receiveContext(await resolve(selection), retrieve =>
+    resolve({ ...selection, retrieve })
+  );
+  if (result.status !== "verified") throw new Error(result.status);
+  return result.body;
+}
+```
+
+The receiver requests pages automatically for `suspected-truncation` (shorter) and `mismatched` (other differences). It verifies each response and the assembled source digest. A successful retry includes the initial diagnosis in `before` and the page count in `pages`. Missing observations or invalid receipts yield `unobserved`. A failed recovery returns no body. Log only status and counts. Keep raw content out of diagnostic logs.
+
+**Live Windows exercise.** Claude Code 2.1.358, Codex CLI 0.180.0 and Gemini CLI 0.74.1 each recovered an intentionally cut response using the token. For roughly 55 KB, Claude and Codex requested four pages each. Gemini returned all three sample codes directly. Every client repeated the altered code in a same-length edit. With the receiver in a temporary proxy, all six edited or shortened cases recovered the original digest and codes. Each condition ran once per client with an explicit resolver prompt. These clients do not automatically install the receiver. A later preview or model input remains outside its observation point.
+
+## Opt in to native startup checks
+
+With AP 0.110.0 or later, a native hook can check an ordinary MCP `resolve` result before the agent uses it. No extra service is required. Start with a working startup MCP connection. These hooks do not cover the invocation-only server, shell fallback, or Gemini BeforeModel injection.
+
+Ask your agent:
+
+> Inspect my existing Agent Profiles startup MCP registration. Show me the exact new verification hook and where it will run. Preserve all other settings. Wait for approval, then merge just that rule. Test a fresh session and confirm the hook actually ran.
+
+Generate the settings for your client. Append the registered MCP server name if it differs from `agent-profiles`.
+
+```sh
+agent-profiles delivery-hook claude
+agent-profiles delivery-hook codex
+agent-profiles delivery-hook gemini
+```
+
+Printing the fragment changes nothing. Review the absolute Node and AP paths and use a trusted, stable installation outside untrusted projects. Merge the generated rule into the corresponding array in Claude Code `.claude/settings.local.json`, Codex `.codex/hooks.json`, or Gemini CLI `.gemini/settings.json`. Keep other rules. Trust the workspace and approve the specific hook in the client where required. For Codex, review it in `/hooks`. Start a new session. Check the hook activity on a real resolve. A working server alone cannot confirm a hook ran. Regenerate after moving Node or AP. Remove only the generated rule to opt out.
+
+- Codex checks the receipt against the observed text. Claude Code and Gemini CLI expose the embedded digest instead. Gemini must also agree on the display and model-facing text after accounting for the client wrapper.
+- A mismatch or suspected truncation with a usable recovery token replaces the damaged result with a request for fresh pages. A body over 16,000 UTF-8 bytes also requests pages to avoid later previews. This can add calls. The agent follows the requests.
+- Missing evidence or a damaged recovery page withholds that result and tells the agent to stop. Hooks check individual responses. Use the receiver above when you need to verify the complete assembled sequence.
+- To diagnose a synthetic event, pipe its JSON to `agent-profiles delivery-hook codex agent-profiles check` with your host and server name. It prints status and proof type when available. The hook keeps no prompt log. Avoid saving live events.
+
+These unsigned checks detect accidental changes. They cannot authenticate an untrusted server, prevent a host from skipping a hook, or prove what a model saw after subsequent processing.
+
+On Windows, one synthetic run per condition with Claude Code 2.1.358, Codex CLI 0.180.0 and Gemini CLI 0.74.1 returned the original codes after a cut or same-length edit. Each client requested four recovery pages for about 55 KB. When the recovery page was damaged too, none returned the codes. Gemini tried other calls afterward. Withholding an individual result cannot enforce a session-wide stop.
