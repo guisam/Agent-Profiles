@@ -122,3 +122,66 @@ test("rejects links out of the skill and oversized source trees", (t) => {
 	put("entry/large.bin", Buffer.alloc(16 * 1024 * 1024));
 	assert.throws(() => previewSkills(root), /preview limit/);
 });
+
+test("local preview separates available cases from outcomes and hides suite content", (t) => {
+	const { root, put } = fixture(t);
+	const file = "evals/cases/interview.json";
+	const suite = {
+		skill_name: "interview",
+		trigger: {
+			positive: [{ prompt: "private prompt" }],
+			negative: [{ prompt: "negative" }],
+		},
+		evals: [{ prompt: "private prompt", expectations: ["private rubric"] }],
+		passed: true,
+	};
+	put(file, JSON.stringify(suite));
+	const report = previewSkills(root);
+	assert.deepEqual(report.skills[0].evaluation, {
+		status: "available",
+		source: file,
+		behavioralCases: 1,
+		positiveTriggers: 1,
+		negativeTriggers: 1,
+		results: "not assessed",
+	});
+	assert.match(
+		formatPreview(report),
+		/1 behavioral case.*Results not assessed/,
+	);
+	assert.doesNotMatch(JSON.stringify(report), /private|passed/);
+	put(file, JSON.stringify({ ...suite, skill_name: "other" }));
+	assert.equal(previewSkills(root).skills[0].evaluation.status, "invalid");
+	put(
+		file,
+		JSON.stringify({ ...suite, evals: [{ prompt: "no expectations" }] }),
+	);
+	assert.equal(previewSkills(root).skills[0].evaluation.status, "invalid");
+	put(file, " ".repeat(65537));
+	assert.equal(previewSkills(root).skills[0].evaluation.status, "unreadable");
+	put(file, "{");
+	assert.equal(previewSkills(root).skills[0].evaluation.status, "invalid");
+});
+
+test("local preview withholds ambiguous or linked suite counts", (t) => {
+	const { root, put } = fixture(t);
+	assert.equal(previewSkills(root).skills[0].evaluation.status, "not found");
+	const suite = JSON.stringify({
+		skill_name: "interview",
+		evals: [{ prompt: "p", expectations: ["e"] }],
+	});
+	put("evals/cases/interview.json", suite);
+	fs.linkSync(
+		path.join(root, "evals/cases/interview.json"),
+		path.join(root, "other.json"),
+	);
+	assert.equal(previewSkills(root).skills[0].evaluation.status, "unreadable");
+	put(
+		"another/SKILL.md",
+		"---\nname: interview\ndescription: Other\n---\nOther",
+	);
+	assert.equal(
+		previewSkills(root, "Other").skills[0].evaluation.status,
+		"ambiguous",
+	);
+});

@@ -243,6 +243,27 @@ folder. Limits are 12 discovery levels, 4,096 entries, 16 MiB of skill content,
 trees and malformed metadata can stop the scan. Narrow the directory to
 isolate an error. A query filters the report after scanning.
 
+### Find evaluation cases before installing a skill
+
+In the 0.94.0 development preview, point AP at the checkout containing both
+`skills/` and `evals/`. You can do this from an empty project.
+
+```sh
+agent-profiles library preview ./library --query code-review-and-quality
+```
+
+For a uniquely named skill, AP looks for `evals/cases/<name>.json` with
+a matching `skill_name`. It counts behavioral cases with a prompt and
+nonempty expectations separately from positive and negative trigger prompts.
+Add `--json` to inspect `skills[].evaluation`. The preview reads up to 64 KiB
+per suite and 2 MiB in total. It does not run helpers or print case content.
+
+“Available” means AP found case definitions. A name match cannot establish
+which revision was tested, whether a model passed or whether it improved on
+its default behavior. “Not found” covers only this naming convention. If
+the suite is invalid, unreadable or ambiguous, inspect the source before
+drawing conclusions. Remote GitHub previews do not fetch these suites.
+
 ## Load a model-specific skill dependency
 
 Starting from scratch? [Try grill-me in a disposable T3 project](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).

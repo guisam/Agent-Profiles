@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
+	closeSync,
 	existsSync,
+	fstatSync,
 	lstatSync,
 	mkdirSync,
+	openSync,
 	readFileSync,
+	readSync,
 	renameSync,
 	rmdirSync,
 	type Stats,
@@ -155,4 +159,25 @@ export function applyChanges(
 		);
 	}
 	return changes.map((change) => change.file);
+}
+
+export function readBounded(root: string, file: string) {
+	const limit = 65536;
+	const descriptor = openSync(safePath(root, file), "r");
+	try {
+		const stat = fstatSync(descriptor);
+		if (!stat.isFile() || stat.size > limit)
+			throw new Error("Expected regular metadata within 64 KiB");
+		const bytes = Buffer.alloc(limit + 1);
+		let size = 0,
+			count: number;
+		do {
+			count = readSync(descriptor, bytes, size, bytes.length - size, null);
+			size += count;
+		} while (count && size < bytes.length);
+		if (size > limit) throw new Error("Metadata grew beyond 64 KiB");
+		return bytes.subarray(0, size);
+	} finally {
+		closeSync(descriptor);
+	}
 }

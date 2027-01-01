@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.94.0 development preview — Local evaluation discovery
+
+After release, install `@guisam/agent-profiles@0.94.0` or later and rerun
+`agent-profiles library preview` on the library checkout. No configuration
+migration is needed. Local JSON consumers can read the new
+`skills[].evaluation` field. [Learn how to interpret the counts](Skill-library#find-evaluation-cases-before-installing-a-skill).
+
 ## 0.92.2 development preview — Windows file identity
 
 Skill review and specification checks now compare full file IDs. This prevents
