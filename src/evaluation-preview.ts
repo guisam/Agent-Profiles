@@ -106,6 +106,14 @@ function discoverGrades(
 	if (new Set(evals.map((e) => e.id)).size !== evals.length)
 		return { status: "ambiguous case IDs" } as const;
 	const cases = [];
+	const claims = {
+		assessed: 0,
+		affected: 0,
+		contradicted: 0,
+		insufficientEvidence: 0,
+		invalid: 0,
+		total: evals.length,
+	};
 	let missing = 0,
 		unchecked = 0;
 	for (const e of evals) {
@@ -129,10 +137,32 @@ function discoverGrades(
 			cases.push({ source, status: "invalid" } as const);
 			continue;
 		}
+		const review = grade.claimReview;
+		if (review.status === "invalid") claims.invalid++;
+		if (review.status === "assessed") {
+			claims.assessed++;
+			if (review.contradicted + review.insufficientEvidence > 0)
+				claims.affected++;
+			claims.contradicted += review.contradicted;
+			claims.insufficientEvidence += review.insufficientEvidence;
+		}
 		cases.push({ source, status: "reported", ...grade } as const);
 	}
 	return {
 		status: "inspected",
+		claimReview:
+			claims.assessed === 0
+				? ({
+						status: "unassessed",
+						assessed: 0,
+						total: claims.total,
+						invalid: claims.invalid,
+					} as const)
+				: ({
+						...claims,
+						status: claims.assessed === claims.total ? "complete" : "partial",
+					} as const),
+
 		missing,
 		unchecked,
 		cases,
@@ -177,12 +207,14 @@ function validateGrade(value: unknown, rubric: string[]) {
 		summary.pass_rate !== passed / total
 	)
 		return;
+	const claimReview = reviewCounts(value.claim_review);
 	const meta = object(run) ? run : {};
 	const model = meta.executor_model;
 	const timestamp = meta.timestamp;
 	return {
 		passed,
 		total,
+		claimReview,
 		model:
 			typeof model === "string" &&
 			/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(model)
@@ -196,4 +228,37 @@ function validateGrade(value: unknown, rubric: string[]) {
 				? timestamp
 				: "unknown",
 	};
+}
+
+// Only verdict counts leave the private grading record.
+function reviewCounts(review: unknown) {
+	if (review === undefined) return { status: "unassessed" } as const;
+	const invalid = { status: "invalid" } as const;
+	if (
+		!object(review) ||
+		review.complete !== true ||
+		!Array.isArray(review.findings) ||
+		Object.keys(review).length !== 2
+	)
+		return invalid;
+	const seen = new Set<string>();
+	let contradicted = 0,
+		insufficientEvidence = 0;
+	for (const finding of review.findings) {
+		if (
+			!object(finding) ||
+			!nonempty(finding.claim) ||
+			!nonempty(finding.reason) ||
+			Object.keys(finding).length !== 3
+		)
+			return invalid;
+		const key = finding.claim.trim().replace(/\s+/g, " ");
+		if (seen.has(key)) return invalid;
+		seen.add(key);
+		if (finding.category === "contradicted") contradicted++;
+		else if (finding.category === "insufficient-evidence")
+			insufficientEvidence++;
+		else return invalid;
+	}
+	return { status: "assessed", contradicted, insufficientEvidence } as const;
 }
