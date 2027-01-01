@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	cpSync,
 	linkSync,
@@ -413,6 +414,7 @@ test("context adds sourced claims to untrusted review material without clearing 
 	const packet = JSON.parse(run.stdout);
 	const context = packet.untrusted.context;
 	assert.equal(context.file, "context.json");
+	assert.equal(context.evidence[0].kind, "unspecified");
 	for (const field of ["philosophy", "rationale", "decisions", "evidence"])
 		assert.ok(context[field][0].source);
 	assert.equal(packet.untrusted.requirements[1].priorDefects.length, 1);
@@ -425,6 +427,26 @@ test("context adds sourced claims to untrusted review material without clearing 
 		}),
 	);
 	const flagged = JSON.parse(review().stdout);
+	const entry = { source: "fixture", text: "synthetic observation" };
+	const observation = { ...entry, kind: "independent-observation" };
+	writeFileSync(file, JSON.stringify({ evidence: [observation] }));
+	assert.match(review().stderr, /observer and revision/);
+	writeFileSync(
+		file,
+		JSON.stringify({
+			evidence: [
+				{ ...entry, kind: "test-definition" },
+				{ ...entry, kind: "reported-result" },
+				{ ...observation, observer: "review team", revision: "fixture-v1" },
+			],
+		}),
+	);
+	const classified = JSON.parse(review().stdout);
+	assert.deepEqual(
+		classified.untrusted.context.evidence.map((e) => e.kind),
+		["test-definition", "reported-result", "independent-observation"],
+	);
+	assert.equal(classified.status, "pending semantic review");
 	assert.ok(flagged.security.findings.some((f) => f.path === "context.json"));
 	assert.doesNotMatch(
 		flagged.instructions.join(" "),
@@ -437,4 +459,141 @@ test("context adds sourced claims to untrusted review material without clearing 
 	const invalid = review();
 	assert.notEqual(invalid.status, 0);
 	assert.doesNotMatch(invalid.stderr, /sensitive missing source/);
+});
+
+test("domain review links local Markdown to requirements without disclosing text or accepting a new baseline", (t) => {
+	const { root } = setup(t);
+	cpSync("examples/skill-verification", root, { recursive: true });
+	const map = join(root, "domain.json");
+	const doc = join(root, "guide.md");
+	const link = { id: "TDD-001", path: "guide.md" };
+	const save = (rows) => writeFileSync(map, JSON.stringify(rows));
+	const run = () =>
+		spawnSync(
+			process.execPath,
+			[
+				"bin/agent-profiles.ts",
+				"maintain",
+				"review",
+				"--root",
+				root,
+				"--implementation",
+				"clients/codex",
+				"--domain",
+				"domain.json",
+				"--json",
+			],
+			{ encoding: "utf8" },
+		);
+	function review() {
+		const result = run();
+		assert.equal(result.status, 0, result.stderr);
+		assert.doesNotMatch(result.stdout, /PRIVATE GUIDE/);
+		const packet = JSON.parse(result.stdout);
+		assert.equal(packet.status, "pending semantic review");
+		return packet.untrusted.domain;
+	}
+	writeFileSync(doc, "PRIVATE GUIDE");
+	save([link]);
+	const [first] = review();
+	assert.equal(first.status, "unreviewed");
+	assert.match(first.currentSha256, /^[a-f0-9]{64}$/);
+	const pinned = { ...link, sha256: first.currentSha256 };
+	save([pinned, { id: "TDD-002", path: "missing.md" }]);
+	assert.deepEqual(
+		review().map((d) => d.status),
+		["unchanged", "unavailable"],
+	);
+	writeFileSync(doc, "PRIVATE GUIDE revised");
+	const [changed] = review();
+	assert.equal(changed.status, "changed");
+	assert.equal(changed.id, "TDD-001");
+	assert.equal(changed.sha256, pinned.sha256);
+	assert.deepEqual(JSON.parse(readFileSync(map, "utf8"))[0], pinned);
+	save([{ ...link, path: "../outside.md" }]);
+	assert.match(run().stderr, /domain links/);
+	save([{ ...link, id: "UNKNOWN-001" }]);
+	assert.match(run().stderr, /Unknown domain requirement/);
+});
+
+test("review compares only pinned base documents and reports line evidence without trusting candidate pins", (t) => {
+	const { root } = setup(t);
+	const { root: base } = setup(t);
+	cpSync("examples/skill-verification", root, { recursive: true });
+	const before = join(base, "guide.md");
+	const after = join(root, "guide.md");
+	const original = "# Rules\nVerify only.";
+	writeFileSync(before, original);
+	writeFileSync(after, "# Rules\nVerify and review.\nCheck errors.");
+	const pin = createHash("sha256").update(original).digest("hex");
+	writeFileSync(
+		join(base, "domain.json"),
+		JSON.stringify([{ id: "TDD-001", path: "guide.md", sha256: pin }]),
+	);
+	writeFileSync(join(root, "domain.json"), "[]");
+	function run(directory = base, ...extra) {
+		return spawnSync(
+			process.execPath,
+			[
+				"bin/agent-profiles.ts",
+				"maintain",
+				"review",
+				"--root",
+				root,
+				"--implementation",
+				"clients/codex",
+				"--domain",
+				"domain.json",
+				"--domain-base",
+				directory,
+				...extra,
+				"--json",
+			],
+			{ encoding: "utf8" },
+		);
+	}
+	function comparison(...args) {
+		const result = run(base, ...args);
+		assert.equal(result.status, 0, result.stderr);
+		const packet = JSON.parse(result.stdout);
+		assert.equal(packet.status, "pending semantic review");
+		const [entry] = packet.untrusted.domain;
+		assert.equal(entry.sha256, pin);
+		return entry.comparison;
+	}
+	const diff = comparison();
+	assert.equal(diff.status, "compared");
+	assert.deepEqual(diff.rows[0].previous, {
+		line: 2,
+		text: "Verify only.",
+		truncated: false,
+	});
+	assert.equal(diff.rows[0].current.text, "Verify and review.");
+	assert.equal(diff.rows[1].previous, null);
+	assert.equal(diff.rows[1].current.line, 3);
+	writeFileSync(after, original.replace("\n", "\r\n"));
+	assert.equal(comparison().status, "encoding-or-line-endings");
+	writeFileSync(after, `${"x".repeat(320)}\n`.repeat(15));
+	const limited = comparison();
+	assert.equal(limited.omittedRows, 4);
+	assert.equal(limited.gapAfterRow, 6);
+	assert.equal(limited.rows.at(-1).current.line, 16);
+	assert.equal(limited.rows[0].current.truncated, true);
+	assert.match(limited.expand, /--expand-domain 1/);
+	const full = comparison("--expand-domain", "1");
+	assert.equal(full.omittedRows, 0);
+	assert.equal(full.rows.length, 16);
+	assert.equal(full.rows[7].current.text.length, 320);
+	assert.match(
+		run(base, "--expand-domain", "2").stderr,
+		/existing domain link/,
+	);
+	writeFileSync(before, "unreviewed sensitive version");
+	const stale = comparison("--expand-domain", "1");
+	assert.match(stale.recovery, /Do not replace the pin/);
+	assert.equal(stale.status, "baseline-mismatch");
+	assert.equal(stale.rows, undefined);
+	rmSync(before);
+	assert.equal(comparison().status, "baseline-unavailable");
+	assert.match(run(root).stderr, /separate reviewed directory/);
 });

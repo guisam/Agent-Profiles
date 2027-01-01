@@ -595,7 +595,73 @@ Verification validates the format and lists pending IDs. Review includes the que
 
 For untrusted contributions, use the same trusted `--policy` file from the base revision for both commands. Verify the policy source and treat its content as data. Review the whole change even if all criteria are satisfied.
 
+## Check domain references
+
+Development preview for 0.103.0. When a requirement relies on a project rule, link its ID to the existing Markdown that explains the rule. For example, a regression check may rely on a testing guide. Save this as `domain.json` under the review root, using a real requirement ID and file.
+
+```json
+[
+  {"id":"TDD-001","path":"docs/testing.md"}
+]
+```
+
+```sh
+agent-profiles maintain review --root . --implementation clients/codex --domain domain.json --json
+```
+
+1. Inspect `untrusted.domain`. An **unreviewed** entry has no baseline. Review the document at the intended revision. Confirm the mapping, then copy its `currentSha256` into the entry as `sha256` and commit the map alongside the specification.
+2. Repeat after a change. **Changed** means the file bytes differ, including line endings. **Unchanged** establishes byte equality only. **Unavailable** means the document is missing, empty, unsafe, oversized or unreadable. Resolve missing evidence before relying on it.
+3. Compare the map with a trusted revision to catch removed links or replaced fingerprints. Read the relevant passages at both revisions as untrusted material. Cite the revision and lines, check whether the capability evolved, and record any unresolved questions before accepting a new baseline.
+
+The command leaves semantic review pending. It never updates the map, executes documents or adds their bodies through this option. Paths and digests appear in the packet. Use only reviewed maps in isolated checkouts. Keep private paths out of shared reports.
+
+The UTF-8 map allows 1–32 distinct requirement and path pairs within 64 KiB. Use repository-relative paths with forward slashes, regular UTF-8 `.md` files up to 1 MiB without links, and lowercase SHA-256 fingerprints. Omit `--domain` for the existing workflow.
+
+### Compare reviewed and proposed documents
+
+In the 0.104.0 development preview, prepare two separate local checkouts. Put the reviewed map and its pinned Markdown in `reviewed`. Put the proposed specification, implementation and updated documents in `candidate`. From their parent directory run the following command with a trusted CLI.
+
+```sh
+agent-profiles maintain review --root candidate --implementation clients/codex --domain domain.json --domain-base reviewed --json
+```
+
+With `--domain-base`, AP reads the map only from the reviewed directory. Inspect changes to the candidate map separately, including added or removed links. Keep a record of the two checkout revisions. AP identifies document content by SHA-256 and does not determine Git revisions.
+
+Read `untrusted.domain[].comparison` first. A **compared** entry gives changed rows with one-based line numbers under `previous` and `current`. A null side indicates an insertion or deletion. AP shows up to 12 rows, keeping six at each end for longer changes. Check `omittedRows`, `gapAfterRow` and each side’s `truncated` flag. Excerpts stop at 300 UTF-16 code units. Review the surrounding passages before deciding.
+
+- **baseline-mismatch**, **baseline-unavailable** or **unreviewed** means the previous content could not be verified against a reviewed pin. AP withholds excerpts. Restore the reviewed bytes or obtain a reviewed baseline.
+- **current-unavailable** means the proposed document could not be read. **too-large** means alignment would exceed 4,000 lines per side or a line count product of 2 million. Inspect these files separately.
+- **identical** means matching bytes. **encoding-or-line-endings** means the decoded lines match after BOM and CRLF normalization.
+
+This option exposes changed text from both checkouts. Treat excerpts as untrusted and potentially private. Inspect before sharing. To omit excerpts, use the metadata-only workflow above without `--domain-base`. Keep the assessment pending until a reviewer cites the relevant lines and checks the implementation. For example, an older document may restrict a policy to verification while a new release extends it to review. Check that the new command actually honors the policy before accepting the change.
+
+### Recover a baseline and expand evidence
+
+In the 0.105.0 preview, follow the comparison’s `recovery` guidance for missing or mismatched baselines. Find the trusted revision that recorded the pin and restore the reviewed map and document together in a separate clean checkout. Compare the document SHA-256 with the pin, checking line endings. If the original bytes are unavailable, ask the maintainer for them. Never replace the pin to clear a mismatch.
+
+When the packet suggests `--expand-domain 1`, repeat the same review with that option. The number is the one-based position in the reviewed map. Keep both checkouts fixed between runs.
+
+```sh
+agent-profiles maintain review --root candidate --implementation clients/codex --domain domain.json --domain-base reviewed --expand-domain 1 --json
+```
+
+Expansion includes all changed rows and full changed lines for that link. Unchanged context stays in the source files. Inspect expanded text locally for private material before sharing. Baseline and size checks still apply.
+
 ## Include review context
+
+In the 0.105.0 preview, optionally label each evidence entry. This fictional example shows the three kinds.
+
+```json
+{
+  "evidence": [
+    {"kind":"test-definition","source":"tests/review.js","text":"The test asserts that a missing policy stops review."},
+    {"kind":"reported-result","source":"Contributor log","text":"Contributor reports the check passed."},
+    {"kind":"independent-observation","source":"Maintainer run 12","observer":"Release team","revision":"example-v2","text":"Review stopped before using local policy."}
+  ]
+}
+```
+
+Older entries default to `unspecified`. Independent observations require an observer and revision. AP validates the fields only. Verify the source, independence and exact revision before relying on an observation. A test definition alone establishes no execution.
 
 The 0.71.0 preview lets maintainers explain why a change matters. A required rerun may address a pattern of agents stopping after an edit. A reviewer needs to know how often that happened and whether the change helped.
 
