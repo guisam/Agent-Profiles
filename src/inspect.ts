@@ -1,17 +1,9 @@
-import {
-	closeSync,
-	fstatSync,
-	openSync,
-	readdirSync,
-	readSync,
-	realpathSync,
-	statSync,
-} from "node:fs";
+import { readdirSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { LOCAL_REFERENCE, readAdapter, referenceDigest } from "./adapter.ts";
 import { readConfiguration } from "./configure.ts";
-import { errorCode, errorMessage, safePath } from "./files.ts";
+import { errorCode, errorMessage, readBounded, safePath } from "./files.ts";
 import { integrations, managedSpan } from "./integrations.ts";
 import type { Untyped } from "./packages.ts";
 import {
@@ -25,26 +17,6 @@ import { discoverSkills } from "./skills.ts";
 
 const limit = 65536;
 const compare = (a: Untyped, b: Untyped) => (a < b ? -1 : a > b ? 1 : 0);
-
-function readBounded(root: string, file: Untyped) {
-	const descriptor = openSync(safePath(root, file), "r");
-	try {
-		const stat = fstatSync(descriptor);
-		if (!stat.isFile() || stat.size > limit)
-			throw new Error("Expected regular metadata within 64 KiB");
-		const bytes = Buffer.alloc(limit + 1);
-		let size = 0,
-			count: number;
-		do {
-			count = readSync(descriptor, bytes, size, bytes.length - size, null);
-			size += count;
-		} while (count && size < bytes.length);
-		if (size > limit) throw new Error("Metadata grew beyond 64 KiB");
-		return bytes.subarray(0, size);
-	} finally {
-		closeSync(descriptor);
-	}
-}
 
 function recognizedChildren(
 	root: string,

@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { text } from "./content-diff.ts";
+import { discoverEvaluation } from "./evaluation-preview.ts";
 import {
 	hashTree,
 	type PackageFile,
@@ -184,6 +185,7 @@ export function previewSkills(
 	for (const s of selected)
 		for (const name of s.references)
 			for (const peer of byName.get(name) ?? []) selected.add(peer);
+	const evaluationBudget = { bytes: 2 * 1024 * 1024 };
 	return previewReport(
 		root,
 		revision,
@@ -191,6 +193,13 @@ export function previewSkills(
 		matches,
 		selected,
 		byName,
+		(name) =>
+			discoverEvaluation(
+				root,
+				name,
+				byName.get(name)?.length === 1,
+				evaluationBudget,
+			),
 	);
 }
 type Skill = ReturnType<typeof inspectSkillFiles>;
@@ -201,6 +210,7 @@ export function previewReport(
 	matches: Skill[],
 	selected: Set<Skill>,
 	byName: Map<string, { directory: string }[]>,
+	evaluation?: (name: string) => ReturnType<typeof discoverEvaluation>,
 ) {
 	return {
 		root,
@@ -211,6 +221,7 @@ export function previewReport(
 			"Static local preview. Source labels and declarations are unverified. No installation, execution or client probes.",
 		skills: [...selected].map(({ references, ...s }) => ({
 			...s,
+			evaluation: evaluation?.(s.name),
 			match: matches.some((m) => m.directory === s.directory),
 			dependencies: references.map((name) => ({
 				name,
@@ -241,6 +252,13 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 			safe(s.description ?? ""),
 			`SHA-256: ${s.sha256}`,
 		);
+		const suite = s.evaluation;
+		if (suite)
+			lines.push(
+				suite.status === "available"
+					? `Evaluation: ${suite.source} — ${suite.behavioralCases} behavioral case${suite.behavioralCases === 1 ? "" : "s"}, ${suite.positiveTriggers} positive and ${suite.negativeTriggers} negative trigger prompts. Results not assessed.`
+					: `Evaluation (evals/cases): ${suite.status}`,
+			);
 		if (s.manifest) {
 			const { package: pkg, behavior } = s.manifest;
 			lines.push(
