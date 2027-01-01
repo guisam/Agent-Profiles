@@ -415,3 +415,77 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 	put(`control/${cases}`, JSON.stringify({ ...suite, extra: true }));
 	assert.throws(() => compare(), /identical/);
 });
+
+test("claim review keeps a passing score separate from unsupported claims and missing assessments", (t) => {
+	const { root, put } = fixture(t);
+	const row = { prompt: "Review", expectations: ["Find the regression"] };
+	put(
+		"evals/cases/interview.json",
+		JSON.stringify({
+			skill_name: "interview",
+			evals: [1, 2, 3].map((id) => ({ ...row, id })),
+		}),
+	);
+	const grade = {
+		expectations: [
+			{
+				id: 1,
+				text: row.expectations[0],
+				passed: true,
+				evidence: "private trace",
+			},
+		],
+		summary: { passed: 1, failed: 0, total: 1, pass_rate: 1 },
+		run: { executor_model: "example" },
+	};
+	const write = (id, claim_review) =>
+		put(
+			`evals/results/interview.eval-${id}.grading.json`,
+			JSON.stringify({ ...grade, claim_review }),
+		);
+	const read = () => previewSkills(root).skills[0].evaluation.results;
+	write(1);
+	assert.equal(read().claimReview.status, "unassessed");
+	assert.equal(read().claimReview.affected, undefined);
+	const first = {
+		claim: "private assertion",
+		category: "contradicted",
+		reason: "private counterexample",
+	};
+	const second = {
+		claim: "private speculation",
+		category: "insufficient-evidence",
+		reason: "private missing data",
+	};
+	write(1, { complete: true, findings: [first, second] });
+	write(2, { complete: true, findings: [] });
+	assert.equal(read().cases[0].passed, 1);
+	assert.deepEqual(read().claimReview, {
+		status: "partial",
+		assessed: 2,
+		affected: 1,
+		contradicted: 1,
+		insufficientEvidence: 1,
+		invalid: 0,
+		total: 3,
+	});
+	assert.doesNotMatch(JSON.stringify(read()), /private/);
+	assert.match(
+		formatPreview(previewSkills(root)),
+		/2 of 3.*1 affected.*1 contradicted.*1 insufficient/,
+	);
+	for (const bad of [
+		{ complete: false, findings: [] },
+		{ complete: true, findings: [first, first] },
+		{ complete: true, findings: [{ ...first, reason: "" }] },
+		{ complete: true, findings: [{ ...first, category: "maybe" }] },
+	]) {
+		write(3, bad);
+		assert.equal(read().claimReview.invalid, 1);
+		assert.equal(read().claimReview.assessed, 2);
+		assert.equal(read().cases[2].passed, 1);
+	}
+	write(3, { complete: true, findings: [] });
+	assert.equal(read().claimReview.status, "complete");
+	assert.equal(read().claimReview.affected, 1);
+});

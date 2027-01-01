@@ -289,12 +289,28 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 				lines.push(
 					`Grading files: ${results.cases.filter((c) => c.status === "reported").length} reported, ${results.missing} missing, ${results.unchecked} unchecked. Skill revision unverified, baseline unknown.`,
 				);
-				for (const c of results.cases)
+				const review = results.claimReview;
+				lines.push(
+					`Claim review (${review.status}): ${review.assessed} of ${review.total} cases assessed` +
+						(review.status !== "unassessed"
+							? `, ${review.affected} affected, ${review.contradicted} contradicted, ${review.insufficientEvidence} insufficient evidence`
+							: "") +
+						(review.invalid ? `, ${review.invalid} invalid reviews` : ""),
+				);
+				for (const c of results.cases) {
+					if (c.status !== "reported") {
+						lines.push(`  ${c.source}: ${c.status}`);
+						continue;
+					}
+					const flags = c.claimReview;
+					const note =
+						flags.status === "assessed"
+							? `${flags.contradicted} contradicted, ${flags.insufficientEvidence} insufficient evidence`
+							: flags.status;
 					lines.push(
-						c.status === "reported"
-							? `  ${c.source}: ${c.passed} of ${c.total} expectations passed (reported), executor ${c.model}, ${c.timestamp}`
-							: `  ${c.source}: ${c.status}`,
+						`  ${c.source}: ${c.passed} of ${c.total} expectations passed (reported), executor ${c.model}, ${c.timestamp}. Claim review: ${note}`,
 					);
+				}
 			}
 		}
 		const shared = s.publishedSummary;

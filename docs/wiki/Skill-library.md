@@ -355,6 +355,50 @@ The maintainer declares that the baseline excluded the skill. AP cannot
 verify that declaration, the tested revision, or matched runtime settings
 from grading files alone. Keep raw records private for independent review.
 
+### Review unsupported claims separately
+
+In the 0.98.0 development preview, a reviewer can annotate a private copy
+of a grading JSON file. Add this optional top-level field after checking the
+whole response against the supplied sources and trace.
+
+```json
+{
+  "claim_review": {
+    "complete": true,
+    "findings": [
+      {
+        "claim": "Every sweep fails.",
+        "category": "contradicted",
+        "reason": "A sweep with no expired entries never deletes a key."
+      }
+    ]
+  }
+}
+```
+
+Count each material factual assertion once. Use `contradicted` for a claim
+the source disproves, or `insufficient-evidence` when the available record
+cannot support it, such as saying a test is absent without seeing the suite.
+Exclude preferences, questions and explicitly qualified possibilities.
+Repeated wording is rejected after whitespace normalization. Consolidate
+paraphrases yourself.
+
+Only set `complete` after reviewing the entire answer. An empty `findings`
+array with `complete: true` records a reviewed response without flags.
+Omit the field for unreviewed responses. Keep private copies separate
+from regenerated grades. Reassess every new answer.
+
+Run `agent-profiles library preview ./library` locally. JSON output puts
+per-case and overall counts under `skills[].evaluation.results` in
+`claimReview`. Affected cases count once regardless of the number of flags.
+Coverage uses all behavioral cases as the denominator. Invalid annotations
+do not count as reviewed or change the expectation score. Only interpret
+zero affected cases across the suite when coverage is complete.
+
+The summary can span several executors. Inspect per-case models before
+comparing runs. AP reports reviewer judgments and does not decide truth.
+The portable export omits both the annotations and these counts.
+
 ## Load a model-specific skill dependency
 
 Starting from scratch? [Try grill-me in a disposable T3 project](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).

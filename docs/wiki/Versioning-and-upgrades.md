@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.98.0 development preview — Private claim review
+
+After release, upgrade to `@guisam/agent-profiles@0.98.0` or later and
+rerun local library preview. Existing grades remain valid and appear
+unassessed until annotated. No configuration or portable format migration
+is needed. See [review unsupported claims separately](Skill-library#review-unsupported-claims-separately).
+
 ## 0.97.0 development preview — Baseline comparison
 
 After release, upgrade to `@guisam/agent-profiles@0.97.0` or later to
