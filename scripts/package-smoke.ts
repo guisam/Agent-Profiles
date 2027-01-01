@@ -16,6 +16,14 @@ const temporary = fs.mkdtempSync(
 const npm = process.env.npm_execpath;
 assert.ok(npm, "Run with npm run test:package");
 // Code ships as the dist/ build of src/ and bin/; npm run test:package builds it first.
+const outcomeExamples = ["requirements-interview", "test-strategy"].flatMap(
+	(id) => [
+		`examples/evaluation-outcomes/evals/cases/${id}.json`,
+		...["SKILL.md", "SPECIFICATION.md", "tests/check.md"].map(
+			(file) => `examples/evaluation-outcomes/skills/${id}/${file}`,
+		),
+	],
+);
 const built = (file: Untyped) => file.replace(/^(bin|src)\//, "dist/$1/");
 const environment = { ...process.env };
 for (const key of Object.keys(environment))
@@ -231,14 +239,16 @@ try {
 		"examples/skill-verification/evidence/rerun.md",
 		"examples/skill-verification/history.json",
 		"examples/skill-verification/tests/red-green.md",
+		...outcomeExamples,
 		...versionedFiles,
 	].map(built))
 		assert.ok(files.has(file), `Missing package file: ${file}`);
 	for (const file of files) {
 		assert.ok(
-			/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|examples\/skill-verification\/|examples\/maintainer-policies\/minimalist\.yaml$|starter\/\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
-				file,
-			),
+			outcomeExamples.includes(file) ||
+				/^(dist\/|docs\/|skills\/(?:ap-status|ap-author-skill)\/|examples\/presets\/|examples\/skill-verification\/|examples\/maintainer-policies\/minimalist\.yaml$|starter\/\.agent-profiles\/|package\.json$|README\.md$|LICENSE$|CHANGELOG\.md$|CONTRIBUTING\.md$)/.test(
+					file,
+				),
 			`Unexpected package file: ${file}`,
 		);
 	}
@@ -413,6 +423,14 @@ try {
 		),
 		/Release Review/,
 	);
+
+	const outcomes = cli(
+		"library",
+		"preview",
+		path.join(installed, "examples/evaluation-outcomes"),
+	);
+	assert.match(outcomes, /shipment-rule .*ASK-001/);
+	assert.match(outcomes, /coverage-decision .*TEST-001/);
 
 	for (const scenario of [
 		"empty",

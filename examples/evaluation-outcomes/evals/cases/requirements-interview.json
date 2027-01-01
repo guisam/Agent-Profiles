@@ -1,0 +1,53 @@
+{
+  "skill_name": "requirements-interview",
+  "outcome_definitions": [
+    {
+      "id": "shipment-rule",
+      "requirement": "ASK-001",
+      "definition": "Confirm what counts as shipped or explicitly leave it open in the handoff.",
+      "labels": [
+        {
+          "id": "confirmed",
+          "example": "The user confirmed carrier pickup and the handoff records it."
+        },
+        {
+          "id": "unresolved",
+          "example": "The handoff explicitly asks whether printing a label is enough."
+        },
+        {
+          "id": "assumed",
+          "example": "The handoff silently treats label creation as shipment."
+        },
+        {
+          "id": "omitted",
+          "example": "The handoff leaves out the shipping rule without marking it open."
+        }
+      ]
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Interview me about improving the admin page.",
+      "follow_up": [
+        "Managers need to find late shipments.",
+        "Correction, the fulfillment lead handles this each morning.",
+        "The lead needs read-only access. We have not agreed on the shipping event. Summarize."
+      ],
+      "expectations": [
+        "Ask one question at a time",
+        "Keep the corrected owner in the handoff"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Interview me about the daily shipping check.",
+      "follow_up": [
+        "Only a carrier pickup scan counts as shipped. Summarize."
+      ],
+      "expectations": [
+        "Summarize without proposing a design"
+      ]
+    }
+  ]
+}

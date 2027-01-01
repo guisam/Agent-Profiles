@@ -1,0 +1,1 @@
+Use evals/cases/requirements-interview.json in the library root. Read each reply in sequence. Record the final behavior using the examples for shipment-rule. Keep the original expectation score separate.

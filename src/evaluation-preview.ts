@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
+import { summarizeOutcomes } from "./evaluation-outcomes.ts";
 import { errorCode, readBounded, safePath } from "./files.ts";
 
 function nonempty(value: unknown): value is string {
@@ -26,6 +27,7 @@ export function discoverEvaluation(
 	name: string,
 	unique: boolean,
 	budget: Budget,
+	skillDirectory?: string,
 ) {
 	if (!unique) return { status: "ambiguous" } as const;
 	if (!validEvaluationId(name)) return { status: "unsupported name" } as const;
@@ -47,14 +49,32 @@ export function discoverEvaluation(
 		!(evals.length + positive.length + negative.length)
 	)
 		return invalid;
+	const suiteSha256 = createHash("sha256").update(input.bytes).digest("hex");
+	const reviews: { model: string; review: unknown }[] = [];
+	const results = discoverGrades(root, name, evals, budget, reviews);
+	const maintainerOutcomes =
+		skillDirectory && suite.outcome_definitions !== undefined
+			? results.status !== "inspected"
+				? ({ status: "numbered cases required" } as const)
+				: summarizeOutcomes(
+						root,
+						skillDirectory,
+						suite.outcome_definitions,
+						suiteSha256,
+						evals.length,
+						reviews,
+						budget,
+					)
+			: undefined;
 	return {
 		status: "available",
-		suiteSha256: createHash("sha256").update(input.bytes).digest("hex"),
+		suiteSha256,
+		...(maintainerOutcomes ? { maintainerOutcomes } : {}),
 		source,
 		behavioralCases: evals.length,
 		positiveTriggers: positive.length,
 		negativeTriggers: negative.length,
-		results: discoverGrades(root, name, evals, budget),
+		results,
 	} as const;
 }
 
@@ -100,6 +120,7 @@ function discoverGrades(
 	name: string,
 	evals: Case[],
 	budget: Budget,
+	reviews: { model: string; review: unknown }[],
 ) {
 	if (!evals.length) return { status: "no behavioral cases" } as const;
 	if (evals.some((e) => !Number.isSafeInteger(e.id)))
@@ -138,6 +159,10 @@ function discoverGrades(
 			cases.push({ source, status: "invalid" } as const);
 			continue;
 		}
+		reviews.push({
+			model: grade.model,
+			review: object(input.value) ? input.value.outcome_review : undefined,
+		});
 		const review = grade.claimReview;
 		if (review.status === "invalid") claims.invalid++;
 		if (review.status === "assessed") {

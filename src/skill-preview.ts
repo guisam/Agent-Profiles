@@ -1,3 +1,7 @@
+import { safe } from "./preview-text.ts";
+
+export { safe } from "./preview-text.ts";
+
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -223,6 +227,7 @@ export function previewSkills(
 				name,
 				id === null || idCounts.get(id) === 1,
 				evaluationBudget,
+				skill.directory,
 			);
 			return {
 				evaluationId: id,
@@ -272,9 +277,6 @@ export function previewReport(
 	};
 }
 
-export function safe(value: string) {
-	return value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "�");
-}
 export function formatPreview(result: ReturnType<typeof previewSkills>) {
 	const lines = [
 		result.scope,
@@ -296,13 +298,41 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 		if (s.evaluationId && s.evaluationId !== s.name)
 			lines.push(`Evaluation ID: ${s.evaluationId}`);
 		const suite = s.evaluation;
+		const shared = s.publishedSummary;
+		const sharedOnly =
+			shared?.status === "reported" &&
+			shared.format === "ap-evaluation-summary-v5" &&
+			suite?.status === "available" &&
+			suite.results.status === "inspected" &&
+			suite.results.missing === suite.behavioralCases;
+		if (!sharedOnly && s.evaluationId && suite?.status === "available")
+			lines.push(
+				`Draft local maintainer outcomes: library outcome-guide <directory> ${s.evaluationId}`,
+			);
 		if (suite)
 			lines.push(
 				suite.status === "available"
 					? `Evaluation: ${suite.source} — ${suite.behavioralCases} behavioral case${suite.behavioralCases === 1 ? "" : "s"}, ${suite.positiveTriggers} positive and ${suite.negativeTriggers} negative trigger prompts.`
 					: `Evaluation (evals/cases): ${suite.status}`,
 			);
-		if (suite?.status === "available") {
+		if (sharedOnly)
+			lines.push("No local grades supplied. Showing the shared comparison.");
+		else if (suite?.status === "available") {
+			const outcomes = suite.maintainerOutcomes;
+			if (outcomes?.status === "available") {
+				lines.push(
+					`Maintainer outcomes (reported, ${outcomes.model ?? "no grades"}). Specification SHA-256: ${outcomes.specSha256}. Suite SHA-256: ${suite.suiteSha256}`,
+				);
+				for (const row of outcomes.rows) {
+					const counts = Object.entries(row.counts)
+						.map(([label, n]) => `${label} ${n}`)
+						.join(", ");
+					lines.push(
+						`  ${row.id} (${row.requirement}): ${row.assessed} of ${suite.behavioralCases} assessed. ${counts}. Sources: ${row.sources.elicited} elicited, ${row.sources.volunteered} volunteered, ${row.sources.observed} observed. ${row.unassessed} unassessed, ${row.inapplicable} inapplicable, ${row.invalid} invalid, ${row.stale} stale.`,
+					);
+				}
+			} else if (outcomes)
+				lines.push(`Maintainer outcomes: ${outcomes.status}`);
 			const results = suite.results;
 			if (results.status !== "inspected")
 				lines.push(`Results not assessed: ${results.status}`);
@@ -334,7 +364,6 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 				}
 			}
 		}
-		const shared = s.publishedSummary;
 		if (shared)
 			lines.push(
 				shared.status === "reported"
@@ -358,7 +387,22 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 					`Suite file: evals/cases/${shared.skill}.json. Hashes identify content only. Execution and delivery unverified.`,
 				);
 			}
-			if ("claimReview" in shared) {
+			if (shared.format === "ap-evaluation-summary-v5") {
+				lines.push(
+					`Shared maintainer outcomes (unverified). Specification SHA-256: ${shared.specSha256}. Suite SHA-256: ${shared.suiteSha256}.`,
+				);
+				for (const row of shared.maintainerOutcomes) {
+					const display = (side: typeof row.skill) =>
+						`${Object.entries(side.counts)
+							.map(([key, n]) => `${key} ${n}`)
+							.join(
+								", ",
+							)} (${side.sources.elicited} elicited, ${side.sources.volunteered} volunteered, ${side.sources.observed} observed)`;
+					lines.push(
+						`  ${row.id} (${row.requirement}): ${row.assessed} of ${shared.gradedCases} assessed, ${row.inapplicable} inapplicable. Skill: ${display(row.skill)}. No skill: ${display(row.baseline)}.`,
+					);
+				}
+			} else if ("claimReview" in shared) {
 				const describe = (r: typeof shared.claimReview) =>
 					`${r.affected} of ${r.assessed} affected (${r.contradicted} contradicted, ${r.insufficientEvidence} insufficient evidence)`;
 				lines.push(
