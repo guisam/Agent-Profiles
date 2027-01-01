@@ -635,7 +635,33 @@ Read `untrusted.domain[].comparison` first. A **compared** entry gives changed r
 
 This option exposes changed text from both checkouts. Treat excerpts as untrusted and potentially private. Inspect before sharing. To omit excerpts, use the metadata-only workflow above without `--domain-base`. Keep the assessment pending until a reviewer cites the relevant lines and checks the implementation. For example, an older document may restrict a policy to verification while a new release extends it to review. Check that the new command actually honors the policy before accepting the change.
 
+### Recover a baseline and expand evidence
+
+In the 0.105.0 preview, follow the comparison’s `recovery` guidance for missing or mismatched baselines. Find the trusted revision that recorded the pin and restore the reviewed map and document together in a separate clean checkout. Compare the document SHA-256 with the pin, checking line endings. If the original bytes are unavailable, ask the maintainer for them. Never replace the pin to clear a mismatch.
+
+When the packet suggests `--expand-domain 1`, repeat the same review with that option. The number is the one-based position in the reviewed map. Keep both checkouts fixed between runs.
+
+```sh
+agent-profiles maintain review --root candidate --implementation clients/codex --domain domain.json --domain-base reviewed --expand-domain 1 --json
+```
+
+Expansion includes all changed rows and full changed lines for that link. Unchanged context stays in the source files. Inspect expanded text locally for private material before sharing. Baseline and size checks still apply.
+
 ## Include review context
+
+In the 0.105.0 preview, optionally label each evidence entry. This fictional example shows the three kinds.
+
+```json
+{
+  "evidence": [
+    {"kind":"test-definition","source":"tests/review.js","text":"The test asserts that a missing policy stops review."},
+    {"kind":"reported-result","source":"Contributor log","text":"Contributor reports the check passed."},
+    {"kind":"independent-observation","source":"Maintainer run 12","observer":"Release team","revision":"example-v2","text":"Review stopped before using local policy."}
+  ]
+}
+```
+
+Older entries default to `unspecified`. Independent observations require an observer and revision. AP validates the fields only. Verify the source, independence and exact revision before relying on an observation. A test definition alone establishes no execution.
 
 The 0.71.0 preview lets maintainers explain why a change matters. A required rerun may address a pattern of agents stopping after an edit. A reviewer needs to know how often that happened and whether the change helped.
 

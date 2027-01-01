@@ -414,6 +414,7 @@ test("context adds sourced claims to untrusted review material without clearing 
 	const packet = JSON.parse(run.stdout);
 	const context = packet.untrusted.context;
 	assert.equal(context.file, "context.json");
+	assert.equal(context.evidence[0].kind, "unspecified");
 	for (const field of ["philosophy", "rationale", "decisions", "evidence"])
 		assert.ok(context[field][0].source);
 	assert.equal(packet.untrusted.requirements[1].priorDefects.length, 1);
@@ -426,6 +427,26 @@ test("context adds sourced claims to untrusted review material without clearing 
 		}),
 	);
 	const flagged = JSON.parse(review().stdout);
+	const entry = { source: "fixture", text: "synthetic observation" };
+	const observation = { ...entry, kind: "independent-observation" };
+	writeFileSync(file, JSON.stringify({ evidence: [observation] }));
+	assert.match(review().stderr, /observer and revision/);
+	writeFileSync(
+		file,
+		JSON.stringify({
+			evidence: [
+				{ ...entry, kind: "test-definition" },
+				{ ...entry, kind: "reported-result" },
+				{ ...observation, observer: "review team", revision: "fixture-v1" },
+			],
+		}),
+	);
+	const classified = JSON.parse(review().stdout);
+	assert.deepEqual(
+		classified.untrusted.context.evidence.map((e) => e.kind),
+		["test-definition", "reported-result", "independent-observation"],
+	);
+	assert.equal(classified.status, "pending semantic review");
 	assert.ok(flagged.security.findings.some((f) => f.path === "context.json"));
 	assert.doesNotMatch(
 		flagged.instructions.join(" "),
@@ -510,7 +531,7 @@ test("review compares only pinned base documents and reports line evidence witho
 		JSON.stringify([{ id: "TDD-001", path: "guide.md", sha256: pin }]),
 	);
 	writeFileSync(join(root, "domain.json"), "[]");
-	function run(directory = base) {
+	function run(directory = base, ...extra) {
 		return spawnSync(
 			process.execPath,
 			[
@@ -525,13 +546,14 @@ test("review compares only pinned base documents and reports line evidence witho
 				"domain.json",
 				"--domain-base",
 				directory,
+				...extra,
 				"--json",
 			],
 			{ encoding: "utf8" },
 		);
 	}
-	function comparison() {
-		const result = run();
+	function comparison(...args) {
+		const result = run(base, ...args);
 		assert.equal(result.status, 0, result.stderr);
 		const packet = JSON.parse(result.stdout);
 		assert.equal(packet.status, "pending semantic review");
@@ -557,8 +579,18 @@ test("review compares only pinned base documents and reports line evidence witho
 	assert.equal(limited.gapAfterRow, 6);
 	assert.equal(limited.rows.at(-1).current.line, 16);
 	assert.equal(limited.rows[0].current.truncated, true);
+	assert.match(limited.expand, /--expand-domain 1/);
+	const full = comparison("--expand-domain", "1");
+	assert.equal(full.omittedRows, 0);
+	assert.equal(full.rows.length, 16);
+	assert.equal(full.rows[7].current.text.length, 320);
+	assert.match(
+		run(base, "--expand-domain", "2").stderr,
+		/existing domain link/,
+	);
 	writeFileSync(before, "unreviewed sensitive version");
-	const stale = comparison();
+	const stale = comparison("--expand-domain", "1");
+	assert.match(stale.recovery, /Do not replace the pin/);
 	assert.equal(stale.status, "baseline-mismatch");
 	assert.equal(stale.rows, undefined);
 	rmSync(before);

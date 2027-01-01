@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.105.0 development preview — Review evidence and recovery
+
+After release, install `@guisam/agent-profiles@0.105.0` on Node 24. No migration is required. [Recover reviewed documents and expand changed lines](Maintain-init#recover-a-baseline-and-expand-evidence) or [label evidence](Maintain-init#include-review-context). For older CLIs omit `--expand-domain` and keep only `source` and `text` in evidence records.
+
 ## 0.104.0 development preview — Compare domain documents
 
 After release, install `@guisam/agent-profiles@0.104.0` on Node 24. No migration is required. Add [a reviewed directory](Maintain-init#compare-reviewed-and-proposed-documents) with `--domain-base` only when you want changed Markdown excerpts included in the review packet. On 0.103.0 omit this flag.
