@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.102.0 development preview — Guided ratings and portable comparisons
+
+After release, install `@guisam/agent-profiles@0.102.0` or later on Node 24. No YAML migration is needed. Use [the guide](Skill-library#define-outcomes-for-your-skill) for fingerprints and [share paired counts](Skill-library#share-maintainer-outcome-comparisons) with `--include-maintainer-outcomes`. Earlier formats stay available.
+
 ## 0.101.0 development preview — Local maintainer outcomes
 
 After release, upgrade on Node 24 with `npm install --save-dev --save-exact @guisam/agent-profiles@0.101.0`. No YAML or existing grade migration is required. [Define outcomes for your skill](Skill-library#define-outcomes-for-your-skill) to opt in. Adding definitions changes the suite fingerprint, so regenerate any affected summaries after review.

@@ -1,5 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
+import { compareOutcomes, validComparison } from "./evaluation-outcomes.ts";
 import {
 	discoverEvaluation,
 	type parseOutcome,
@@ -18,6 +19,10 @@ const pairedScope = {
 	baseline: "declared without skill",
 } as const;
 
+const maintainerScope = {
+	...pairedScope,
+	format: "ap-evaluation-summary-v5",
+} as const;
 const claimScope = {
 	...pairedScope,
 	format: "ap-evaluation-summary-v3",
@@ -154,6 +159,7 @@ export function evaluationSummary(
 	report: {
 		root: string;
 		skills: {
+			directory: string;
 			evaluationId?: string | null;
 			sha256: string;
 			bodySha256: string;
@@ -165,6 +171,7 @@ export function evaluationSummary(
 	baseline?: string,
 	includeClaims = false,
 	includeOutcomes = false,
+	includeMaintainer = false,
 ) {
 	if (!publicModel(model))
 		throw new Error("Choose an explicit public executor ID with --model");
@@ -206,6 +213,12 @@ export function evaluationSummary(
 		passedExpectations,
 		totalExpectations,
 	};
+	if (includeMaintainer && (includeClaims || includeOutcomes))
+		throw new Error(
+			"Export maintainer outcomes separately from code review claims.",
+		);
+	if (includeMaintainer && !baseline)
+		throw new Error("--include-maintainer-outcomes requires --baseline");
 	if ((includeClaims || includeOutcomes) && baseline === undefined)
 		throw new Error("--include-claims requires --baseline");
 	if (baseline === undefined) return { ...scope, ...counts };
@@ -219,10 +232,16 @@ export function evaluationSummary(
 		throw new Error(
 			"Use a distinct directory for the declared no-skill baseline.",
 		);
-	const other = discoverEvaluation(dir, name, true, {
-		bytes: 2 * 1024 * 1024,
-		grades: { bytes: 2 * 1024 * 1024, remaining: 256 },
-	});
+	const other = discoverEvaluation(
+		dir,
+		name,
+		true,
+		{
+			bytes: 2 * 1024 * 1024,
+			grades: { bytes: 2 * 1024 * 1024, remaining: 256 },
+		},
+		includeMaintainer ? skill.directory : undefined,
+	);
 	if (
 		other.status !== "available" ||
 		other.suiteSha256 !== suite.suiteSha256 ||
@@ -246,6 +265,17 @@ export function evaluationSummary(
 				"Comparison requires complete valid grades for the same executor.",
 			);
 		baselinePassedExpectations += grade.passed;
+	}
+	if (includeMaintainer) {
+		const result = {
+			...maintainerScope,
+			...counts,
+			baselinePassedExpectations,
+			...compareOutcomes(suite.maintainerOutcomes, other.maintainerOutcomes),
+		};
+		if (Buffer.byteLength(JSON.stringify(result, null, 2)) >= 65536)
+			throw new Error("Comparison exceeds the 64 KiB reader limit");
+		return result;
 	}
 	if (includeClaims || includeOutcomes) {
 		const pair = {
@@ -284,9 +314,10 @@ type Summary = ReturnType<typeof evaluationSummary>;
 function valid(v: unknown, name: string): v is Summary {
 	if (!v || typeof v !== "object" || Array.isArray(v)) return false;
 	const row = v as Record<string, unknown>;
+	const custom = row.format === maintainerScope.format;
 	const detailed = row.format === outcomeScope.format;
 	const claims = detailed || row.format === claimScope.format;
-	const paired = claims || row.format === pairedScope.format;
+	const paired = custom || claims || row.format === pairedScope.format;
 	const counts = [
 		"behavioralCases",
 		"gradedCases",
@@ -296,6 +327,7 @@ function valid(v: unknown, name: string): v is Summary {
 	] as const;
 	const fields = [
 		...Object.keys(scope),
+		...(custom ? ["specSha256", "maintainerOutcomes"] : []),
 		"skill",
 		"model",
 		"skillSha256",
@@ -311,13 +343,15 @@ function valid(v: unknown, name: string): v is Summary {
 		return false;
 	if (
 		!Object.entries(
-			detailed
-				? outcomeScope
-				: claims
-					? claimScope
-					: paired
-						? pairedScope
-						: scope,
+			custom
+				? maintainerScope
+				: detailed
+					? outcomeScope
+					: claims
+						? claimScope
+						: paired
+							? pairedScope
+							: scope,
 		).every(([k, value]) => row[k] === value) ||
 		row.skill !== name ||
 		!publicModel(row.model)
@@ -326,6 +360,7 @@ function valid(v: unknown, name: string): v is Summary {
 	for (const digest of [
 		row.skillSha256,
 		row.suiteSha256,
+		...(custom ? [row.specSha256] : []),
 		...(detailed ? [row.bodySha256] : []),
 	])
 		if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest))
@@ -343,6 +378,7 @@ function valid(v: unknown, name: string): v is Summary {
 		totalExpectations,
 	} = row as Summary;
 	return (
+		(!custom || validComparison(row.maintainerOutcomes, gradedCases)) &&
 		(!claims ||
 			(validAggregate(row.claimReview, gradedCases) &&
 				validAggregate(row.baselineClaimReview, gradedCases))) &&
@@ -400,6 +436,30 @@ export function publishedSummary(
 				row.behavioralCases !== evaluation.behavioralCases))
 	)
 		return { status: "stale" } as const;
+	if (
+		row.format === maintainerScope.format &&
+		evaluation.status === "available"
+	) {
+		const local = evaluation.maintainerOutcomes;
+		if (
+			local?.status !== "available" ||
+			row.specSha256 !== local.specSha256 ||
+			row.maintainerOutcomes.length !== local.rows.length ||
+			row.maintainerOutcomes.some((r, i) => {
+				const definition = local.rows[i];
+				return (
+					r.id !== definition.id ||
+					r.requirement !== definition.requirement ||
+					Object.keys(definition.counts).length !==
+						Object.keys(r.skill.counts).length ||
+					Object.keys(definition.counts).some(
+						(k) => !Object.hasOwn(r.skill.counts, k),
+					)
+				);
+			})
+		)
+			return { status: "invalid" } as const;
+	}
 	return {
 		...row,
 		status: "reported",

@@ -11,6 +11,8 @@ function text(v: unknown): v is string {
 function identifier(v: unknown): v is string {
 	return typeof v === "string" && /^[a-z][a-z0-9_-]{0,47}$/.test(v);
 }
+// Keep case-level applicability out of JSON while checking aligned, complete suites.
+const excluded = Symbol("excluded");
 function definitions(value: unknown, requirements: Set<string>) {
 	if (!Array.isArray(value) || !value.length || value.length > 32) return;
 	const rows = [];
@@ -43,6 +45,7 @@ function definitions(value: unknown, requirements: Set<string>) {
 			counts[label.id] = 0;
 		}
 		rows.push({
+			[excluded]: [] as number[],
 			id: item.id,
 			requirement: item.requirement,
 			counts,
@@ -90,7 +93,7 @@ export function summarizeOutcomes(
 	const models = new Set(reviews.map((r) => r.model));
 	if (models.size > 1 || models.has("unknown"))
 		return { status: "mixed or unknown executors" } as const;
-	for (const { review } of reviews) {
+	for (const [index, { review }] of reviews.entries()) {
 		if (review === undefined) continue;
 		const ratings = record(review) ? review.ratings : null;
 		const valid =
@@ -122,7 +125,10 @@ export function summarizeOutcomes(
 			const { label, source } = rating;
 			if (label === "unassessed" || label === "inapplicable") {
 				if (source !== undefined) row.invalid++;
-				else if (label === "inapplicable") row.inapplicable++;
+				else if (label === "inapplicable") {
+					row.inapplicable++;
+					row[excluded].push(index);
+				}
 				continue;
 			}
 			if (
@@ -149,4 +155,122 @@ export function summarizeOutcomes(
 		model: reviews[0]?.model ?? null,
 		rows,
 	} as const;
+}
+
+type Review =
+	| ReturnType<typeof summarizeOutcomes>
+	| { status: "numbered cases required" };
+type Row = Extract<Review, { status: "available" }>["rows"][number];
+function totals(row: Row) {
+	return { counts: row.counts, sources: row.sources };
+}
+export function compareOutcomes(left?: Review, right?: Review) {
+	if (
+		left?.status !== "available" ||
+		right?.status !== "available" ||
+		left.specSha256 !== right.specSha256
+	)
+		throw new Error(
+			"Require valid outcome definitions and a matching SPECIFICATION.md in both directories. Run library outcome-guide on each.",
+		);
+	const outcomes = left.rows.map((row, index) => {
+		const other = right.rows[index];
+		if (
+			!other ||
+			other.id !== row.id ||
+			[row, other].some(
+				(r) => r.invalid || r.stale || r.unassessed || !r.assessed,
+			)
+		)
+			throw new Error(
+				`Complete both reviews for ${row.id} with current fingerprints and at least one applicable case.`,
+			);
+		if (row[excluded].join(",") !== other[excluded].join(","))
+			throw new Error(
+				`Match inapplicable cases for ${row.id} before comparing.`,
+			);
+		return {
+			id: row.id,
+			requirement: row.requirement,
+			assessed: row.assessed,
+			inapplicable: row.inapplicable,
+			skill: totals(row),
+			baseline: totals(other),
+		};
+	});
+	return { specSha256: left.specSha256, maintainerOutcomes: outcomes };
+}
+
+function exact(
+	value: unknown,
+	keys: string[],
+): value is Record<string, unknown> {
+	return (
+		record(value) &&
+		Object.keys(value).length === keys.length &&
+		keys.every((k) => Object.hasOwn(value, k))
+	);
+}
+function breakdown(value: unknown, total: number) {
+	return (
+		record(value) &&
+		Object.values(value).every(
+			(n) =>
+				typeof n === "number" &&
+				Number.isSafeInteger(n) &&
+				n >= 0 &&
+				n <= total,
+		) &&
+		Object.values(value).reduce<number>((a, b) => a + Number(b), 0) === total
+	);
+}
+export function validComparison(value: unknown, cases: number) {
+	if (!Array.isArray(value) || !value.length || value.length > 32) return false;
+	const seen = new Set<string>();
+	return value.every((row) => {
+		if (
+			!exact(row, [
+				"id",
+				"requirement",
+				"assessed",
+				"inapplicable",
+				"skill",
+				"baseline",
+			]) ||
+			!identifier(row.id) ||
+			seen.has(row.id) ||
+			!text(row.requirement) ||
+			row.requirement.length > 64 ||
+			!/^[A-Z][A-Z0-9]*-[0-9]{3,}$/.test(row.requirement)
+		)
+			return false;
+		seen.add(row.id);
+		const { assessed, inapplicable, skill, baseline } = row;
+		if (
+			typeof assessed !== "number" ||
+			!Number.isSafeInteger(assessed) ||
+			assessed < 1 ||
+			inapplicable !== cases - assessed ||
+			assessed > cases ||
+			!exact(skill, ["counts", "sources"]) ||
+			!exact(baseline, ["counts", "sources"]) ||
+			!record(skill.counts)
+		)
+			return false;
+		const keys = Object.keys(skill.counts);
+		return (
+			keys.length >= 2 &&
+			keys.length <= 16 &&
+			keys.every(
+				(id) => identifier(id) && !["unassessed", "inapplicable"].includes(id),
+			) &&
+			exact(baseline.counts, keys) &&
+			[skill, baseline].every(
+				(side) =>
+					breakdown(side.counts, assessed) &&
+					exact(side.sources, ["elicited", "volunteered", "observed"]) &&
+					breakdown(side.sources, assessed),
+			)
+		);
+	});
 }

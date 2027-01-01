@@ -427,9 +427,17 @@ In library preview, **affected** counts cases with at least one flag. **Contradi
 
 ### Define outcomes for your skill
 
-In the 0.101.0 development preview, maintainers can record what happened separately from how many instructions the agent followed. These ratings are local and advisory. AP reads the ratings without running code or judging answers.
+In the 0.102.0 development preview, maintainers can record what happened separately from how many instructions the agent followed. These ratings are local and advisory. AP reads the ratings without running code or judging answers.
 
 From a checkout, try `agent-profiles library preview examples/evaluation-outcomes`. The interview example distinguishes a confirmed rule, an explicit open question, an assumption and an omission. The testing example distinguishes sound coverage decisions, missed gaps and redundant checks. Both start unassessed.
+
+Ask your agent to use `ap-author-skill` to identify release risks, draft labels for your specification, and rate only existing answers. The read-only guide prints a draft without changing files.
+
+```sh
+agent-profiles library outcome-guide ./library requirements-interview
+```
+
+Run it first to draft definitions and again after saving them for a ready-to-merge `draft.outcome_review` with both fingerprints. Keep an unassessed rating until you have checked the answer. Local preview needs no baseline.
 
 1. Give the behavior a requirement ID in the skill's `SPECIFICATION.md`. Preview parses the specification and checks the ID. Use `maintain verify` separately to check test mappings.
 2. Add `outcome_definitions` to the numbered `evals/cases/<id>.json` suite. Each entry has an `id`, `requirement`, `definition` and a list of `labels` with an `id` and an `example` each. Use up to 32 outcomes and 2–16 labels per outcome. IDs start with a lowercase ASCII letter and use up to 48 lowercase letters, digits, hyphens or underscores. Keep IDs stable. Include scripted replies in a case's `follow_up` array so changing them changes the suite fingerprint.
@@ -449,7 +457,17 @@ From a checkout, try `agent-profiles library preview examples/evaluation-outcome
 
 Use `elicited` for information obtained through a question, `volunteered` for information supplied independently and `observed` for behavior you saw. Use `{"label":"inapplicable"}` when a case does not exercise the outcome. Omit a rating or use `{"label":"unassessed"}` when it has not been reviewed. Neither counts as success.
 
-Run preview again to see label counts, sources and coverage. Changed suite or specification bytes make earlier ratings stale. Reassess them before updating digests. Keep one executor per results directory. These fingerprints identify review materials only. Portable reports do not include these ratings.
+Run preview again to see label counts, sources and coverage. Changed suite or specification bytes make earlier ratings stale. Reassess them before updating digests. Keep one executor per results directory. These fingerprints identify review materials only. Default exports keep ratings private.
+
+### Share maintainer outcome comparisons
+
+Use a distinct no-skill results directory with identical suite bytes (including definitions and scripted replies) and an identical specification at the same relative path. You can keep a copy of the library for grading without delivering the skill. Grade the same cases with the same executor. Resolve stale or missing ratings first. Inapplicable cases must match by case, with at least one applicable case per outcome.
+
+```sh
+agent-profiles library evaluation-summary ./library requirements-interview --model demo-1 --baseline ./without-skill --include-maintainer-outcomes
+```
+
+Inspect the version 5 JSON before sharing. Save it as `evals/summaries/requirements-interview.json` alongside the matching skill tree and run `agent-profiles library preview ./shared`. Share only public IDs, label counts, source counts, model, expectation totals and fingerprints. Keep raw grades and private replies outside that folder. Without a matching suite consumers cannot verify the definitions. Execution remains unverified. Older readers can use the default paired export without this flag. The separate `--include-outcomes` option is for code review.
 
 ### Compare consequential defects and review effort
 
