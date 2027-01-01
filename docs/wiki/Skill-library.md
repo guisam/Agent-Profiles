@@ -289,6 +289,40 @@ AP checks up to 256 grading paths, with a separate 2 MiB budget for reports
 and a 64 KiB limit per file. It withholds scores for malformed, conflicting
 or unreadable grades and distinguishes unchecked cases from missing files.
 
+### Share a result without publishing the research
+
+In the 0.96.0 development preview, use a library with `skills/` and
+`evals/` side by side. Choose a skill and the exact reported executor model
+you are willing to disclose. Run this in your private workspace first.
+
+```sh
+agent-profiles library evaluation-summary ./private-library code-review-and-quality --model demo-model
+```
+
+Replace `demo-model` with the executor ID from local preview. Review the
+JSON before copying it to `evals/summaries/code-review-and-quality.json` in
+the public library. AP only prints the summary. It never publishes it.
+The first format supports one shared summary per skill at a time.
+
+The output names the skill and executor, fingerprints the current skill tree
+and case file, and counts graded cases and passed expectations. Review
+identifiers and fingerprints for sensitivity. The summary excludes prompts,
+evidence text, transcripts, paths, timestamps and other models' names.
+AP refuses export if no grades match or a grading file is invalid, unreadable
+or unchecked. Missing cases and grades from other models stay in the suite
+denominator.
+
+Consumers run `agent-profiles library preview ./public-library`. For example,
+a synthetic report might show one of four cases graded and three of four
+expectations passed. That describes one case only. The consumer needs the
+same skill files but can omit the private suite and grading files. AP flags
+an unavailable suite and withholds stale scores when the skill or an available
+suite changes. JSON consumers can inspect `skills[].publishedSummary`.
+
+This is a publisher claim. Fingerprints identify files at export time.
+They do not establish what was tested, authenticate the publisher, prove
+an improvement over a baseline or grant approval to install.
+
 ## Load a model-specific skill dependency
 
 Starting from scratch? [Try grill-me in a disposable T3 project](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).

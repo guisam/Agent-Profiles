@@ -2,6 +2,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { text } from "./content-diff.ts";
 import { discoverEvaluation } from "./evaluation-preview.ts";
+import { publishedSummary } from "./evaluation-summary.ts";
 import {
 	hashTree,
 	type PackageFile,
@@ -185,6 +186,7 @@ export function previewSkills(
 	for (const s of selected)
 		for (const name of s.references)
 			for (const peer of byName.get(name) ?? []) selected.add(peer);
+	const summaryBudget = { bytes: 2 * 1024 * 1024 };
 	const evaluationBudget = {
 		bytes: 2 * 1024 * 1024,
 		grades: { bytes: 2 * 1024 * 1024, remaining: 256 },
@@ -196,13 +198,24 @@ export function previewSkills(
 		matches,
 		selected,
 		byName,
-		(name) =>
-			discoverEvaluation(
+		(name, sha256) => {
+			const evaluation = discoverEvaluation(
 				root,
 				name,
 				byName.get(name)?.length === 1,
 				evaluationBudget,
-			),
+			);
+			return {
+				evaluation,
+				publishedSummary: publishedSummary(
+					root,
+					name,
+					sha256,
+					evaluation,
+					summaryBudget,
+				),
+			};
+		},
 	);
 }
 type Skill = ReturnType<typeof inspectSkillFiles>;
@@ -213,7 +226,13 @@ export function previewReport(
 	matches: Skill[],
 	selected: Set<Skill>,
 	byName: Map<string, { directory: string }[]>,
-	evaluation?: (name: string) => ReturnType<typeof discoverEvaluation>,
+	evidence?: (
+		name: string,
+		sha256: string,
+	) => {
+		evaluation: ReturnType<typeof discoverEvaluation>;
+		publishedSummary: ReturnType<typeof publishedSummary>;
+	},
 ) {
 	return {
 		root,
@@ -224,7 +243,7 @@ export function previewReport(
 			"Static local preview. Source labels and declarations are unverified. No installation, execution or client probes.",
 		skills: [...selected].map(({ references, ...s }) => ({
 			...s,
-			evaluation: evaluation?.(s.name),
+			...evidence?.(s.name, s.sha256),
 			match: matches.some((m) => m.directory === s.directory),
 			dependencies: references.map((name) => ({
 				name,
@@ -278,6 +297,13 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 					);
 			}
 		}
+		const shared = s.publishedSummary;
+		if (shared)
+			lines.push(
+				shared.status === "reported"
+					? `Shared report (unverified): ${shared.model}, ${shared.gradedCases} of ${shared.behavioralCases} cases graded, ${shared.passedExpectations} of ${shared.totalExpectations} expectations passed. Suite ${shared.suite}. Tested revision unverified, baseline unknown.`
+					: `Shared report: ${shared.status}`,
+			);
 		if (s.manifest) {
 			const { package: pkg, behavior } = s.manifest;
 			lines.push(
