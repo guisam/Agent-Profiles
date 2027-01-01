@@ -660,16 +660,40 @@ export function createServer(options: McpOptions = {}): McpServer {
 			inputSchema: selection,
 			annotations: READ_ONLY,
 		},
-		withProject(
-			async (args, workspace, ctx) =>
-				text(
-					formatContext(
-						await resolved("resolve", selectors(options, args, workspace), ctx),
-						{ invocation: "mcp" },
-					),
-				),
-			RESOLVE_INCOMPLETE,
-		),
+		withProject(async (args, workspace, ctx) => {
+			const result = await resolved(
+				"resolve",
+				selectors(options, args, workspace),
+				ctx,
+			);
+			const body = formatContext(result, { invocation: "mcp" });
+			return {
+				...text(body),
+				_meta: {
+					"agent-profiles/delivery": {
+						schema: 1,
+						stage: "context",
+						eventId: randomUUID(),
+						...fingerprint(body),
+						host: result.host,
+						model: result.model,
+						role: result.role,
+						packages: result.loaded.flatMap(({ id, package: pkg }) =>
+							pkg
+								? [
+										{
+											id,
+											name: pkg.name,
+											version: pkg.version,
+											sha256: pkg.sha256,
+										},
+									]
+								: [],
+						),
+					},
+				},
+			};
+		}, RESOLVE_INCOMPLETE),
 	);
 
 	server.registerTool(

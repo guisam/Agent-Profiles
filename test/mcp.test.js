@@ -304,6 +304,21 @@ test("portable #80 fixture: bound instructions stay compact while resolve delive
 	assert.ok(!result.isError, textOf(result));
 	const body = textOf(result);
 	assert.equal(body, full);
+	const receipt = result._meta["agent-profiles/delivery"];
+	assert.equal(receipt.stage, "context");
+	assert.equal(receipt.host, selection.host);
+	assert.equal(receipt.model, selection.model);
+	assert.equal(receipt.role, selection.role);
+	assert.deepEqual(receipt.packages, []);
+	assert.equal(verifyDelivery(receipt, body), "matched");
+	assert.equal(verifyDelivery(receipt, body.slice(0, -1)), "mismatched");
+	assert.equal(
+		verifyDelivery(receipt, body.replace("Scope", "scope")),
+		"mismatched",
+	);
+	assert.equal(verifyDelivery(receipt, undefined), "unobserved");
+	assert.ok(!JSON.stringify(receipt).includes(root));
+	assert.ok(!JSON.stringify(receipt).includes(finals[0]));
 	for (const line of finals) assert.ok(body.includes(line), line);
 	assert.ok(body.indexOf(finals[0]) < body.indexOf(finals[1]));
 	assert.equal(body.split("\n").at(-1), marker);
@@ -325,7 +340,24 @@ test("portable #80 fixture: bound instructions stay compact while resolve delive
 	);
 	assert.equal(shell.status, 0, shell.stderr);
 	for (const line of finals) assert.ok(shell.stdout.includes(line), line);
-	assert.equal(shell.stdout.trimEnd().split("\n").at(-1), marker);
+	assert.equal(
+		shell.stdout,
+		`${formatContext(resolveInstructions({ ...selection, identitySource: "host-stated" }))}\n`,
+	);
+
+	// A different local revision can retain the same final marker.
+	const roleFile = path.join(root, ".agent-profiles/roles/reviewer.md");
+	writeFileSync(
+		roleFile,
+		`${readFileSync(roleFile, "utf8")}\nSecond revision.\n`,
+	);
+	const next = await client.callTool({ name: "resolve", arguments: {} });
+	const changed = next._meta["agent-profiles/delivery"];
+	assert.notEqual(changed.eventId, receipt.eventId);
+	assert.notEqual(changed.sha256, receipt.sha256);
+	assert.equal(verifyDelivery(changed, textOf(next)), "matched");
+	assert.equal(verifyDelivery(receipt, textOf(next)), "mismatched");
+	assert.ok(textOf(next).endsWith(marker));
 });
 
 // #80 controlled failure: in T3 an agent reported a resolver ENOENT and then reviewed
@@ -950,6 +982,32 @@ test("invocation exposes only approved skill bodies and denies selector override
 	);
 	assert.match(receipt.packages[0].sha256, /^[a-f0-9]{64}$/);
 	assert.equal(verifyDelivery(receipt, received), "matched");
+	const startup = await connect(
+		f,
+		["--root", signed.root, "--store", signed.store, "--host", "codex"],
+		f.root,
+		{ clientName: "codex-mcp-client" },
+	);
+	const context = await startup.callTool({
+		name: "resolve",
+		arguments: { skills: ["review"] },
+		_meta: {
+			"x-codex-turn-metadata": {
+				model: "fictional-small",
+				private: "omit-this",
+			},
+		},
+	});
+	assert.ok(!context.isError, textOf(context));
+	const contextReceipt = context._meta["agent-profiles/delivery"];
+	assert.equal(contextReceipt.model, "fictional-small");
+	assert.equal(contextReceipt.host, "codex");
+	assert.deepEqual(contextReceipt.packages, receipt.packages);
+	assert.equal(verifyDelivery(contextReceipt, textOf(context)), "matched");
+	assert.doesNotMatch(
+		JSON.stringify(contextReceipt),
+		/omit-this|END OF SAMPLE/,
+	);
 	// Simulate a client with a truncated preview and no access to MCP metadata.
 	const preview = received.split("\n", 1)[0];
 	let token = /^AP recovery token: ([a-f0-9]{64}:1)\./.exec(preview)?.[1];

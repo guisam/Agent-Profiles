@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.108.0 development preview — Check startup delivery
+
+After release, install `@guisam/agent-profiles@0.108.0` on Node 24 and restart the AP MCP server. No YAML migration is required. Clients that expose tool metadata can [verify startup instructions](MCP-service#verify-startup-instructions-01080-preview). Existing clients can continue reading the same response text.
+
 ## 0.107.0 development preview — Reconcile domain decisions
 
 After release, install `@guisam/agent-profiles@0.107.0` on Node 24. No YAML migration is required. Both copies of the selected specification must pass verification for domain triage. [Review the original and variants together](Maintain-init#reconcile-a-domain-review) and use the new optional `drift reconcile` command to record local decisions.

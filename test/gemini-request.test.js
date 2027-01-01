@@ -5,6 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { fingerprint, verifyDelivery } from "../src/delivery.ts";
+import { formatContext } from "../src/diagnostics.ts";
+import { resolveInstructions } from "../src/resolve.ts";
 import { geminiHook } from "../src/gemini-request.ts";
 import { install } from "../src/install.ts";
 
@@ -72,7 +75,7 @@ function fixture(t) {
 }
 
 test("Gemini request delivery refreshes profile and selected skills without duplicating the bootstrap", (t) => {
-	const { root, invoke } = fixture(t);
+	const { root, home, invoke } = fixture(t);
 	const preview = geminiHook({ root, skills: ["testing"] }, "example-model");
 	assert.equal(preview.profile, "autonomous");
 	assert.ok(preview.loaded.some((s) => s.id === "testing"));
@@ -81,10 +84,33 @@ test("Gemini request delivery refreshes profile and selected skills without dupl
 		["alternate", "scaffolded"],
 		["example-model", "autonomous"],
 	]) {
+		const expected = formatContext(
+			resolveInstructions({
+				root,
+				host: "gemini",
+				model,
+				identitySource: "host",
+				lockMode: "required",
+				skills: ["testing"],
+				storeRoot: path.join(home, "store"),
+			}),
+			{ invocation: "gemini-hook" },
+		);
+		const receipt = { schema: 1, ...fingerprint(expected) };
 		const reply = invoke(model);
 		assert.ok(reply.hookSpecificOutput, JSON.stringify(reply));
 		const { messages } = reply.hookSpecificOutput.llm_request;
 		assert.deepEqual(messages[0], { role: "model", content: "previous" });
+		const suffix = "\n\nCurrent task:\nprivate query";
+		assert.ok(messages[1].content.endsWith(suffix));
+		const observed = messages[1].content.slice(0, -suffix.length);
+		assert.equal(verifyDelivery(receipt, observed), "matched");
+		assert.equal(verifyDelivery(receipt, observed.slice(0, -1)), "mismatched");
+		assert.equal(
+			verifyDelivery(receipt, observed.replace("Profile:", "profile:")),
+			"mismatched",
+		);
+		assert.equal(verifyDelivery(receipt, undefined), "unobserved");
 		assert.ok(messages[1].content.includes(`Profile: ${profile}`));
 		assert.match(messages[1].content, /Requested skill: testing/);
 		assert.match(

@@ -44,6 +44,19 @@ agent-profiles mcp [--root <directory>] [--store <directory>] [--host <id>]
   packaged skills over the MCP Skills extension. Needs `--model` or `--role`. See
   [Skills extension (prototype)](#skills-extension-prototype).
 
+## Verify startup instructions (0.108.0 preview)
+
+The MCP initialization message only prompts the client to call the resolver. When a rule appears to be missing, inspect a successful ordinary MCP `resolve` response at the client. Its `_meta["agent-profiles/delivery"]` receipt has `stage: "context"`. Compare the UTF-8 byte count and SHA-256 of the first decoded text block against `bytes` and `sha256` before trimming or rendering. Both equal means **matched**. A difference means **mismatched**. Missing text or a missing or invalid receipt means **unobserved**.
+
+For two runs, keep each `eventId`, project commit if known, host, model, role, package IDs, versions and digests, plus the observed result. Compare each response to its own receipt first. If both match but the hashes differ, AP prepared different text. Check the selections and revisions before attributing a regression to the model. Local edits can change the hash without changing the final marker. A hash cannot identify a Git commit.
+
+- **Codex and Claude Code** — The test MCP client can inspect the tool response. Claude’s invocation hook supplies model identity. Check skill text on the subsequent tool call.
+- **Gemini CLI** — A separate test process reads the generated BeforeModel hook reply and checks the instruction prefix against a fixture before the synthetic task. This measures hook output only. A normal MCP call uses the same context receipt as other hosts.
+- **OpenCode and Hermes** — Live bootstrap consumption remains unobserved. A project file alone provides no receipt.
+- **Shell fallback** — A parent process can compare stdout to known fixture text, including the final newline. The CLI emits no new metadata.
+
+These tests do not observe the live model request or prove compliance. Receipts are unsigned. Startup verification adds no prompt log, paging or persistent delivery history. Treat receipt metadata as private. The dedicated skill invocation endpoint retains its own recovery protocol.
+
 ## Invocation-only MCP
 
 For a manual native skill registration, start a separate stdio server with a fixed
