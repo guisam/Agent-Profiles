@@ -208,6 +208,7 @@ function validateGrade(value: unknown, rubric: string[]) {
 	)
 		return;
 	const claimReview = reviewCounts(value.claim_review);
+	const outcome = value.review_outcome;
 	const meta = object(run) ? run : {};
 	const model = meta.executor_model;
 	const timestamp = meta.timestamp;
@@ -215,6 +216,7 @@ function validateGrade(value: unknown, rubric: string[]) {
 		passed,
 		total,
 		claimReview,
+		reviewOutcome: parseOutcome(outcome, claimReview),
 		model:
 			typeof model === "string" &&
 			/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(model)
@@ -261,4 +263,33 @@ function reviewCounts(review: unknown) {
 		else return invalid;
 	}
 	return { status: "assessed", contradicted, insufficientEvidence } as const;
+}
+
+export function parseOutcome(
+	value: unknown,
+	review: ReturnType<typeof reviewCounts>,
+) {
+	if (value === undefined) return;
+	if (!object(value) || review.status !== "assessed") return null;
+	const { bodySha256, suiteSha256, result, severity, reviewSeconds } = value;
+	if (
+		(bodySha256 !== null &&
+			(typeof bodySha256 !== "string" || !/^[a-f0-9]{64}$/.test(bodySha256))) ||
+		typeof suiteSha256 !== "string" ||
+		!/^[a-f0-9]{64}$/.test(suiteSha256) ||
+		(result !== "caught" &&
+			result !== "missed" &&
+			result !== "falseAlarm" &&
+			result !== "clear") ||
+		(severity !== "major" && severity !== "minor" && severity !== "none") ||
+		(severity === "none") !==
+			(review.contradicted + review.insufficientEvidence === 0) ||
+		(reviewSeconds !== null &&
+			(typeof reviewSeconds !== "number" ||
+				!Number.isSafeInteger(reviewSeconds) ||
+				reviewSeconds < 0 ||
+				reviewSeconds > 86400))
+	)
+		return null;
+	return { bodySha256, suiteSha256, result, severity, reviewSeconds } as const;
 }

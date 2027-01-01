@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { text } from "./content-diff.ts";
@@ -114,6 +115,7 @@ export function inspectSkillFiles(
 		}),
 		directory,
 		sha256: hashTree(files),
+		bodySha256: createHash("sha256").update(entry.bytes).digest("hex"),
 		manifest,
 		explicitOnly,
 		requirements,
@@ -198,7 +200,7 @@ export function previewSkills(
 		matches,
 		selected,
 		byName,
-		(name, sha256) => {
+		(name, sha256, bodySha256) => {
 			const evaluation = discoverEvaluation(
 				root,
 				name,
@@ -213,6 +215,7 @@ export function previewSkills(
 					sha256,
 					evaluation,
 					summaryBudget,
+					bodySha256,
 				),
 			};
 		},
@@ -229,6 +232,7 @@ export function previewReport(
 	evidence?: (
 		name: string,
 		sha256: string,
+		bodySha256: string,
 	) => {
 		evaluation: ReturnType<typeof discoverEvaluation>;
 		publishedSummary: ReturnType<typeof publishedSummary>;
@@ -243,7 +247,7 @@ export function previewReport(
 			"Static local preview. Source labels and declarations are unverified. No installation, execution or client probes.",
 		skills: [...selected].map(({ references, ...s }) => ({
 			...s,
-			...evidence?.(s.name, s.sha256),
+			...evidence?.(s.name, s.sha256, s.bodySha256),
 			match: matches.some((m) => m.directory === s.directory),
 			dependencies: references.map((name) => ({
 				name,
@@ -287,11 +291,11 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 				lines.push(`Results not assessed: ${results.status}`);
 			else {
 				lines.push(
-					`Grading files: ${results.cases.filter((c) => c.status === "reported").length} reported, ${results.missing} missing, ${results.unchecked} unchecked. Skill revision unverified, baseline unknown.`,
+					`Local grading files: ${results.cases.filter((c) => c.status === "reported").length} reported, ${results.missing} missing, ${results.unchecked} unchecked. Skill revision unverified, baseline unknown.`,
 				);
 				const review = results.claimReview;
 				lines.push(
-					`Claim review (${review.status}): ${review.assessed} of ${review.total} cases assessed` +
+					`Local claim review (${review.status}): ${review.assessed} of ${review.total} cases assessed` +
 						(review.status !== "unassessed"
 							? `, ${review.affected} affected, ${review.contradicted} contradicted, ${review.insufficientEvidence} insufficient evidence`
 							: "") +
@@ -317,15 +321,31 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 		if (shared)
 			lines.push(
 				shared.status === "reported"
-					? `Shared report (unverified): ${shared.model}, ${shared.gradedCases} of ${shared.behavioralCases} cases graded, ${shared.passedExpectations} of ${shared.totalExpectations} expectations passed. Suite ${shared.suite}. Tested revision unverified. ${shared.baseline === "unknown" ? "Baseline unknown." : formatBaseline(shared)}`
+					? `Shared report (unverified): ${shared.model}, ${shared.gradedCases} of ${shared.behavioralCases} cases graded, ${shared.passedExpectations} of ${shared.totalExpectations} expectations passed. Suite ${shared.suite}. ${shared.format === "ap-evaluation-summary-v4" ? "Tested hashes declared by reviewer." : "Tested revision unverified."} ${shared.baseline === "unknown" ? "Baseline unknown." : formatBaseline(shared)}`
 					: `Shared report: ${shared.status}`,
 			);
 		if (shared?.status === "reported" && shared.baseline !== "unknown") {
-			if (shared.format === "ap-evaluation-summary-v3") {
+			if (shared.format === "ap-evaluation-summary-v4") {
+				const describe = (t: typeof shared.outcomes) =>
+					`${t.caught} caught, ${t.missed} missed. Clean controls with a spurious finding: ${t.falseAlarm} of ${t.clear + t.falseAlarm}. Unsupported claims by worst impact per response: ${t.major} major, ${t.minor} minor. Follow-up time: ${t.timed ? `${t.reviewSeconds}s across ${t.timed} of ${shared.gradedCases} responses` : "unmeasured"}.`;
+				lines.push(
+					"Consequential defect cases (reviewer reported). A spurious finding can occur even with a correct merge decision.",
+					`Skill: ${describe(shared.outcomes)}`,
+					`No skill: ${describe(shared.baselineOutcomes)}`,
+					`Matched SKILL.md SHA-256: ${shared.bodySha256}`,
+					"Suite SHA-256: " +
+						shared.suiteSha256 +
+						(shared.suite === "matched"
+							? " (matched local cases)"
+							: " (cases unavailable, request matching suite)"),
+					`Suite file: evals/cases/${shared.skill}.json. Hashes identify content only. Execution and delivery unverified.`,
+				);
+			}
+			if ("claimReview" in shared) {
 				const describe = (r: typeof shared.claimReview) =>
 					`${r.affected} of ${r.assessed} affected (${r.contradicted} contradicted, ${r.insufficientEvidence} insufficient evidence)`;
 				lines.push(
-					`Shared claim review: skill ${describe(shared.claimReview)}. Baseline ${describe(shared.baselineClaimReview)}.`,
+					`Shared claim review: skill ${describe(shared.claimReview)}. Baseline ${describe(shared.baselineClaimReview)}. Affected counts responses. Categories count individual claims, so one response can contribute multiple flags.`,
 				);
 			} else lines.push("Claim counts not shared.");
 		}
