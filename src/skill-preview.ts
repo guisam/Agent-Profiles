@@ -301,7 +301,7 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 		if (shared)
 			lines.push(
 				shared.status === "reported"
-					? `Shared report (unverified): ${shared.model}, ${shared.gradedCases} of ${shared.behavioralCases} cases graded, ${shared.passedExpectations} of ${shared.totalExpectations} expectations passed. Suite ${shared.suite}. Tested revision unverified, baseline unknown.`
+					? `Shared report (unverified): ${shared.model}, ${shared.gradedCases} of ${shared.behavioralCases} cases graded, ${shared.passedExpectations} of ${shared.totalExpectations} expectations passed. Suite ${shared.suite}. Tested revision unverified. ${shared.baseline === "unknown" ? "Baseline unknown." : formatBaseline(shared)}`
 					: `Shared report: ${shared.status}`,
 			);
 		if (s.manifest) {
@@ -350,4 +350,20 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 		"Review before use. Heuristics may miss requirements. A local match does not establish availability or safety.",
 	);
 	return lines.join("\n");
+}
+
+function formatBaseline(report: {
+	passedExpectations: number;
+	baselinePassedExpectations: number;
+	totalExpectations: number;
+}) {
+	const { passedExpectations, baselinePassedExpectations, totalExpectations } =
+		report;
+	const delta = Number(
+		(
+			((passedExpectations - baselinePassedExpectations) * 100) /
+			totalExpectations
+		).toFixed(3),
+	);
+	return `Declared no-skill baseline: ${baselinePassedExpectations} of ${totalExpectations} expectations passed. Difference: ${delta > 0 ? "+" : ""}${delta} percentage points.`;
 }

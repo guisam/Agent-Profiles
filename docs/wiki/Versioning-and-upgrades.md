@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.97.0 development preview — Baseline comparison
+
+After release, upgrade to `@guisam/agent-profiles@0.97.0` or later to
+generate and read [paired summaries](Skill-library#compare-against-a-no-skill-baseline).
+The optional `--baseline` directory selects summary format v2. Existing
+v1 summaries remain readable and the original command still emits v1.
+Older readers may mark v2 invalid. No YAML migration is required.
+
 ## 0.96.0 development preview — Portable evaluation summaries
 
 After release, install `@guisam/agent-profiles@0.96.0` or later. No YAML
