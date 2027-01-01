@@ -120,6 +120,7 @@ export function reviewDomain(
 	ids: Set<string>,
 	base?: string,
 	expand?: number,
+	metadataOnly = false,
 ) {
 	const reviewed = base === undefined ? undefined : realpathSync(base);
 	if (reviewed === root)
@@ -175,21 +176,25 @@ export function reviewDomain(
 			snapshots.set(path, pair);
 		}
 		const currentSha256 = pair.current?.digest ?? null;
-		const comparison = reviewed
-			? compare(
-					pair.previous,
-					pair.current,
-					sha256,
-					index + 1,
-					expand === index + 1,
-				)
-			: undefined;
+		const comparison =
+			reviewed && !metadataOnly
+				? compare(
+						pair.previous,
+						pair.current,
+						sha256,
+						index + 1,
+						expand === index + 1,
+					)
+				: undefined;
 		return {
 			id,
 			path,
 			sha256,
 			currentSha256,
 			...(comparison ? { comparison } : {}),
+			...(metadataOnly
+				? { baselineSha256: pair.previous?.digest ?? null }
+				: {}),
 			status: !currentSha256
 				? "unavailable"
 				: !sha256

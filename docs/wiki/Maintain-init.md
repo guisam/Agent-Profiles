@@ -761,6 +761,22 @@ Use `maintain guidance` to locate prior records. Matches for AP-generated decisi
 
 Keep the generated filenames and headers intact. AP reads dated decisions in the root decisions directory, up to 512 directory entries and 64 KiB per record. A missing predecessor, cycle or competing successors requires manual reconciliation. Old files remain unchanged. Unrelated Markdown has no inferred status.
 
+## Trace a document change to implementations
+
+In the 0.106.0 development preview, use the [reviewed domain map](#check-domain-references) to find client and model variants that need another look after a project rule changes. Use a complete, trusted library checkout for the baseline, including its skill-drift.json. Run one comparison per specification and map.
+
+```sh
+agent-profiles drift triage --root candidate --baseline reviewed --domain domain.json --domain-spec canonical/SPECIFICATION.md
+```
+
+Both file arguments are relative to the reviewed root. Choose the exact inline or sidecar specification path from the mapping. Keep the guide outside the skill trees if you want to isolate its impact from ordinary file drift. Check proposed map changes separately. A missing or retargeted baseline mapping stops the comparison so you can reconcile it first.
+
+For example, if a testing guide linked to TDD-001 changes, every tracked implementation of that specification needs review, even when its skill text is unchanged. The preview groups variants by skill and uses existing moderator routing and specification severity rules with a minimum of review. Requirements with identical IDs in other specifications do not inherit the finding. Missing documents, unpinned links and mismatched baselines also need review.
+
+Add `--json` to inspect `findings[].variants[].domain` for requirement IDs, paths, digests and status. Domain checks supply metadata only. Ordinary skill changes can still include excerpts. Other skills remain eligible for ordinary drift findings, but retirement suggestions are withheld for groups outside the selected scope. Triage never posts a ticket or updates a pin.
+
+Use [document comparison](#compare-reviewed-and-proposed-documents) for the affected implementation before deciding whether to change its instructions. A changed document alone cannot establish a regression.
+
 ## Prioritize drift across variants
 
 Available in the 0.78.2 source preview. With Node 24, run this from the AP checkout. Replace the two paths with your current library and a separate copy of the files at the reviewed revision.

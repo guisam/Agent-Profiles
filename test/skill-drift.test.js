@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	appendFileSync,
 	cpSync,
@@ -435,4 +437,89 @@ test("preview quotes shared changes once with bounded untrusted lines and withho
 	const hidden = triageDrift(root, baseline);
 	assert.match(formatTriage(hidden), /sensitive wording withheld/);
 	assert.doesNotMatch(JSON.stringify(hidden), /fixture-value/);
+});
+
+test("domain triage groups only variants using the reviewed specification, even with unchanged skill trees", (t) => {
+	const root = pilot(t),
+		baseline = pilot(t);
+	const spec = "canonical/SPECIFICATION.md";
+	cpSync("examples/skill-verification/SPECIFICATION.md", join(baseline, spec));
+	cpSync(join(baseline, "canonical"), join(baseline, "other"), {
+		recursive: true,
+	});
+	const manifest = join(baseline, "skill-drift.json");
+	const entries = JSON.parse(readFileSync(manifest, "utf8"));
+	entries[0].model = "example-model";
+	entries.push({ ...entries[0], skill: "other" });
+	writeFileSync(manifest, JSON.stringify(entries));
+	const mapped = skillDrift(baseline).map(
+		({ skill, client, adaptation, model, current, rationale }) => ({
+			skill,
+			client,
+			adaptation,
+			model,
+			reviewed: current,
+			rationale,
+		}),
+	);
+	writeFileSync(manifest, JSON.stringify(mapped));
+	const pin = createHash("sha256").update("original").digest("hex");
+	writeFileSync(
+		join(baseline, "domain.json"),
+		JSON.stringify([{ id: "TDD-001", path: "guide.md", sha256: pin }]),
+	);
+	writeFileSync(join(baseline, "guide.md"), "original");
+	cpSync(baseline, root, { recursive: true });
+	const run = () =>
+		triageDrift(root, baseline, {}, undefined, {
+			map: "domain.json",
+			specification: spec,
+		});
+	assert.equal(run().tickets, 0);
+	writeFileSync(join(root, "guide.md"), "PRIVATE CHANGED DOCUMENT");
+	writeFileSync(join(root, "domain.json"), "[]");
+	assert.equal(triageDrift(root, baseline).tickets, 0);
+	const report = run();
+	assert.deepEqual(report.retire, []);
+	const cli = spawnSync(
+		process.execPath,
+		[
+			"bin/agent-profiles.ts",
+			"drift",
+			"triage",
+			"--root",
+			root,
+			"--baseline",
+			baseline,
+			"--domain",
+			"domain.json",
+			"--domain-spec",
+			spec,
+			"--json",
+		],
+		{ encoding: "utf8" },
+	);
+	assert.equal(cli.status, 0, cli.stderr);
+	assert.deepEqual(JSON.parse(cli.stdout), JSON.parse(JSON.stringify(report)));
+	assert.equal(report.tickets, 1);
+	const [group] = report.findings;
+	assert.equal(group.level, "review");
+	assert.equal(group.variants.length, 2);
+	assert.equal(group.variants[0].model, "example-model");
+	assert.equal(group.variants[1].domain[0].id, "TDD-001");
+	assert.match(formatTriage(report), /TDD-001 .*changed.*guide.md/);
+	assert.doesNotMatch(JSON.stringify(report), /PRIVATE CHANGED/);
+	rmSync(join(root, "guide.md"));
+	assert.equal(run().findings[0].variants[0].domain[0].status, "unavailable");
+	writeFileSync(join(root, "guide.md"), "original");
+	writeFileSync(join(baseline, "guide.md"), "wrong revision");
+	assert.equal(
+		run().findings[0].variants[0].domain[0].status,
+		"baseline-mismatch",
+	);
+	writeFileSync(
+		join(root, "skill-drift.json"),
+		JSON.stringify(mapped.slice(1)),
+	);
+	assert.throws(run, /missing or retargeted/);
 });

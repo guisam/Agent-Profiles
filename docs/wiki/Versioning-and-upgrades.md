@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.106.0 development preview — Domain impact in drift triage
+
+After release, install `@guisam/agent-profiles@0.106.0` on Node 24. No migration is required. To [trace domain changes to variants](Maintain-init#trace-a-document-change-to-implementations), add `--domain` and `--domain-spec` to drift triage with a reviewed baseline. Omit both on older versions.
+
 ## 0.105.0 development preview — Review evidence and recovery
 
 After release, install `@guisam/agent-profiles@0.105.0` on Node 24. No migration is required. [Recover reviewed documents and expand changed lines](Maintain-init#recover-a-baseline-and-expand-evidence) or [label evidence](Maintain-init#include-review-context). For older CLIs omit `--expand-domain` and keep only `source` and `text` in evidence records.
