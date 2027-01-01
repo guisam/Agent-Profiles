@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.96.0 development preview — Portable evaluation summaries
+
+After release, install `@guisam/agent-profiles@0.96.0` or later. No YAML
+migration is required. Existing local grades can be summarized without
+rerunning evaluations. Review the [sharing instructions](Skill-library#share-a-result-without-publishing-the-research)
+before adding a summary to a public library.
+
 ## 0.95.0 development preview — Reported grades
 
 After release, upgrade to `@guisam/agent-profiles@0.95.0` or later and rerun

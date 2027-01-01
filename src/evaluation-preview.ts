@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import { errorCode, readBounded, safePath } from "./files.ts";
 
@@ -47,6 +48,7 @@ export function discoverEvaluation(
 		return invalid;
 	return {
 		status: "available",
+		suiteSha256: createHash("sha256").update(input.bytes).digest("hex"),
 		source,
 		behavioralCases: evals.length,
 		positiveTriggers: positive.length,
@@ -60,7 +62,11 @@ function object(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readJson(root: string, source: string, budget: { bytes: number }) {
+export function readJson(
+	root: string,
+	source: string,
+	budget: { bytes: number },
+) {
 	let bytes: Buffer;
 	try {
 		const stat = lstatSync(safePath(root, source));
@@ -81,7 +87,7 @@ function readJson(root: string, source: string, budget: { bytes: number }) {
 			new TextDecoder("utf-8", { fatal: true }).decode(bytes),
 		);
 
-		return { status: "ok", value } as const;
+		return { status: "ok", value, bytes } as const;
 	} catch {
 		return invalid;
 	}

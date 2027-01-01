@@ -139,6 +139,7 @@ test("local preview separates available cases from outcomes and hides suite cont
 	const report = previewSkills(root);
 	assert.deepEqual(report.skills[0].evaluation, {
 		status: "available",
+		suiteSha256: report.skills[0].evaluation.suiteSha256,
 		source: file,
 		behavioralCases: 1,
 		positiveTriggers: 1,
@@ -244,4 +245,92 @@ test("grading reports match numbered expectations, separate missing cases and om
 		JSON.stringify({ ...suite, evals: [suite.evals[0], suite.evals[0]] }),
 	);
 	assert.equal(inspect().status, "ambiguous case IDs");
+});
+
+test("portable summary round trips without private research and flags changed skills", (t) => {
+	const { root, put } = fixture(t);
+	const suite = {
+		skill_name: "interview",
+		evals: [1, 2, 3].map((id) => ({
+			id,
+			prompt: "secret prompt",
+			expectations: ["secret rubric"],
+		})),
+	};
+	put("evals/cases/interview.json", JSON.stringify(suite));
+	for (const [id, model] of [
+		[1, "model-a"],
+		[2, "secret-model"],
+	]) {
+		put(
+			`evals/results/interview.eval-${id}.grading.json`,
+			JSON.stringify({
+				expectations: [
+					{
+						id: 1,
+						text: "secret rubric",
+						passed: false,
+						evidence: "secret trace",
+					},
+				],
+				summary: { passed: 0, failed: 1, total: 1, pass_rate: 0 },
+				run: { executor_model: model, timestamp: "2026-12-12T00:00:00.000Z" },
+			}),
+		);
+	}
+	const cli = fileURLToPath(
+		new URL("../bin/agent-profiles.ts", import.meta.url),
+	);
+	const exportFor = (model) =>
+		execFileSync(
+			process.execPath,
+			[
+				cli,
+				"library",
+				"evaluation-summary",
+				".",
+				"interview",
+				"--model",
+				model,
+			],
+			{ cwd: root, encoding: "utf8", stdio: "pipe" },
+		);
+	assert.throws(() => exportFor("unseen"), /No reported/);
+	put("evals/results/interview.eval-3.grading.json", "{}");
+	assert.throws(() => exportFor("model-a"), /Resolve invalid/);
+	fs.unlinkSync(path.join(root, "evals/results/interview.eval-3.grading.json"));
+	const raw = exportFor("model-a");
+	assert.doesNotMatch(raw, /secret|2026|SKILL.md|evals\/|ap-preview/);
+	const summary = JSON.parse(raw);
+	assert.equal(summary.gradedCases, 1);
+	assert.equal(summary.passedExpectations, 0);
+	assert.equal(summary.behavioralCases, 3);
+	const dest = "evals/summaries/interview.json";
+	put(dest, raw);
+	const read = () => previewSkills(root).skills[0].publishedSummary;
+	assert.equal(read().status, "reported");
+	put("evals/cases/interview.json", JSON.stringify({ ...suite, extra: true }));
+	assert.equal(read().status, "stale");
+	fs.unlinkSync(path.join(root, "evals/cases/interview.json"));
+	for (const id of [1, 2])
+		fs.unlinkSync(
+			path.join(root, `evals/results/interview.eval-${id}.grading.json`),
+		);
+	assert.equal(read().suite, "unavailable");
+	assert.match(
+		formatPreview(previewSkills(root)),
+		/model-a.*1 of 3 cases.*0 of 1 expectations/,
+	);
+	for (const corrupt of [
+		{ passedExpectations: 2 },
+		{ approved: true },
+		{ skill: "other" },
+	]) {
+		put(dest, JSON.stringify({ ...summary, ...corrupt }));
+		assert.equal(read().status, "invalid");
+	}
+	put(dest, raw);
+	put("entry/note.md", "changed");
+	assert.equal(read().status, "stale");
+	assert.doesNotMatch(formatPreview(previewSkills(root)), /model-a/);
 });
