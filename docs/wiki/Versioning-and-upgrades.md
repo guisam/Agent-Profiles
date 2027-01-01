@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.109.0 development preview — Startup recovery
+
+After release, upgrade to `@guisam/agent-profiles@0.109.0` on Node 24 and restart the MCP server. No YAML migration is required. Ordinary MCP resolve now starts with a recovery token. Update exact-text consumers and [integrate the receipt check](MCP-service#recover-incomplete-startup-instructions) to detect silent edits. Shell and hook formats are unchanged.
+
 ## 0.108.0 development preview — Check startup delivery
 
 After release, install `@guisam/agent-profiles@0.108.0` on Node 24 and restart the AP MCP server. No YAML migration is required. Clients that expose tool metadata can [verify startup instructions](MCP-service#verify-startup-instructions-01080-preview). Existing clients can continue reading the same response text.

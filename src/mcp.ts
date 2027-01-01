@@ -296,7 +296,8 @@ const LIBRARY =
 // `resolve` output, which ends with a checkable final line, counts as delivery.
 const RETRIEVE = [
 	"These instructions do not contain your profile, role or skills. Call `resolve` before any role work, and again after `/clear`, context compaction, or a model or role change. Every tool is read-only.",
-	`If \`resolve\` is unavailable or fails in any way, or its output lacks its final \`End of Agent Profiles context:\` line: ${RESOLVE_INCOMPLETE}`,
+	"On a partial preview use its AP recovery token first. Follow Next retrieve in order until Retrieval complete. Never work from a partial result.",
+	`If \`resolve\` is unavailable or fails in any way, or its output after recovery lacks its final \`End of Agent Profiles context:\` line: ${RESOLVE_INCOMPLETE}`,
 ];
 
 const UNBOUND = [
@@ -657,7 +658,15 @@ export function createServer(options: McpOptions = {}): McpServer {
 			title: "Resolve instructions",
 			description:
 				"Resolve the profile, role and skills for a model, role and host, and return the instructions to follow. Read-only.",
-			inputSchema: selection,
+			inputSchema: selection.extend({
+				retrieve: z
+					.string()
+					.regex(retrievalPattern)
+					.optional()
+					.describe(
+						"For a truncated or saved preview, copy the AP recovery token, then each Next retrieve value until Retrieval complete. Keep the original selection.",
+					),
+			}),
 			annotations: READ_ONLY,
 		},
 		withProject(async (args, workspace, ctx) => {
@@ -666,13 +675,18 @@ export function createServer(options: McpOptions = {}): McpServer {
 				selectors(options, args, workspace),
 				ctx,
 			);
-			const body = formatContext(result, { invocation: "mcp" });
+			const { text: body, ...delivery } = deliveryText(
+				formatContext(result, { invocation: "mcp" }),
+				args.retrieve,
+				"context",
+			);
 			return {
 				...text(body),
 				_meta: {
 					"agent-profiles/delivery": {
 						schema: 1,
 						stage: "context",
+						...delivery,
 						eventId: randomUUID(),
 						...fingerprint(body),
 						host: result.host,

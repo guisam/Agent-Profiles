@@ -89,4 +89,27 @@ For two runs, keep each `eventId`, project commit if known, host, model, role, p
 - **OpenCode and Hermes** — Live bootstrap consumption remains unobserved. A project file alone provides no receipt.
 - **Shell fallback** — A parent process can compare stdout to known fixture text, including the final newline. The CLI emits no new metadata.
 
-These tests do not observe the live model request or prove compliance. Receipts are unsigned. Startup verification adds no prompt log, paging or persistent delivery history. Treat receipt metadata as private. The dedicated skill invocation endpoint retains its own recovery protocol.
+These tests do not observe the live model request or prove compliance. Receipts are unsigned. Startup verification adds no prompt log or persistent delivery history. Treat receipt metadata as private. The dedicated skill invocation endpoint retains its own recovery protocol.
+
+## Recover incomplete startup instructions
+
+In the 0.109.0 preview, ordinary MCP `resolve` starts with an AP recovery token. A client seeing a saved preview or missing final context marker should discard the partial result. Repeat the original call with `retrieve` set to the token, then use each `Next retrieve` in order until `Retrieval complete`. Keep the original project, host, model, role and skills. Each page resolves again under current policy. Stop on an error, missing page or changed source. Start a fresh resolution for a changed selection.
+
+A marker alone cannot detect a same-length edit. Node 24 integrations with access to the original MCP result can check it **before** giving text to the agent. Use the same client and turn metadata for each request.
+
+```js
+import { receiveContext } from "@guisam/agent-profiles/dist/src/delivery.js";
+
+async function startup(client, selection) {
+  const resolve = args => client.callTool({ name: "resolve", arguments: args });
+  const result = await receiveContext(await resolve(selection), retrieve =>
+    resolve({ ...selection, retrieve })
+  );
+  if (result.status !== "verified") throw new Error(result.status);
+  return result.body;
+}
+```
+
+The receiver requests pages automatically for `suspected-truncation` (shorter) and `mismatched` (other differences). It verifies each response and the assembled source digest. A successful retry includes the initial diagnosis in `before` and the page count in `pages`. Missing observations or invalid receipts yield `unobserved`. A failed recovery returns no body. Log only status and counts. Keep raw content out of diagnostic logs.
+
+**Live Windows exercise.** Claude Code 2.1.358, Codex CLI 0.180.0 and Gemini CLI 0.74.1 each recovered an intentionally cut response using the token. For roughly 55 KB, Claude and Codex requested four pages each. Gemini returned all three sample codes directly. Every client repeated the altered code in a same-length edit. With the receiver in a temporary proxy, all six edited or shortened cases recovered the original digest and codes. Each condition ran once per client with an explicit resolver prompt. These clients do not automatically install the receiver. A later preview or model input remains outside its observation point.
