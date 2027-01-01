@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.102.2 development preview — Agent Profiles ontology
+
+The [concept map](https://github.com/guisam/Agent-Profiles/wiki/Agent-Profiles-ontology) explains how to check that a skill change preserves meaning. Documentation only. No installation, configuration changes or migration required.
+
 ## 0.102.1 development preview — Project terminology
 
 Documentation only. No installation, YAML migration or permissions change is needed. Moderator acceptance is a recommendation to the maintainer. Check effective trust policy separately for signature requirements. The role-specific notes are optional in the development checkout.

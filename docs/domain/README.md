@@ -1,5 +1,7 @@
 # What AP terms mean in a decision
 
+Start with the [AP ontology](ontology.md) for the concepts, relationships and an example of preserving meaning across skill versions.
+
 This pilot ties a short definition to the job that needs it. Use the role as a starting point. A task can cross several boundaries. The source code and project policies determine behavior. A note grants no authority.
 
 | Role | Question | Read |
