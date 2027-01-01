@@ -807,8 +807,7 @@ agent-profiles library evidence @example/security-review --model claude-haiku-4-
 - **Guardrails (0.12.0):** for Claude Code, `init` denies the library-changing
   commands to agents (publish, approve, add, install, update, promote, revision record,
   init, uninstall), so you run those yourself. `update` previews show the exact
-  text a new version would inject, as a diff. Deny rules are a guardrail against
-  accidents, not a security boundary; signed approvals are planned in #55.
+  text a new version would inject, as a diff. Deny rules help prevent accidents. Signed approvals are available since 0.17.0. Check the [effective trust policy](https://github.com/guisam/Agent-Profiles/blob/main/docs/trust.md) to see whether a signature is required.
   Checked live on Claude Code 2.1.318: an agent's `library publish` was refused
   and `outdated` ran. Shell `update` previews are refused for agents too; agents
   use the MCP `update_preview` tool instead (0.13.0), which an agent chose on its

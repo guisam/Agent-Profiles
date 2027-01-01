@@ -1,5 +1,10 @@
 # Versioning and upgrades
 
+## 0.102.1 development preview — Project terminology
+
+Documentation only. No installation, YAML migration or permissions change is needed. Moderator acceptance is a recommendation to the maintainer. Check effective trust policy separately for signature requirements. The role-specific notes are optional in the development checkout.
+
+
 ## 0.102.0 development preview — Guided ratings and portable comparisons
 
 After release, install `@guisam/agent-profiles@0.102.0` or later on Node 24. No YAML migration is needed. Use [the guide](Skill-library#define-outcomes-for-your-skill) for fingerprints and [share paired counts](Skill-library#share-maintainer-outcome-comparisons) with `--include-maintainer-outcomes`. Earlier formats stay available.
