@@ -1,5 +1,13 @@
 # Versioning and upgrades
 
+## 0.95.0 development preview — Reported grades
+
+After release, upgrade to `@guisam/agent-profiles@0.95.0` or later and rerun
+local library preview. No YAML migration is needed. In development builds,
+`skills[].evaluation.results` now holds a status object instead of the
+0.94.0 preview placeholder string. Check the status before reading cases.
+See [reported grading results](Skill-library#read-reported-grading-results).
+
 ## 0.94.0 development preview — Local evaluation discovery
 
 After release, install `@guisam/agent-profiles@0.94.0` or later and rerun

@@ -264,6 +264,31 @@ its default behavior. “Not found” covers only this naming convention. If
 the suite is invalid, unreadable or ambiguous, inspect the source before
 drawing conclusions. Remote GitHub previews do not fetch these suites.
 
+### Read reported grading results
+
+The 0.95.0 development preview also checks
+`evals/results/<name>.eval-<id>.grading.json` for each numbered behavioral
+case. Use the same local preview command above. In JSON, inspect
+`skills[].evaluation.results`. Missing files mean no report was found in
+that location. The author may keep grades private. Missing grades count
+as neither passes nor failures.
+
+AP checks each expectation ID and text against the current case, requires a
+verdict and nonempty evidence, and checks the reported totals and pass rate.
+It shows per-case counts, the reported executor model and timestamp when
+available. The requested model never substitutes for the executor. Review
+model labels before sharing output. AP omits evidence text and ignores
+transcript records, retries and raw grader output.
+
+Matching expectations cannot prove the same prompt, fixtures or skill revision
+were used. Cases may come from different runs. No baseline is inferred.
+For example, three of four expectations passing does not show an improvement
+over the default agent. Compare against a matched control before deciding.
+
+AP checks up to 256 grading paths, with a separate 2 MiB budget for reports
+and a 64 KiB limit per file. It withholds scores for malformed, conflicting
+or unreadable grades and distinguishes unchecked cases from missing files.
+
 ## Load a model-specific skill dependency
 
 Starting from scratch? [Try grill-me in a disposable T3 project](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).

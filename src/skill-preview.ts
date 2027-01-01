@@ -185,7 +185,10 @@ export function previewSkills(
 	for (const s of selected)
 		for (const name of s.references)
 			for (const peer of byName.get(name) ?? []) selected.add(peer);
-	const evaluationBudget = { bytes: 2 * 1024 * 1024 };
+	const evaluationBudget = {
+		bytes: 2 * 1024 * 1024,
+		grades: { bytes: 2 * 1024 * 1024, remaining: 256 },
+	};
 	return previewReport(
 		root,
 		revision,
@@ -256,9 +259,25 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 		if (suite)
 			lines.push(
 				suite.status === "available"
-					? `Evaluation: ${suite.source} — ${suite.behavioralCases} behavioral case${suite.behavioralCases === 1 ? "" : "s"}, ${suite.positiveTriggers} positive and ${suite.negativeTriggers} negative trigger prompts. Results not assessed.`
+					? `Evaluation: ${suite.source} — ${suite.behavioralCases} behavioral case${suite.behavioralCases === 1 ? "" : "s"}, ${suite.positiveTriggers} positive and ${suite.negativeTriggers} negative trigger prompts.`
 					: `Evaluation (evals/cases): ${suite.status}`,
 			);
+		if (suite?.status === "available") {
+			const results = suite.results;
+			if (results.status !== "inspected")
+				lines.push(`Results not assessed: ${results.status}`);
+			else {
+				lines.push(
+					`Grading files: ${results.cases.filter((c) => c.status === "reported").length} reported, ${results.missing} missing, ${results.unchecked} unchecked. Skill revision unverified, baseline unknown.`,
+				);
+				for (const c of results.cases)
+					lines.push(
+						c.status === "reported"
+							? `  ${c.source}: ${c.passed} of ${c.total} expectations passed (reported), executor ${c.model}, ${c.timestamp}`
+							: `  ${c.source}: ${c.status}`,
+					);
+			}
+		}
 		if (s.manifest) {
 			const { package: pkg, behavior } = s.manifest;
 			lines.push(

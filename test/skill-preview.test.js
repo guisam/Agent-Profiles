@@ -143,11 +143,11 @@ test("local preview separates available cases from outcomes and hides suite cont
 		behavioralCases: 1,
 		positiveTriggers: 1,
 		negativeTriggers: 1,
-		results: "not assessed",
+		results: { status: "missing or invalid case IDs" },
 	});
 	assert.match(
 		formatPreview(report),
-		/1 behavioral case.*Results not assessed/,
+		/1 behavioral case[\s\S]*Results not assessed/,
 	);
 	assert.doesNotMatch(JSON.stringify(report), /private|passed/);
 	put(file, JSON.stringify({ ...suite, skill_name: "other" }));
@@ -184,4 +184,64 @@ test("local preview withholds ambiguous or linked suite counts", (t) => {
 		previewSkills(root, "Other").skills[0].evaluation.status,
 		"ambiguous",
 	);
+});
+
+test("grading reports match numbered expectations, separate missing cases and omit private content", (t) => {
+	const { root, put } = fixture(t);
+	const row = { prompt: "private prompt", expectations: ["first", "second"] };
+	const suite = {
+		skill_name: "interview",
+		evals: [
+			{ ...row, id: 1 },
+			{ ...row, id: 2 },
+		],
+	};
+	const cases = "evals/cases/interview.json";
+	put(cases, JSON.stringify(suite));
+	const source = "evals/results/interview.eval-1.grading.json";
+	const grade = {
+		expectations: [
+			{ id: 2, text: "second", passed: false, evidence: "private trace" },
+			{ id: 1, text: "first", passed: true, evidence: "private proof" },
+		],
+		summary: { passed: 1, failed: 1, total: 2, pass_rate: 0.5 },
+		run: {
+			executor_model: "claude-example",
+			requested_model: "other",
+			timestamp: "2026-12-01T00:00:00.000Z",
+		},
+	};
+	const inspect = () => previewSkills(root).skills[0].evaluation.results;
+	assert.equal(inspect().missing, 2);
+	put(source, JSON.stringify(grade));
+	const report = previewSkills(root);
+	assert.equal(inspect().missing, 1);
+	assert.equal(inspect().cases[0].source, source);
+	assert.match(
+		formatPreview(report),
+		/1 of 2 expectations passed.*claude-example/,
+	);
+	assert.match(formatPreview(report), /revision unverified.*baseline unknown/i);
+	assert.doesNotMatch(JSON.stringify(report), /private|other/);
+	for (const bad of [
+		{ summary: { ...grade.summary, passed: 2 } },
+		{ expectations: [grade.expectations[0], grade.expectations[0]] },
+		{
+			expectations: [
+				grade.expectations[0],
+				{ ...grade.expectations[1], text: "old rubric" },
+			],
+		},
+	]) {
+		put(source, JSON.stringify({ ...grade, ...bad }));
+		assert.equal(inspect().cases[0].status, "invalid");
+		assert.equal(inspect().cases[0].passed, undefined);
+	}
+	put(source, JSON.stringify({ ...grade, run: { requested_model: "other" } }));
+	assert.equal(inspect().cases[0].model, "unknown");
+	put(
+		cases,
+		JSON.stringify({ ...suite, evals: [suite.evals[0], suite.evals[0]] }),
+	);
+	assert.equal(inspect().status, "ambiguous case IDs");
 });
