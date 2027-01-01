@@ -45,7 +45,11 @@ export function verifyDelivery(receipt: unknown, observed: string | undefined) {
 }
 
 export const retrievalPattern = /^[a-f0-9]{64}:[1-9][0-9]{0,8}$/;
-const pageBytes = 16000;
+export const pageBytes = 16000;
+export function contextPage(token: string, part: string, trailer: string) {
+	const digest = fingerprint([token, part, trailer].join("\n")).sha256;
+	return `AP page ${token} sha256 ${digest}\n${part}\n${trailer}`;
+}
 
 // Rebuild from the freshly approved selection. No cached bodies or bearer grants.
 export function deliveryText(
@@ -84,7 +88,10 @@ export function deliveryText(
 				page,
 				next,
 				part: fingerprint(part),
-				text: `AP page ${retrieve}\n${part}\n${trailer}`,
+				text:
+					stage === "context"
+						? contextPage(retrieve, part, trailer)
+						: `AP page ${retrieve}\n${part}\n${trailer}`,
 			};
 		}
 		start = end;
@@ -168,7 +175,7 @@ export async function receiveContext(
 		if (status !== "verified" || wire === undefined)
 			return { status, before, page };
 		const next = r?.next;
-		const header = `AP page ${token}\n`;
+		const header = wire.slice(0, wire.indexOf("\n") + 1);
 		const trailer =
 			next === null
 				? `\nRetrieval complete: ${token}`
@@ -178,11 +185,13 @@ export async function receiveContext(
 			r.source?.sha256 !== source.sha256 ||
 			r.source.bytes !== source.bytes ||
 			(next !== null && next !== source.sha256 + ":" + (page + 1)) ||
-			!wire.startsWith(header) ||
+			!header.startsWith(`AP page ${token} sha256 `) ||
 			!wire.endsWith(trailer)
 		)
 			return { status: "mismatched" as const, before, page };
 		const part = wire.slice(header.length, -trailer.length);
+		if (wire !== contextPage(token, part, trailer.slice(1)))
+			return { status: "mismatched" as const, before, page };
 		bytes += Buffer.byteLength(part);
 		if (!part || bytes > source.bytes)
 			return { status: "mismatched" as const, before, page };

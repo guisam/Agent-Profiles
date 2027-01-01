@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.110.0 development preview — Optional native delivery hooks
+
+After release, upgrade the server and CLI together to `@guisam/agent-profiles@0.110.0` on Node 24. Restart MCP and start a fresh resolution. Startup recovery page headers now include a digest. Update custom page parsers before upgrading. No YAML migration is required. [Enable native startup checks](MCP-service#opt-in-to-native-startup-checks) separately for each client.
+
 ## 0.109.0 development preview — Startup recovery
 
 After release, upgrade to `@guisam/agent-profiles@0.109.0` on Node 24 and restart the MCP server. No YAML migration is required. Ordinary MCP resolve now starts with a recovery token. Update exact-text consumers and [integrate the receipt check](MCP-service#recover-incomplete-startup-instructions) to detect silent edits. Shell and hook formats are unchanged.

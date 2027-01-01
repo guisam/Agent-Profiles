@@ -49,6 +49,7 @@ const ADAPTER_COMMANDS = [
 	"claude-invoke",
 	"claude-model",
 	"gemini-hook",
+	"delivery-hook",
 	"notice",
 	"library",
 	"source",
@@ -672,6 +673,7 @@ Commands:
   update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
               to another version, or (configuration v3) to @namespace/name@version
   gemini-hook --root <project> [--model <id>]  Print Gemini BeforeModel settings or check a request model
+  delivery-hook <claude|codex|gemini> [server]  Print opt-in startup verification settings
   claude-invoke   Read the Claude PreToolUse event for automatic skill routing
   claude-model    Read a Claude Code PreToolUse event on stdin for MCP model selection
   notice      The once-a-day update notice; --hook claude for the SessionStart hook
@@ -953,6 +955,13 @@ Examples:
 			invokeSkills: values["invoke-skill"],
 			skillsExtension: values["skills-extension"] === true,
 		});
+	} else if (command === "delivery-hook") {
+		const { deliveryHook } = await import("../src/delivery-hook.ts");
+		if (seen.size || positionals.length > 4)
+			throw new Error(
+				"Usage: agent-profiles delivery-hook <claude|codex|gemini> [server] [run|check]",
+			);
+		await deliveryHook(positionals.slice(1), fileURLToPath(import.meta.url));
 	} else if (command === "gemini-hook") {
 		if (
 			positionals.length !== 1 ||
