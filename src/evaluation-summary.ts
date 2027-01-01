@@ -1,6 +1,10 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { discoverEvaluation, readJson } from "./evaluation-preview.ts";
+import {
+	discoverEvaluation,
+	type parseOutcome,
+	readJson,
+} from "./evaluation-preview.ts";
 
 const scope = {
 	format: "ap-evaluation-summary-v1",
@@ -18,6 +22,77 @@ const claimScope = {
 	...pairedScope,
 	format: "ap-evaluation-summary-v3",
 } as const;
+
+const outcomeScope = {
+	...claimScope,
+	format: "ap-evaluation-summary-v4",
+	testedRevision: "declared content hashes",
+} as const;
+
+type Reported = {
+	source: string;
+	reviewOutcome: ReturnType<typeof parseOutcome>;
+};
+
+function outcomes(grades: Reported[], skill: string | null, suite: string) {
+	const totals = {
+		caught: 0,
+		missed: 0,
+		falseAlarm: 0,
+		clear: 0,
+		major: 0,
+		minor: 0,
+		timed: 0,
+		reviewSeconds: 0,
+	};
+	const defects: boolean[] = [];
+	for (const grade of grades) {
+		const o = grade.reviewOutcome;
+		if (!o || o.bodySha256 !== skill || o.suiteSha256 !== suite)
+			throw new Error(
+				"Expected complete review_outcome with matching skill and suite hashes for " +
+					grade.source,
+			);
+		totals[o.result]++;
+		defects.push(o.result === "caught" || o.result === "missed");
+		if (o.severity !== "none") totals[o.severity]++;
+		if (o.reviewSeconds !== null) {
+			totals.timed++;
+			totals.reviewSeconds += o.reviewSeconds;
+		}
+	}
+	return { totals, defects };
+}
+
+type Totals = ReturnType<typeof outcomes>["totals"];
+function validTotals(
+	value: unknown,
+	cases: number,
+	affected: number,
+): value is Totals {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+	const t = value as Totals;
+	const keys = [
+		"caught",
+		"missed",
+		"falseAlarm",
+		"clear",
+		"major",
+		"minor",
+		"timed",
+		"reviewSeconds",
+	] as const;
+	return (
+		Object.keys(t).length === keys.length &&
+		keys.every(
+			(k) => Object.hasOwn(t, k) && Number.isSafeInteger(t[k]) && t[k] >= 0,
+		) &&
+		t.caught + t.missed + t.falseAlarm + t.clear === cases &&
+		t.minor + t.major === affected &&
+		t.timed <= cases &&
+		t.reviewSeconds <= 86400 * t.timed
+	);
+}
 
 function aggregate(
 	review: {
@@ -81,6 +156,7 @@ export function evaluationSummary(
 		skills: {
 			name: string;
 			sha256: string;
+			bodySha256: string;
 			evaluation?: ReturnType<typeof discoverEvaluation>;
 		}[];
 	},
@@ -88,6 +164,7 @@ export function evaluationSummary(
 	model?: string,
 	baseline?: string,
 	includeClaims = false,
+	includeOutcomes = false,
 ) {
 	if (!publicModel(model))
 		throw new Error("Choose an explicit public executor ID with --model");
@@ -129,7 +206,7 @@ export function evaluationSummary(
 		passedExpectations,
 		totalExpectations,
 	};
-	if (includeClaims && baseline === undefined)
+	if ((includeClaims || includeOutcomes) && baseline === undefined)
 		throw new Error("--include-claims requires --baseline");
 	if (baseline === undefined) return { ...scope, ...counts };
 	const dir = path.resolve(baseline);
@@ -170,14 +247,36 @@ export function evaluationSummary(
 			);
 		baselinePassedExpectations += grade.passed;
 	}
-	if (includeClaims)
-		return {
-			...claimScope,
+	if (includeClaims || includeOutcomes) {
+		const pair = {
 			...counts,
 			baselinePassedExpectations,
 			claimReview: aggregate(results.claimReview, "the skill"),
 			baselineClaimReview: aggregate(other.results.claimReview, "the baseline"),
 		};
+		if (!includeOutcomes) return { ...claimScope, ...pair };
+		const left = outcomes(
+			results.cases.filter((c) => c.status === "reported"),
+			skill.bodySha256,
+			suite.suiteSha256,
+		);
+		const right = outcomes(
+			other.results.cases.filter((c) => c.status === "reported"),
+			null,
+			suite.suiteSha256,
+		);
+		if (left.defects.some((d, i) => d !== right.defects[i]))
+			throw new Error(
+				"Defect and clean control labels must match for each case.",
+			);
+		return {
+			...outcomeScope,
+			bodySha256: skill.bodySha256,
+			...pair,
+			outcomes: left.totals,
+			baselineOutcomes: right.totals,
+		};
+	}
 	return { ...pairedScope, ...counts, baselinePassedExpectations };
 }
 
@@ -185,7 +284,8 @@ type Summary = ReturnType<typeof evaluationSummary>;
 function valid(v: unknown, name: string): v is Summary {
 	if (!v || typeof v !== "object" || Array.isArray(v)) return false;
 	const row = v as Record<string, unknown>;
-	const claims = row.format === claimScope.format;
+	const detailed = row.format === outcomeScope.format;
+	const claims = detailed || row.format === claimScope.format;
 	const paired = claims || row.format === pairedScope.format;
 	const counts = [
 		"behavioralCases",
@@ -201,6 +301,7 @@ function valid(v: unknown, name: string): v is Summary {
 		"skillSha256",
 		"suiteSha256",
 		...counts,
+		...(detailed ? ["outcomes", "baselineOutcomes", "bodySha256"] : []),
 		...(claims ? ["claimReview", "baselineClaimReview"] : []),
 	];
 	if (
@@ -209,14 +310,24 @@ function valid(v: unknown, name: string): v is Summary {
 	)
 		return false;
 	if (
-		!Object.entries(claims ? claimScope : paired ? pairedScope : scope).every(
-			([k, value]) => row[k] === value,
-		) ||
+		!Object.entries(
+			detailed
+				? outcomeScope
+				: claims
+					? claimScope
+					: paired
+						? pairedScope
+						: scope,
+		).every(([k, value]) => row[k] === value) ||
 		row.skill !== name ||
 		!publicModel(row.model)
 	)
 		return false;
-	for (const digest of [row.skillSha256, row.suiteSha256])
+	for (const digest of [
+		row.skillSha256,
+		row.suiteSha256,
+		...(detailed ? [row.bodySha256] : []),
+	])
 		if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest))
 			return false;
 	if (
@@ -235,6 +346,19 @@ function valid(v: unknown, name: string): v is Summary {
 		(!claims ||
 			(validAggregate(row.claimReview, gradedCases) &&
 				validAggregate(row.baselineClaimReview, gradedCases))) &&
+		(!detailed ||
+			(validTotals(
+				row.outcomes,
+				gradedCases,
+				(row.claimReview as ReturnType<typeof aggregate>).affected,
+			) &&
+				validTotals(
+					row.baselineOutcomes,
+					gradedCases,
+					(row.baselineClaimReview as ReturnType<typeof aggregate>).affected,
+				) &&
+				row.outcomes.caught + row.outcomes.missed ===
+					row.baselineOutcomes.caught + row.baselineOutcomes.missed)) &&
 		gradedCases > 0 &&
 		gradedCases <= behavioralCases &&
 		gradedCases <= 256 &&
@@ -254,6 +378,7 @@ export function publishedSummary(
 	sha256: string,
 	evaluation: ReturnType<typeof discoverEvaluation>,
 	budget: { bytes: number },
+	bodySha256: string,
 ) {
 	if (
 		evaluation.status === "unsupported name" ||
@@ -269,6 +394,7 @@ export function publishedSummary(
 		return { status: "suite unreadable" } as const;
 	if (
 		row.skillSha256 !== sha256 ||
+		(row.format === outcomeScope.format && row.bodySha256 !== bodySha256) ||
 		(evaluation.status === "available" &&
 			(row.suiteSha256 !== evaluation.suiteSha256 ||
 				row.behavioralCases !== evaluation.behavioralCases))

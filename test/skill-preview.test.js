@@ -348,7 +348,14 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 	const cases = "evals/cases/interview.json";
 	for (const prefix of ["", "control/"])
 		put(prefix + cases, JSON.stringify(suite));
-	function grade(prefix, id, passed, model = "demo", claim_review) {
+	function grade(
+		prefix,
+		id,
+		passed,
+		model = "demo",
+		claim_review,
+		review_outcome,
+	) {
 		put(
 			`${prefix}evals/results/interview.eval-${id}.grading.json`,
 			JSON.stringify({
@@ -362,6 +369,7 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 					pass_rate: +passed,
 				},
 				run: { executor_model: model },
+				review_outcome,
 				claim_review,
 			}),
 		);
@@ -473,6 +481,79 @@ test("baseline comparison requires a complete same-model pair and survives a pub
 			previewSkills(root).skills[0].publishedSummary.status,
 			"invalid",
 		);
+	}
+	const detail = () => compare("control", "--include-outcomes");
+	assert.throws(detail, /review_outcome/);
+	const meta = {
+		suiteSha256: paired.suiteSha256,
+		bodySha256: previewSkills(root).skills[0].bodySha256,
+		severity: "none",
+		reviewSeconds: null,
+		result: "caught",
+	};
+	const baseline = { ...meta, bodySha256: null };
+	grade("", 1, true, "demo", flagged, {
+		...meta,
+		severity: "major",
+		reviewSeconds: 23,
+		reason: "private",
+	});
+	grade("", 2, false, "demo", clean, { ...meta, result: "falseAlarm" });
+	grade("control/", 1, false, "demo", clean, { ...baseline, result: "missed" });
+	grade("control/", 2, false, "demo", clean, baseline);
+	assert.throws(detail, /labels must match/);
+	grade("control/", 2, false, "demo", clean, { ...baseline, result: "clear" });
+	const detailed = JSON.parse(detail());
+	assert.deepEqual(detailed.outcomes, {
+		caught: 1,
+		missed: 0,
+		clear: 0,
+		falseAlarm: 1,
+		minor: 0,
+		major: 1,
+		timed: 1,
+		reviewSeconds: 23,
+	});
+	assert.equal(detailed.baselineOutcomes.missed, 1);
+	assert.doesNotMatch(JSON.stringify(detailed), /private|sensitive|rubric/);
+	put(dest, JSON.stringify(detailed));
+	const rendered = formatPreview(previewSkills(root));
+	assert.match(rendered, /23s across 1 of 2/);
+	assert.match(rendered, /Follow-up time: unmeasured/);
+	assert.match(rendered, /matched local cases/);
+	assert.match(rendered, /one response can contribute multiple flags/);
+	for (const bad of [
+		{ minor: 1 },
+		{ timed: 0 },
+		{ notes: "private" },
+		{ caught: 2 },
+	]) {
+		put(
+			dest,
+			JSON.stringify({
+				...detailed,
+				outcomes: { ...detailed.outcomes, ...bad },
+			}),
+		);
+		assert.equal(
+			previewSkills(root).skills[0].publishedSummary.status,
+			"invalid",
+		);
+	}
+	put(dest, JSON.stringify({ ...detailed, bodySha256: "0".repeat(64) }));
+	assert.equal(previewSkills(root).skills[0].publishedSummary.status, "stale");
+	for (const bad of [
+		{ severity: "minor" },
+		{ reviewSeconds: -1 },
+		{ suiteSha256: "0".repeat(64) },
+		{ bodySha256: null },
+	]) {
+		grade("", 2, false, "demo", clean, {
+			...meta,
+			result: "falseAlarm",
+			...bad,
+		});
+		assert.throws(detail, /review_outcome/);
 	}
 	put(`control/${cases}`, JSON.stringify({ ...suite, extra: true }));
 	assert.throws(() => compare(), /identical/);

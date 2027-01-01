@@ -411,6 +411,37 @@ The version 3 report adds only aggregate review counts for each side. Claim text
 
 In library preview, **affected** counts cases with at least one flag. **Contradicted** and **insufficient evidence** count individual claims, so one case can contribute several flags. Read these alongside the expectation score. The review reflects a person's judgment on the sampled outputs, and AP cannot independently verify a shared report.
 
+### Compare consequential defects and review effort
+
+Use this optional report for a code review trial. Before running it, choose one consequential defect per positive case and include clean controls. Record SHA-256 digests of the exact SKILL.md and numbered suite file bytes at run time. Do not infer a tested revision from today's checkout. If those records are missing, keep the simpler comparison.
+
+After reviewing each response, add a complete `claim_review` and a sibling `review_outcome` object to each private grading file on both sides. Replace the placeholders with lowercase 64-character digests.
+
+```json
+{
+  "review_outcome": {
+    "bodySha256": "<tested SKILL.md digest>",
+    "suiteSha256": "<tested evals/cases/code-review-and-quality.json digest>",
+    "result": "caught",
+    "severity": "minor",
+    "reviewSeconds": null
+  }
+}
+```
+
+- Use `null` for the no-skill body. Match the same suite, executor and defect or control classification for each case across runs.
+- Mark a defect case `caught` or `missed` based on the designated defect. Mark a clean control `falseAlarm` if it raised a spurious defect, even if the overall merge decision was correct. Otherwise use `clear`. These are case counts. They exclude additional false alarms on defect cases.
+- Rate the worst unsupported claim in each response. Use `major` if it could change a decision or substantially misdirect investigation, `minor` for lesser impact and `none` only without flags. Agree on examples before grading.
+- Measure follow-up time spent checking findings in whole seconds per response (0–86400). Use `null` if unknown. Totals show how many responses were timed. Compare times only with comparable coverage.
+
+```sh
+agent-profiles library evaluation-summary ./with-skill code-review-and-quality --model qwen4-35b-a3b-compact --baseline ./without-skill --include-outcomes
+```
+
+Save the version 4 JSON in `evals/summaries/code-review-and-quality.json` alongside the matching skill tree. It includes aggregate claim counts. Share the exact `evals/cases/code-review-and-quality.json` separately only after checking it for private material. Keep grading files private.
+
+Run `agent-profiles library preview ./shared-library` to check the skill tree, body and available suite against the report. Missing cases prevent independent reruns. A changed body or suite makes the report stale. A hash match cannot establish what reached the model, which references it used or whether the reviewer graded correctly.
+
 ## Load a model-specific skill dependency
 
 Starting from scratch? [Try grill-me in a disposable T3 project](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).

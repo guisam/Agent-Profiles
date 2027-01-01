@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.100.0 development preview — Review outcomes
+
+After release, upgrade on Node 24 with `npm install --save-dev --save-exact @guisam/agent-profiles@0.100.0`. No YAML migration is required. [Compare consequential defects and review effort](Skill-library#compare-consequential-defects-and-review-effort) with `--include-outcomes`. Existing exports stay unchanged. For older readers use `--include-claims` instead or omit both flags.
+
 ## 0.99.0 development preview — Portable claim counts
 
 After release, install `@guisam/agent-profiles@0.99.0` or later to [share claim counts in a baseline comparison](Skill-library#share-claim-counts-in-a-baseline-comparison). No YAML migration is required. Versions 1 and 2 of the report remain supported. If an older reader rejects version 3, export again without `--include-claims`.
