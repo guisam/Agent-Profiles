@@ -285,6 +285,7 @@ try {
 			policy: { type: "string" },
 			decision: { type: "string", multiple: true },
 			domain: { type: "string" },
+			"domain-spec": { type: "string" },
 			"domain-base": { type: "string" },
 			"expand-domain": { type: "string" },
 			context: { type: "string" },
@@ -406,8 +407,22 @@ try {
 		throw new Error(
 			"--domain-base requires --domain and a separate reviewed directory",
 		);
+	const domainTriage =
+		command === "drift" && ["triage", "reconcile"].includes(positionals[1]);
 	if (
-		(values.domain !== undefined ||
+		(values["domain-spec"] !== undefined ||
+			(domainTriage && values.domain !== undefined)) &&
+		(!domainTriage ||
+			!values.domain ||
+			!values["domain-spec"] ||
+			!values.baseline ||
+			values["domain-base"] !== undefined)
+	)
+		throw new Error(
+			"Domain triage requires drift triage --baseline <directory> --domain <map.json> --domain-spec <specification path>. Use maintain review for excerpts.",
+		);
+	if (
+		((values.domain !== undefined && !domainTriage) ||
 			values.context !== undefined ||
 			values.decision !== undefined) &&
 		(command !== "maintain" || positionals[1] !== "review")
@@ -648,7 +663,8 @@ Commands:
   maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]  Preview or verify the README decision table
   maintain init [targets.json] [--summary] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
-  drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
+  drift reconcile [decisions.json] --baseline <directory> --domain <map.json> --domain-spec <path> [--root <directory>] [--apply --expect <digest>] [--json]  Preview or record a domain review
+  drift triage [--baseline <directory> [--domain <map.json> --domain-spec <path>]] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift evidence <feedback.json> [--root <directory>]  Draft a requirement-level execution report as JSON
   drift review <feedback.json> [--summary [--personal-variant]] [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
@@ -1272,10 +1288,44 @@ Examples:
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatMaintenance(result),
 		);
+	} else if (command === "drift" && positionals[1] === "reconcile") {
+		if (
+			!values.baseline ||
+			!values.domain ||
+			!values["domain-spec"] ||
+			positionals.length > 3 ||
+			[...seen].some(
+				(k) =>
+					![
+						"baseline",
+						"domain",
+						"domain-spec",
+						"root",
+						"apply",
+						"expect",
+						"json",
+					].includes(k),
+			)
+		)
+			throw new Error(
+				"Usage: drift reconcile [decisions.json] --baseline DIR --domain MAP --domain-spec SPEC [--apply --expect DIGEST]",
+			);
+		const { reconcile } = await import("../src/domain-reconcile.ts");
+		const result = reconcile(
+			values.root ?? process.cwd(),
+			values.baseline,
+			{ map: values.domain, specification: values["domain-spec"] },
+			positionals[2]
+				? readReport(positionals[2], "maintainer decisions")
+				: undefined,
+			values.apply,
+			values.expect,
+		);
+		console.log(JSON.stringify(result, null, 2));
 	} else if (command === "drift" && positionals[1] === "triage") {
 		if (positionals.length !== 2)
 			throw new Error(
-				"Usage: agent-profiles drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]",
+				"Usage: agent-profiles drift triage [--baseline <directory> [--domain <map.json> --domain-spec <path>]] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]",
 			);
 		const { triageDrift, formatTriage } = await import(
 			"../src/drift-triage.ts"
@@ -1285,6 +1335,9 @@ Examples:
 			values.baseline,
 			values.policy ? readReport(values.policy, "triage policy") : {},
 			values.previous,
+			values.domain && values["domain-spec"]
+				? { map: values.domain, specification: values["domain-spec"] }
+				: undefined,
 		);
 		console.log(
 			values.json ? JSON.stringify(report, null, 2) : formatTriage(report),
