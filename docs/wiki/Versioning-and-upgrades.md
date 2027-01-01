@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.104.0 development preview — Compare domain documents
+
+After release, install `@guisam/agent-profiles@0.104.0` on Node 24. No migration is required. Add [a reviewed directory](Maintain-init#compare-reviewed-and-proposed-documents) with `--domain-base` only when you want changed Markdown excerpts included in the review packet. On 0.103.0 omit this flag.
+
 ## 0.103.0 development preview — Domain references in review
 
 After release, install `@guisam/agent-profiles@0.103.0` on Node 24. No migration is required. Optionally [link requirements to project documents](Maintain-init#check-domain-references) with `maintain review --domain domain.json`. Older versions should omit this option.

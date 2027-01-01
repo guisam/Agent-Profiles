@@ -617,6 +617,24 @@ The command leaves semantic review pending. It never updates the map, executes d
 
 The UTF-8 map allows 1–32 distinct requirement and path pairs within 64 KiB. Use repository-relative paths with forward slashes, regular UTF-8 `.md` files up to 1 MiB without links, and lowercase SHA-256 fingerprints. Omit `--domain` for the existing workflow.
 
+### Compare reviewed and proposed documents
+
+In the 0.104.0 development preview, prepare two separate local checkouts. Put the reviewed map and its pinned Markdown in `reviewed`. Put the proposed specification, implementation and updated documents in `candidate`. From their parent directory run the following command with a trusted CLI.
+
+```sh
+agent-profiles maintain review --root candidate --implementation clients/codex --domain domain.json --domain-base reviewed --json
+```
+
+With `--domain-base`, AP reads the map only from the reviewed directory. Inspect changes to the candidate map separately, including added or removed links. Keep a record of the two checkout revisions. AP identifies document content by SHA-256 and does not determine Git revisions.
+
+Read `untrusted.domain[].comparison` first. A **compared** entry gives changed rows with one-based line numbers under `previous` and `current`. A null side indicates an insertion or deletion. AP shows up to 12 rows, keeping six at each end for longer changes. Check `omittedRows`, `gapAfterRow` and each side’s `truncated` flag. Excerpts stop at 300 UTF-16 code units. Review the surrounding passages before deciding.
+
+- **baseline-mismatch**, **baseline-unavailable** or **unreviewed** means the previous content could not be verified against a reviewed pin. AP withholds excerpts. Restore the reviewed bytes or obtain a reviewed baseline.
+- **current-unavailable** means the proposed document could not be read. **too-large** means alignment would exceed 4,000 lines per side or a line count product of 2 million. Inspect these files separately.
+- **identical** means matching bytes. **encoding-or-line-endings** means the decoded lines match after BOM and CRLF normalization.
+
+This option exposes changed text from both checkouts. Treat excerpts as untrusted and potentially private. Inspect before sharing. To omit excerpts, use the metadata-only workflow above without `--domain-base`. Keep the assessment pending until a reviewer cites the relevant lines and checks the implementation. For example, an older document may restrict a policy to verification while a new release extends it to review. Check that the new command actually honors the policy before accepting the change.
+
 ## Include review context
 
 The 0.71.0 preview lets maintainers explain why a change matters. A required rerun may address a pattern of agents stopping after an edit. A reviewer needs to know how often that happened and whether the change helped.

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	cpSync,
 	linkSync,
@@ -492,4 +493,75 @@ test("domain review links local Markdown to requirements without disclosing text
 	assert.match(run().stderr, /domain links/);
 	save([{ ...link, id: "UNKNOWN-001" }]);
 	assert.match(run().stderr, /Unknown domain requirement/);
+});
+
+test("review compares only pinned base documents and reports line evidence without trusting candidate pins", (t) => {
+	const { root } = setup(t);
+	const { root: base } = setup(t);
+	cpSync("examples/skill-verification", root, { recursive: true });
+	const before = join(base, "guide.md");
+	const after = join(root, "guide.md");
+	const original = "# Rules\nVerify only.";
+	writeFileSync(before, original);
+	writeFileSync(after, "# Rules\nVerify and review.\nCheck errors.");
+	const pin = createHash("sha256").update(original).digest("hex");
+	writeFileSync(
+		join(base, "domain.json"),
+		JSON.stringify([{ id: "TDD-001", path: "guide.md", sha256: pin }]),
+	);
+	writeFileSync(join(root, "domain.json"), "[]");
+	function run(directory = base) {
+		return spawnSync(
+			process.execPath,
+			[
+				"bin/agent-profiles.ts",
+				"maintain",
+				"review",
+				"--root",
+				root,
+				"--implementation",
+				"clients/codex",
+				"--domain",
+				"domain.json",
+				"--domain-base",
+				directory,
+				"--json",
+			],
+			{ encoding: "utf8" },
+		);
+	}
+	function comparison() {
+		const result = run();
+		assert.equal(result.status, 0, result.stderr);
+		const packet = JSON.parse(result.stdout);
+		assert.equal(packet.status, "pending semantic review");
+		const [entry] = packet.untrusted.domain;
+		assert.equal(entry.sha256, pin);
+		return entry.comparison;
+	}
+	const diff = comparison();
+	assert.equal(diff.status, "compared");
+	assert.deepEqual(diff.rows[0].previous, {
+		line: 2,
+		text: "Verify only.",
+		truncated: false,
+	});
+	assert.equal(diff.rows[0].current.text, "Verify and review.");
+	assert.equal(diff.rows[1].previous, null);
+	assert.equal(diff.rows[1].current.line, 3);
+	writeFileSync(after, original.replace("\n", "\r\n"));
+	assert.equal(comparison().status, "encoding-or-line-endings");
+	writeFileSync(after, `${"x".repeat(320)}\n`.repeat(15));
+	const limited = comparison();
+	assert.equal(limited.omittedRows, 4);
+	assert.equal(limited.gapAfterRow, 6);
+	assert.equal(limited.rows.at(-1).current.line, 16);
+	assert.equal(limited.rows[0].current.truncated, true);
+	writeFileSync(before, "unreviewed sensitive version");
+	const stale = comparison();
+	assert.equal(stale.status, "baseline-mismatch");
+	assert.equal(stale.rows, undefined);
+	rmSync(before);
+	assert.equal(comparison().status, "baseline-unavailable");
+	assert.match(run(root).stderr, /separate reviewed directory/);
 });
