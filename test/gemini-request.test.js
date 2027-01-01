@@ -7,9 +7,9 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { fingerprint, verifyDelivery } from "../src/delivery.ts";
 import { formatContext } from "../src/diagnostics.ts";
-import { resolveInstructions } from "../src/resolve.ts";
 import { geminiHook } from "../src/gemini-request.ts";
 import { install } from "../src/install.ts";
+import { resolveInstructions } from "../src/resolve.ts";
 
 const cli = fileURLToPath(new URL("../bin/agent-profiles.ts", import.meta.url));
 function fixture(t) {
