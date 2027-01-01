@@ -1,5 +1,12 @@
 # Versioning and upgrades
 
+## 0.100.1 development preview — Evaluation identifiers
+
+After release, install `@guisam/agent-profiles@0.100.1` or later. No YAML
+migration is required. Existing valid IDs are unchanged. For display labels,
+[check the evaluation ID](Skill-library#find-evaluation-cases-before-installing-a-skill)
+before naming evaluation files or exporting a summary.
+
 ## 0.100.0 development preview — Review outcomes
 
 After release, upgrade on Node 24 with `npm install --save-dev --save-exact @guisam/agent-profiles@0.100.0`. No YAML migration is required. [Compare consequential defects and review effort](Skill-library#compare-consequential-defects-and-review-effort) with `--include-outcomes`. Existing exports stay unchanged. For older readers use `--include-claims` instead or omit both flags.

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { text } from "./content-diff.ts";
-import { discoverEvaluation } from "./evaluation-preview.ts";
+import { discoverEvaluation, validEvaluationId } from "./evaluation-preview.ts";
 import { publishedSummary } from "./evaluation-summary.ts";
 import {
 	hashTree,
@@ -126,11 +126,19 @@ export function inspectSkillFiles(
 	};
 }
 
+// Do not derive paths by slugifying a label or falling back from a missing suite.
+function evaluationId(skill: Pick<Skill, "name" | "directory">) {
+	if (validEvaluationId(skill.name)) return skill.name;
+	if (/[\\/]/.test(skill.name)) return null;
+	const folder = path.posix.basename(skill.directory);
+	return validEvaluationId(folder) ? folder : null;
+}
+
 export function previewSkills(
 	input: string,
 	query = "",
 	revision?: string,
-	exactName = false,
+	exactName: boolean | "evaluation" = false,
 ) {
 	if (!input.trim() || (revision !== undefined && !revision.trim()))
 		throw new Error("Expected a nonempty directory and revision label");
@@ -170,12 +178,19 @@ export function previewSkills(
 		}
 	}
 	discover(root, 0);
+	const idCounts = new Map<string, number>();
+	for (const skill of skills) {
+		const id = evaluationId(skill);
+		if (id) idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
+	}
 	const matches = skills.filter((s) =>
-		exactName
-			? s.name === query
-			: [s.name, s.description, s.directory].some((v) =>
-					v?.toLowerCase().includes(query.trim().toLowerCase()),
-				),
+		exactName === "evaluation"
+			? evaluationId(s) === query
+			: exactName
+				? s.name === query
+				: [s.name, s.description, s.directory].some((v) =>
+						v?.toLowerCase().includes(query.trim().toLowerCase()),
+					),
 	);
 	// Keep referenced skills in a filtered report so their own requirements stay visible.
 	const byName = new Map<string, typeof skills>();
@@ -200,22 +215,25 @@ export function previewSkills(
 		matches,
 		selected,
 		byName,
-		(name, sha256, bodySha256) => {
+		(skill) => {
+			const id = evaluationId(skill);
+			const name = id ?? "";
 			const evaluation = discoverEvaluation(
 				root,
 				name,
-				byName.get(name)?.length === 1,
+				id === null || idCounts.get(id) === 1,
 				evaluationBudget,
 			);
 			return {
+				evaluationId: id,
 				evaluation,
 				publishedSummary: publishedSummary(
 					root,
 					name,
-					sha256,
+					skill.sha256,
 					evaluation,
 					summaryBudget,
-					bodySha256,
+					skill.bodySha256,
 				),
 			};
 		},
@@ -229,11 +247,8 @@ export function previewReport(
 	matches: Skill[],
 	selected: Set<Skill>,
 	byName: Map<string, { directory: string }[]>,
-	evidence?: (
-		name: string,
-		sha256: string,
-		bodySha256: string,
-	) => {
+	evidence?: (skill: Omit<Skill, "references">) => {
+		evaluationId: string | null;
 		evaluation: ReturnType<typeof discoverEvaluation>;
 		publishedSummary: ReturnType<typeof publishedSummary>;
 	},
@@ -247,7 +262,7 @@ export function previewReport(
 			"Static local preview. Source labels and declarations are unverified. No installation, execution or client probes.",
 		skills: [...selected].map(({ references, ...s }) => ({
 			...s,
-			...evidence?.(s.name, s.sha256, s.bodySha256),
+			...evidence?.(s),
 			match: matches.some((m) => m.directory === s.directory),
 			dependencies: references.map((name) => ({
 				name,
@@ -278,6 +293,8 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 			safe(s.description ?? ""),
 			`SHA-256: ${s.sha256}`,
 		);
+		if (s.evaluationId && s.evaluationId !== s.name)
+			lines.push(`Evaluation ID: ${s.evaluationId}`);
 		const suite = s.evaluation;
 		if (suite)
 			lines.push(
