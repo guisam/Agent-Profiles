@@ -22,12 +22,45 @@ export function discoverEvaluation(
 	root: string,
 	name: string,
 	unique: boolean,
-	budget: { bytes: number },
+	budget: Budget,
 ) {
 	if (!unique) return { status: "ambiguous" } as const;
 	if (!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(name))
 		return { status: "unsupported name" } as const;
 	const source = `evals/cases/${name}.json`;
+	const input = readJson(root, source, budget);
+	if (input.status !== "ok") return input;
+	const invalid = { status: "invalid", source } as const;
+	const suite = input.value;
+	if (!object(suite) || suite.skill_name !== name) return invalid;
+	const { evals = [], trigger = {} } = suite;
+	if (!object(trigger) || !Array.isArray(evals)) return invalid;
+	const { positive = [], negative = [] } = trigger;
+	if (
+		!prompts(evals, true) ||
+		!prompts(positive) ||
+		!prompts(negative) ||
+		!Array.isArray(positive) ||
+		!Array.isArray(negative) ||
+		!(evals.length + positive.length + negative.length)
+	)
+		return invalid;
+	return {
+		status: "available",
+		source,
+		behavioralCases: evals.length,
+		positiveTriggers: positive.length,
+		negativeTriggers: negative.length,
+		results: discoverGrades(root, name, evals, budget),
+	} as const;
+}
+
+type Budget = { bytes: number; grades: { bytes: number; remaining: number } };
+function object(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readJson(root: string, source: string, budget: { bytes: number }) {
 	let bytes: Buffer;
 	try {
 		const stat = lstatSync(safePath(root, source));
@@ -44,30 +77,117 @@ export function discoverEvaluation(
 	}
 	const invalid = { status: "invalid", source } as const;
 	try {
-		const suite = JSON.parse(
+		const value: unknown = JSON.parse(
 			new TextDecoder("utf-8", { fatal: true }).decode(bytes),
 		);
-		if (suite?.skill_name !== name) return invalid;
-		const { evals = [], trigger = {} } = suite;
-		const { positive = [], negative = [] } = trigger;
-		if (
-			!prompts(evals, true) ||
-			!prompts(positive) ||
-			!prompts(negative) ||
-			typeof trigger !== "object" ||
-			Array.isArray(trigger) ||
-			!(evals.length + positive.length + negative.length)
-		)
-			return invalid;
-		return {
-			status: "available",
-			source,
-			behavioralCases: evals.length as number,
-			positiveTriggers: positive.length as number,
-			negativeTriggers: negative.length as number,
-			results: "not assessed",
-		} as const;
+
+		return { status: "ok", value } as const;
 	} catch {
 		return invalid;
 	}
+}
+
+type Case = { id?: unknown; expectations: string[] };
+function discoverGrades(
+	root: string,
+	name: string,
+	evals: Case[],
+	budget: Budget,
+) {
+	if (!evals.length) return { status: "no behavioral cases" } as const;
+	if (evals.some((e) => !Number.isSafeInteger(e.id)))
+		return { status: "missing or invalid case IDs" } as const;
+	if (new Set(evals.map((e) => e.id)).size !== evals.length)
+		return { status: "ambiguous case IDs" } as const;
+	const cases = [];
+	let missing = 0,
+		unchecked = 0;
+	for (const e of evals) {
+		if (budget.grades.remaining <= 0) {
+			unchecked++;
+			continue;
+		}
+		budget.grades.remaining--;
+		const source = `evals/results/${name}.eval-${e.id}.grading.json`;
+		const input = readJson(root, source, budget.grades);
+		if (input.status === "not found") {
+			missing++;
+			continue;
+		}
+		if (input.status !== "ok") {
+			cases.push(input);
+			continue;
+		}
+		const grade = validateGrade(input.value, e.expectations);
+		if (!grade) {
+			cases.push({ source, status: "invalid" } as const);
+			continue;
+		}
+		cases.push({ source, status: "reported", ...grade } as const);
+	}
+	return {
+		status: "inspected",
+		missing,
+		unchecked,
+		cases,
+		revision: "unverified",
+		baseline: "unknown",
+	} as const;
+}
+
+function validateGrade(value: unknown, rubric: string[]) {
+	if (!object(value)) return;
+	const { expectations, summary, run } = value;
+	if (
+		!Array.isArray(expectations) ||
+		expectations.length !== rubric.length ||
+		!object(summary)
+	)
+		return;
+	const seen = new Set<number>();
+	let passed = 0;
+	for (const item of expectations) {
+		if (!object(item)) return;
+		const { id, text, evidence } = item;
+		if (
+			typeof id !== "number" ||
+			!Number.isInteger(id) ||
+			id < 1 ||
+			id > rubric.length ||
+			seen.has(id) ||
+			text !== rubric[id - 1] ||
+			!nonempty(evidence) ||
+			typeof item.passed !== "boolean"
+		)
+			return;
+		seen.add(id);
+		if (item.passed) passed++;
+	}
+	const total = rubric.length;
+	if (
+		summary.passed !== passed ||
+		summary.total !== total ||
+		summary.failed !== total - passed ||
+		summary.pass_rate !== passed / total
+	)
+		return;
+	const meta = object(run) ? run : {};
+	const model = meta.executor_model;
+	const timestamp = meta.timestamp;
+	return {
+		passed,
+		total,
+		model:
+			typeof model === "string" &&
+			/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(model)
+				? model
+				: "unknown",
+		timestamp:
+			typeof timestamp === "string" &&
+			/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(timestamp) &&
+			Number.isFinite(Date.parse(timestamp)) &&
+			new Date(timestamp).toISOString() === timestamp
+				? timestamp
+				: "unknown",
+	};
 }
