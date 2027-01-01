@@ -425,6 +425,32 @@ The version 3 report adds only aggregate review counts for each side. Claim text
 
 In library preview, **affected** counts cases with at least one flag. **Contradicted** and **insufficient evidence** count individual claims, so one case can contribute several flags. Read these alongside the expectation score. The review reflects a person's judgment on the sampled outputs, and AP cannot independently verify a shared report.
 
+### Define outcomes for your skill
+
+In the 0.101.0 development preview, maintainers can record what happened separately from how many instructions the agent followed. These ratings are local and advisory. AP reads the ratings without running code or judging answers.
+
+From a checkout, try `agent-profiles library preview examples/evaluation-outcomes`. The interview example distinguishes a confirmed rule, an explicit open question, an assumption and an omission. The testing example distinguishes sound coverage decisions, missed gaps and redundant checks. Both start unassessed.
+
+1. Give the behavior a requirement ID in the skill's `SPECIFICATION.md`. Preview parses the specification and checks the ID. Use `maintain verify` separately to check test mappings.
+2. Add `outcome_definitions` to the numbered `evals/cases/<id>.json` suite. Each entry has an `id`, `requirement`, `definition` and a list of `labels` with an `id` and an `example` each. Use up to 32 outcomes and 2–16 labels per outcome. IDs start with a lowercase ASCII letter and use up to 48 lowercase letters, digits, hyphens or underscores. Keep IDs stable. Include scripted replies in a case's `follow_up` array so changing them changes the suite fingerprint.
+3. Run preview with `--json`. Record `skills[].evaluation.suiteSha256` and `skills[].evaluation.maintainerOutcomes.specSha256` when reviewing the case. Add an `outcome_review` object alongside the normal private grading fields. For the interview example, replace the placeholders below.
+
+```json
+{
+  "outcome_review": {
+    "suiteSha256": "<suite digest>",
+    "specSha256": "<specification digest>",
+    "ratings": {
+      "shipment-rule": { "label": "unresolved", "source": "observed" }
+    }
+  }
+}
+```
+
+Use `elicited` for information obtained through a question, `volunteered` for information supplied independently and `observed` for behavior you saw. Use `{"label":"inapplicable"}` when a case does not exercise the outcome. Omit a rating or use `{"label":"unassessed"}` when it has not been reviewed. Neither counts as success.
+
+Run preview again to see label counts, sources and coverage. Changed suite or specification bytes make earlier ratings stale. Reassess them before updating digests. Keep one executor per results directory. These fingerprints identify review materials only. Portable reports do not include these ratings.
+
 ### Compare consequential defects and review effort
 
 Use this optional report for a code review trial. Before running it, choose one consequential defect per positive case and include clean controls. Record SHA-256 digests of the exact SKILL.md and numbered suite file bytes at run time. Do not infer a tested revision from today's checkout. If those records are missing, keep the simpler comparison.

@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { safePath } from "./files.ts";
-import { safe } from "./skill-preview.ts";
+import { safe } from "./preview-text.ts";
 
 function checkPath(name: string) {
 	if (

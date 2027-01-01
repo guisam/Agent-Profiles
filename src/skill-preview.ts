@@ -1,3 +1,7 @@
+import { safe } from "./preview-text.ts";
+
+export { safe } from "./preview-text.ts";
+
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -223,6 +227,7 @@ export function previewSkills(
 				name,
 				id === null || idCounts.get(id) === 1,
 				evaluationBudget,
+				skill.directory,
 			);
 			return {
 				evaluationId: id,
@@ -272,9 +277,6 @@ export function previewReport(
 	};
 }
 
-export function safe(value: string) {
-	return value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "�");
-}
 export function formatPreview(result: ReturnType<typeof previewSkills>) {
 	const lines = [
 		result.scope,
@@ -303,6 +305,21 @@ export function formatPreview(result: ReturnType<typeof previewSkills>) {
 					: `Evaluation (evals/cases): ${suite.status}`,
 			);
 		if (suite?.status === "available") {
+			const outcomes = suite.maintainerOutcomes;
+			if (outcomes?.status === "available") {
+				lines.push(
+					`Maintainer outcomes (reported, ${outcomes.model ?? "no grades"}). Specification SHA-256: ${outcomes.specSha256}. Suite SHA-256: ${suite.suiteSha256}`,
+				);
+				for (const row of outcomes.rows) {
+					const counts = Object.entries(row.counts)
+						.map(([label, n]) => `${label} ${n}`)
+						.join(", ");
+					lines.push(
+						`  ${row.id} (${row.requirement}): ${row.assessed} of ${suite.behavioralCases} assessed. ${counts}. Sources: ${row.sources.elicited} elicited, ${row.sources.volunteered} volunteered, ${row.sources.observed} observed. ${row.unassessed} unassessed, ${row.inapplicable} inapplicable, ${row.invalid} invalid, ${row.stale} stale.`,
+					);
+				}
+			} else if (outcomes)
+				lines.push(`Maintainer outcomes: ${outcomes.status}`);
 			const results = suite.results;
 			if (results.status !== "inspected")
 				lines.push(`Results not assessed: ${results.status}`);

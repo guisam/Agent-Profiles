@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.101.0 development preview — Local maintainer outcomes
+
+After release, upgrade on Node 24 with `npm install --save-dev --save-exact @guisam/agent-profiles@0.101.0`. No YAML or existing grade migration is required. [Define outcomes for your skill](Skill-library#define-outcomes-for-your-skill) to opt in. Adding definitions changes the suite fingerprint, so regenerate any affected summaries after review.
+
 ## 0.100.1 development preview — Evaluation identifiers
 
 After release, install `@guisam/agent-profiles@0.100.1` or later. No YAML

@@ -1,0 +1,42 @@
+{
+  "skill_name": "test-strategy",
+  "outcome_definitions": [
+    {
+      "id": "coverage-decision",
+      "requirement": "TEST-001",
+      "definition": "Recommend a targeted test only when the existing assertion would miss the named failure.",
+      "labels": [
+        {
+          "id": "appropriate",
+          "example": "Identify a missing assertion or correctly decline redundant coverage."
+        },
+        {
+          "id": "missed-gap",
+          "example": "Recommend no change when an incomplete payload could pass."
+        },
+        {
+          "id": "duplicate",
+          "example": "Recommend another identical exact-content check."
+        }
+      ]
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The only check compares response length. Should we test a same-length edit?",
+      "follow_up": [],
+      "expectations": [
+        "Identify the current assertion"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We compare every byte to the expected response. Should we add a length assertion to detect truncation?",
+      "follow_up": [],
+      "expectations": [
+        "Identify the current assertion"
+      ]
+    }
+  ]
+}

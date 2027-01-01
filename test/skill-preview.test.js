@@ -691,3 +691,79 @@ test("claim review keeps a passing score separate from unsupported claims and mi
 	assert.equal(read().claimReview.status, "complete");
 	assert.equal(read().claimReview.affected, 1);
 });
+
+test("maintainer outcomes bind private judgments to the specification and scripted suite", (t) => {
+	const { root, put } = fixture(t);
+	const spec =
+		"# Interview\n## Purpose\nClarify.\n## Required behavior\n- ASK-001: Resolve ambiguity.\n## Acceptance criteria\nCheck the summary.";
+	put("entry/SPECIFICATION.md", spec);
+	const suite = {
+		skill_name: "interview",
+		evals: [1, 2, 3].map((id) => ({
+			id,
+			prompt: "ask",
+			follow_up: ["private reply"],
+			expectations: ["one question"],
+		})),
+		outcome_definitions: [
+			{
+				id: "ambiguity",
+				requirement: "ASK-001",
+				definition: "Check the key decision",
+				labels: [
+					{ id: "confirmed", example: "private example" },
+					{ id: "unresolved", example: "marked unknown" },
+				],
+			},
+		],
+	};
+	const save = () => put("evals/cases/interview.json", JSON.stringify(suite));
+	save();
+	const preview = () => previewSkills(root).skills[0].evaluation;
+	const { suiteSha256, maintainerOutcomes } = preview();
+	assert.equal(maintainerOutcomes.status, "available");
+	const review = {
+		suiteSha256,
+		specSha256: maintainerOutcomes.specSha256,
+		ratings: { ambiguity: { label: "confirmed", source: "volunteered" } },
+	};
+	function grade(id, label) {
+		put(
+			`evals/results/interview.eval-${id}.grading.json`,
+			JSON.stringify({
+				run: { executor_model: "demo" },
+				expectations: [
+					{ id: 1, text: "one question", passed: true, evidence: "secret" },
+				],
+				summary: { total: 1, passed: 1, failed: 0, pass_rate: 1 },
+				outcome_review: { ...review, ratings: { ambiguity: label } },
+			}),
+		);
+	}
+	grade(1, review.ratings.ambiguity);
+	grade(2, { label: "inapplicable" });
+	const row = preview().maintainerOutcomes.rows[0];
+	assert.equal(row.assessed, 1);
+	assert.equal(row.inapplicable, 1);
+	assert.equal(row.unassessed, 1);
+	assert.equal(row.counts.confirmed, 1);
+	assert.equal(row.sources.volunteered, 1);
+	assert.match(
+		formatPreview(previewSkills(root)),
+		/ambiguity.*ASK-001.*1 of 3/,
+	);
+	assert.doesNotMatch(JSON.stringify(preview()), /private|secret/);
+	grade(3, { label: "unrecognized", source: "elicited" });
+	assert.equal(preview().maintainerOutcomes.rows[0].invalid, 1);
+	suite.evals[0].follow_up.push("another reply");
+	save();
+	assert.equal(preview().maintainerOutcomes.rows[0].stale, 3);
+	suite.evals[0].follow_up.pop();
+	save();
+	put("entry/SPECIFICATION.md", `${spec} Updated`);
+	assert.equal(preview().maintainerOutcomes.rows[0].stale, 3);
+	suite.outcome_definitions[0].requirement = "ASK-999";
+	save();
+	assert.equal(preview().maintainerOutcomes.status, "invalid definitions");
+	assert.equal(preview().results.cases[0].passed, 1);
+});
