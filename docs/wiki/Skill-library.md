@@ -323,6 +323,38 @@ This is a publisher claim. Fingerprints identify files at export time.
 They do not establish what was tested, authenticate the publisher, prove
 an improvement over a baseline or grant approval to install.
 
+### Compare against a no-skill baseline
+
+In the 0.97.0 development preview, use two private directories. Keep the
+model, settings, fixtures, grader and prompts fixed. Run each case in a
+fresh session with the skill enabled on one side and absent on the other.
+Keep the original case files alongside their results.
+
+Both directories need the same byte-for-byte `evals/cases/<skill>.json`
+and their own `evals/results/<skill>.eval-<id>.grading.json` files. Only
+the first directory needs the skill tree. Replace the sample executor ID
+with the exact one in your reports.
+
+```sh
+agent-profiles library evaluation-summary ./with-skill code-review-and-quality --model demo-model --baseline ./without-skill
+```
+
+AP reads existing grades. It requires every behavioral case to have valid
+grades for the requested executor on both sides. Missing grades, changed
+suite files and different executors block comparison. Omit `--baseline`
+to export an ordinary summary when only partial results are available.
+
+Review the JSON and share it in the same location as a single summary.
+Local preview subtracts the baseline pass rate from the skill pass rate.
+Every expectation has equal weight, so cases with more expectations count
+more. In a synthetic example, 18 of 19 with the skill versus 19 of 19
+without it yields −5.263 percentage points. A positive value favors the
+skill on these reports. A single comparison cannot establish repeatability.
+
+The maintainer declares that the baseline excluded the skill. AP cannot
+verify that declaration, the tested revision, or matched runtime settings
+from grading files alone. Keep raw records private for independent review.
+
 ## Load a model-specific skill dependency
 
 Starting from scratch? [Try grill-me in a disposable T3 project](https://github.com/guisam/Agent-Profiles/wiki/Grill-me-walkthrough).

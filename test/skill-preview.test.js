@@ -334,3 +334,84 @@ test("portable summary round trips without private research and flags changed sk
 	assert.equal(read().status, "stale");
 	assert.doesNotMatch(formatPreview(previewSkills(root)), /model-a/);
 });
+
+test("baseline comparison requires a complete same-model pair and survives a public round trip", (t) => {
+	const { root, put } = fixture(t);
+	const suite = {
+		skill_name: "interview",
+		evals: [1, 2].map((id) => ({
+			id,
+			prompt: "private",
+			expectations: ["rubric"],
+		})),
+	};
+	const cases = "evals/cases/interview.json";
+	for (const prefix of ["", "control/"])
+		put(prefix + cases, JSON.stringify(suite));
+	function grade(prefix, id, passed, model = "demo") {
+		put(
+			`${prefix}evals/results/interview.eval-${id}.grading.json`,
+			JSON.stringify({
+				expectations: [
+					{ id: 1, text: "rubric", passed, evidence: "sensitive" },
+				],
+				summary: {
+					passed: +passed,
+					failed: +!passed,
+					total: 1,
+					pass_rate: +passed,
+				},
+				run: { executor_model: model },
+			}),
+		);
+	}
+	const cli = fileURLToPath(
+		new URL("../bin/agent-profiles.ts", import.meta.url),
+	);
+	const compare = (dir = "control") =>
+		execFileSync(
+			process.execPath,
+			[
+				cli,
+				"library",
+				"evaluation-summary",
+				".",
+				"interview",
+				"--model",
+				"demo",
+				"--baseline",
+				dir,
+			],
+			{ cwd: root, encoding: "utf8", stdio: "pipe" },
+		);
+	grade("", 1, true);
+	grade("", 2, false);
+	grade("control/", 1, true);
+	assert.throws(() => compare(), /complete/i);
+	grade("control/", 2, true, "other");
+	assert.throws(() => compare(), /executor/i);
+	grade("control/", 2, true);
+	assert.throws(() => compare("."), /distinct/);
+	const raw = compare();
+	assert.doesNotMatch(raw, /sensitive|private|control|rubric|ap-preview/);
+	const summary = JSON.parse(raw);
+	assert.equal(summary.baselinePassedExpectations, 2);
+	assert.equal(summary.passedExpectations, 1);
+	const dest = "evals/summaries/interview.json";
+	put(dest, raw);
+	assert.match(
+		formatPreview(previewSkills(root)),
+		/2 of 2.*-50 percentage points/,
+	);
+	put(dest, JSON.stringify({ ...summary, baselinePassedExpectations: 3 }));
+	assert.equal(
+		previewSkills(root).skills[0].publishedSummary.status,
+		"invalid",
+	);
+	grade("control/", 1, false);
+	grade("control/", 2, false);
+	put(dest, compare());
+	assert.match(formatPreview(previewSkills(root)), /\+50 percentage points/);
+	put(`control/${cases}`, JSON.stringify({ ...suite, extra: true }));
+	assert.throws(() => compare(), /identical/);
+});
