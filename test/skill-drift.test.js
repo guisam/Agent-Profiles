@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { reconcile } from "../src/domain-reconcile.ts";
 import { formatTriage, triageDrift } from "../src/drift-triage.ts";
 import { formatDrift, skillDrift } from "../src/skill-drift.ts";
 
@@ -439,11 +440,14 @@ test("preview quotes shared changes once with bounded untrusted lines and withho
 	assert.doesNotMatch(JSON.stringify(hidden), /fixture-value/);
 });
 
-test("domain triage groups only variants using the reviewed specification, even with unchanged skill trees", (t) => {
+function domainFixture(t) {
 	const root = pilot(t),
 		baseline = pilot(t);
 	const spec = "canonical/SPECIFICATION.md";
 	cpSync("examples/skill-verification/SPECIFICATION.md", join(baseline, spec));
+	cpSync("examples/skill-verification/tests", join(baseline, "tests"), {
+		recursive: true,
+	});
 	cpSync(join(baseline, "canonical"), join(baseline, "other"), {
 		recursive: true,
 	});
@@ -470,6 +474,10 @@ test("domain triage groups only variants using the reviewed specification, even 
 	);
 	writeFileSync(join(baseline, "guide.md"), "original");
 	cpSync(baseline, root, { recursive: true });
+	return { root, baseline, spec, mapped };
+}
+test("domain triage groups only variants using the reviewed specification, even with unchanged skill trees", (t) => {
+	const { root, baseline, spec, mapped } = domainFixture(t);
 	const run = () =>
 		triageDrift(root, baseline, {}, undefined, {
 			map: "domain.json",
@@ -505,6 +513,7 @@ test("domain triage groups only variants using the reviewed specification, even 
 	const [group] = report.findings;
 	assert.equal(group.level, "review");
 	assert.equal(group.variants.length, 2);
+	assert.equal(group.canonical.path, "canonical/SKILL.md");
 	assert.equal(group.variants[0].model, "example-model");
 	assert.equal(group.variants[1].domain[0].id, "TDD-001");
 	assert.match(formatTriage(report), /TDD-001 .*changed.*guide.md/);
@@ -522,4 +531,51 @@ test("domain triage groups only variants using the reviewed specification, even 
 		JSON.stringify(mapped.slice(1)),
 	);
 	assert.throws(run, /missing or retargeted/);
+});
+
+test("domain decisions cover the original, changed and preserved variants and bind the approved preview", (t) => {
+	const { root, baseline, spec } = domainFixture(t);
+	const scope = { map: "domain.json", specification: spec };
+	const guide = join(root, "guide.md");
+	const run = (answers, digest) =>
+		reconcile(root, baseline, scope, answers, !!digest, digest);
+	writeFileSync(guide, "Use the repository runner");
+	appendFileSync(join(root, spec), "\n## Purpose\nDuplicate heading");
+	assert.throws(() => run(), /specification incomplete/);
+	cpSync(join(baseline, spec), join(root, spec));
+	appendFileSync(
+		join(root, "clients/codex/SKILL.md"),
+		"\n```bash\nnpm test\n```\n",
+	);
+	const { draft } = run();
+	assert.deepEqual(
+		draft.decisions.map((d) => d.outcome),
+		["keep", "updated", "keep"],
+	);
+	for (const decision of draft.decisions)
+		decision.why = "Reviewed against the runner guide.";
+	assert.throws(
+		() => run({ ...draft, securityResolution: undefined }),
+		/Resolve security holds/,
+	);
+	draft.securityResolution = "Checked the new command.";
+	assert.throws(
+		() => run({ ...draft, decisions: draft.decisions.slice(1) }),
+		/every canonical/,
+	);
+	const preview = run(draft);
+	writeFileSync(guide, "A new requirement");
+	assert.throws(() => run(draft, preview.digest), /Preview again/);
+	writeFileSync(guide, "Use the repository runner");
+	const accepted = run(draft, preview.digest);
+	assert.equal(accepted.applied, true);
+	assert.equal(
+		JSON.parse(readFileSync(join(root, accepted.file))).decisions.length,
+		3,
+	);
+	const fresh = pilot(t);
+	cpSync(root, fresh, { recursive: true });
+	assert.deepEqual(triageDrift(root, fresh, {}, undefined, scope).retire, [
+		"drift:canonical",
+	]);
 });

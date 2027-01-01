@@ -777,6 +777,28 @@ Add `--json` to inspect `findings[].variants[].domain` for requirement IDs, path
 
 Use [document comparison](#compare-reviewed-and-proposed-documents) for the affected implementation before deciding whether to change its instructions. A changed document alone cannot establish a regression.
 
+## Reconcile a domain review
+
+In the 0.107.0 preview, triage checks both specifications for required sections and mapped test files. It lists the canonical skill for maintainer review alongside the affected variants. A moderator can recommend an outcome. The maintainer decides.
+
+Try asking your agent:
+
+> Compare the reviewed and candidate libraries using domain.json and the canonical specification. Show me the original skill and each affected implementation. Explain which need changes and why the others can stay as they are. Surface security holds and unresolved evidence. After we agree, prepare a decision preview and wait for my approval.
+
+For a local rehearsal, use separate checkouts. Resolve specification and mapping edits separately first. Keep the candidate map and manifest byte-identical to their reviewed versions until reconciliation. Use a trusted CLI outside the candidate.
+
+```sh
+agent-profiles drift reconcile --root candidate --baseline reviewed --domain domain.json --domain-spec canonical/SPECIFICATION.md
+```
+
+Save only the returned `draft` as `decisions.json` outside the skill trees. For each target supply a redacted `why`. AP derives `keep` or `updated` from the bytes. For holds, explain how each was resolved in `securityResolution`. Stop if any issue remains. AP checks for a recorded explanation and cannot authenticate the reviewer or verify the judgment.
+
+```sh
+agent-profiles drift reconcile decisions.json --root candidate --baseline reviewed --domain domain.json --domain-spec canonical/SPECIFICATION.md
+```
+
+Review the proposed record. After explicit maintainer approval only, repeat the second command with `--apply --expect DIGEST` using the preview digest. AP updates the local map and reviewed fingerprints and creates a record under `domain-reviews/`. Inspect the diff before committing. Once accepted, repeat triage using a clean copy of the accepted revision as the baseline. Check any proposed retirement manually. This command never closes GitHub issues, signs packages or runs model evaluations.
+
 ## Prioritize drift across variants
 
 Available in the 0.78.2 source preview. With Node 24, run this from the AP checkout. Replace the two paths with your current library and a separate copy of the files at the reviewed revision.

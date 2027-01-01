@@ -1,5 +1,9 @@
 # Versioning and upgrades
 
+## 0.107.0 development preview — Reconcile domain decisions
+
+After release, install `@guisam/agent-profiles@0.107.0` on Node 24. No YAML migration is required. Both copies of the selected specification must pass verification for domain triage. [Review the original and variants together](Maintain-init#reconcile-a-domain-review) and use the new optional `drift reconcile` command to record local decisions.
+
 ## 0.106.0 development preview — Domain impact in drift triage
 
 After release, install `@guisam/agent-profiles@0.106.0` on Node 24. No migration is required. To [trace domain changes to variants](Maintain-init#trace-a-document-change-to-implementations), add `--domain` and `--domain-spec` to drift triage with a reviewed baseline. Omit both on older versions.

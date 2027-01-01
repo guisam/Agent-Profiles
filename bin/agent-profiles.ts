@@ -407,7 +407,8 @@ try {
 		throw new Error(
 			"--domain-base requires --domain and a separate reviewed directory",
 		);
-	const domainTriage = command === "drift" && positionals[1] === "triage";
+	const domainTriage =
+		command === "drift" && ["triage", "reconcile"].includes(positionals[1]);
 	if (
 		(values["domain-spec"] !== undefined ||
 			(domainTriage && values.domain !== undefined)) &&
@@ -662,6 +663,7 @@ Commands:
   maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]  Preview or verify the README decision table
   maintain init [targets.json] [--summary] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
+  drift reconcile [decisions.json] --baseline <directory> --domain <map.json> --domain-spec <path> [--root <directory>] [--apply --expect <digest>] [--json]  Preview or record a domain review
   drift triage [--baseline <directory> [--domain <map.json> --domain-spec <path>]] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift evidence <feedback.json> [--root <directory>]  Draft a requirement-level execution report as JSON
@@ -1286,6 +1288,40 @@ Examples:
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatMaintenance(result),
 		);
+	} else if (command === "drift" && positionals[1] === "reconcile") {
+		if (
+			!values.baseline ||
+			!values.domain ||
+			!values["domain-spec"] ||
+			positionals.length > 3 ||
+			[...seen].some(
+				(k) =>
+					![
+						"baseline",
+						"domain",
+						"domain-spec",
+						"root",
+						"apply",
+						"expect",
+						"json",
+					].includes(k),
+			)
+		)
+			throw new Error(
+				"Usage: drift reconcile [decisions.json] --baseline DIR --domain MAP --domain-spec SPEC [--apply --expect DIGEST]",
+			);
+		const { reconcile } = await import("../src/domain-reconcile.ts");
+		const result = reconcile(
+			values.root ?? process.cwd(),
+			values.baseline,
+			{ map: values.domain, specification: values["domain-spec"] },
+			positionals[2]
+				? readReport(positionals[2], "maintainer decisions")
+				: undefined,
+			values.apply,
+			values.expect,
+		);
+		console.log(JSON.stringify(result, null, 2));
 	} else if (command === "drift" && positionals[1] === "triage") {
 		if (positionals.length !== 2)
 			throw new Error(

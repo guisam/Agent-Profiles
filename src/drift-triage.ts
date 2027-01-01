@@ -1,7 +1,10 @@
 import { realpathSync } from "node:fs";
 import { reviewDomain } from "./domain-review.ts";
 import { type Row, skillDrift } from "./skill-drift.ts";
-import { verifySpecification } from "./skill-verification.ts";
+import {
+	formatVerification,
+	verifySpecification,
+} from "./skill-verification.ts";
 
 const levels = ["info", "review", "hold"] as const;
 type Level = (typeof levels)[number];
@@ -205,6 +208,15 @@ function impact(
 			"A baseline mapping is missing or retargeted. Reconcile the drift manifest before domain triage.",
 		);
 	const spec = verifySpecification(baseline, specification);
+	for (const [label, report] of [
+		["Reviewed", spec],
+		["Proposed", verifySpecification(root, specification)],
+	] as const) {
+		if (!report.complete)
+			throw new Error(
+				`${label} specification incomplete. Run maintain verify.\n${formatVerification(report)}`,
+			);
+	}
 	const links = reviewDomain(
 		realpathSync(root),
 		map,
@@ -316,6 +328,17 @@ export function triageDrift(
 
 		findings.push({
 			key,
+			...(variants.some((v) => v.domain?.length)
+				? {
+						canonical: {
+							skill,
+							path: `${skill}/SKILL.md`,
+							domain: scope?.affected,
+							assessment: "pending",
+							owner: "maintainer",
+						},
+					}
+				: {}),
 			level,
 			ticket,
 			files: [...new Set(variants.flatMap((v) => v.files))],
@@ -365,6 +388,12 @@ export function formatTriage(report: ReturnType<typeof triageDrift>) {
 		lines.push(
 			`[${group.level}] ${group.key} — ${group.ticket ? `create or update: ${group.ticket.title} (${group.ticket.moderator ?? "maintainer"})` : "no ticket"}`,
 		);
+		if (group.canonical)
+			lines.push(
+				safe(
+					`  Canonical review pending (maintainer): ${group.canonical.path}`,
+				),
+			);
 		const excerpts = new Map(group.excerpts.map((item) => [item.file, item]));
 		for (const file of group.files) {
 			lines.push(`  ${safe(file)}`);
