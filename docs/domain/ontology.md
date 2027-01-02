@@ -2,7 +2,7 @@
 
 **What changed when a moderator said “I accept this adaptation”?** We gained a recommendation. The maintainer still owns the decision. A project's trust policy still governs use. Nothing about that sentence tells us which instructions reached a model.
 
-This is the purpose of the map. It names the things AP works with, shows how they relate and gives a concrete way to check whether a change preserves their meaning. It describes AP 0.102.0. The examples below are a teaching exercise. AP does not parse this page or automatically detect changes in meaning.
+This is the purpose of the map. It names the things AP works with, shows how they relate and gives a concrete way to check whether a change preserves their meaning. It describes AP 0.110.0. AP can track changes to Markdown linked to requirements. A reviewer decides whether the meaning changed. The examples below illustrate that judgment.
 
 Read each arrow as a sentence. The diagrams show relationships across optional workflows. Local skills can exist without packages. A skill can be used without a formal specification. In either case, avoid claiming evidence that does not exist.
 
@@ -67,6 +67,7 @@ flowchart TD
   R -->|can supply a skill for| I[Invocation]
   I -->|requests| S[Skill]
   I -->|can produce| E[Delivery receipt]
+  R -->|MCP startup can produce| E
   E -->|compared with observed bytes| V[Delivery check]
 ```
 
@@ -101,6 +102,16 @@ flowchart TD
 | Baseline and comparison | A no-skill baseline asks what the skill added. A prior accepted version asks whether behavior regressed. Use comparable tasks, scripts, models and settings. Keep unassessed cases distinct from inapplicable ones. |
 | Evidence and provenance | A fingerprint identifies content. A shared report carries reported aggregates. A matching fingerprint does not prove execution, reviewer accuracy or model delivery. |
 | Drift | Specification drift concerns changed requirements files. Implementation drift concerns changed skill files. Behavioral drift concerns changed results under comparable conditions. A changed interpretation is a risk to investigate through examples, even if the requirement text is unchanged. |
+
+## When the project rule changes
+
+Suppose a library links a review requirement to its moderator policy in `domain.json`. The policy changes from “moderators recommend” to “moderators decide.” The skill and specification still have identical fingerprints. Ordinary file drift checks on those two files stay clean.
+
+1. [Compare the linked documents](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#check-domain-references) against a reviewed revision. Check the changed lines and the authority behind the proposal. Missing or unverified evidence leaves the question open.
+2. Run `drift triage` with the domain map and selected specification. Review the original and every mapped implementation of that specification. A change in the policy file flags a dependency for review, even if the edit is only punctuation.
+3. [Reconcile the review](https://github.com/guisam/Agent-Profiles/wiki/Maintain-init#reconcile-a-domain-review). Explain which implementations can stay and which require updates. Resolve any specification changes and security holds before approving a new baseline.
+
+The examples below use AP’s current policy. A proposed policy edit cannot grant authority by itself.
 
 ## Follow one meaning through a version change
 

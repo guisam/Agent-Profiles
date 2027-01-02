@@ -1,4 +1,10 @@
+import { realpathSync } from "node:fs";
+import { reviewDomain } from "./domain-review.ts";
 import { type Row, skillDrift } from "./skill-drift.ts";
+import {
+	formatVerification,
+	verifySpecification,
+} from "./skill-verification.ts";
 
 const levels = ["info", "review", "hold"] as const;
 type Level = (typeof levels)[number];
@@ -60,11 +66,16 @@ function revision(review: Row["current"] | Row["reviewed"]) {
 function highest(values: Level[]) {
 	return levels[Math.max(...values.map((level) => levels.indexOf(level)))];
 }
-export function assess(row: Row, limits: Rules = defaults) {
+export function assess(
+	row: Row,
+	limits: Rules = defaults,
+	domain?: ReturnType<typeof impact>["affected"],
+) {
 	const categories = new Set<keyof Rules>();
 	const unknown: string[] = [];
 	const holds: string[] = [];
 	const existing: string[] = [];
+	if (domain?.length) categories.add("specification");
 	if (!row.current) unknown.push("Current files unavailable");
 	if (!row.reviewed) unknown.push("No reviewed revision");
 	if (!row.current?.specification) unknown.push("Missing specification");
@@ -129,6 +140,7 @@ export function assess(row: Row, limits: Rules = defaults) {
 		adaptation: row.adaptation,
 		level: highest([floor, ...Array.from(categories, (key) => limits[key])]),
 		categories: [...categories],
+		...(domain?.length ? { domain } : {}),
 		unknown: [...new Set(unknown)],
 		holds,
 		existing,
@@ -169,14 +181,78 @@ function wording(rows: Row[]) {
 	return [...excerpts.values()];
 }
 
+type DomainSelection = { map: string; specification: string };
+function impact(
+	root: string,
+	baseline: string | undefined,
+	rows: Row[],
+	selection: DomainSelection,
+) {
+	if (!baseline) throw new Error("Domain triage requires a reviewed baseline.");
+	const { map, specification } = selection;
+	const usesSpec = (row: Row) =>
+		row.specificationPath !== undefined
+			? row.specificationPath === specification
+			: specification === `${row.skill}/SPECIFICATION.md` ||
+				specification === `${row.skill}/NORTH_STAR.md`;
+	const reviewed = skillDrift(baseline).filter(usesSpec);
+	if (
+		!reviewed.some((row) =>
+			Object.hasOwn(row.current?.files ?? {}, specification),
+		)
+	)
+		throw new Error("No baseline mapping uses this specification.");
+	const targets = new Set(rows.filter(usesSpec).map(identity));
+	if (reviewed.some((row) => !targets.has(identity(row))))
+		throw new Error(
+			"A baseline mapping is missing or retargeted. Reconcile the drift manifest before domain triage.",
+		);
+	const spec = verifySpecification(baseline, specification);
+	for (const [label, report] of [
+		["Reviewed", spec],
+		["Proposed", verifySpecification(root, specification)],
+	] as const) {
+		if (!report.complete)
+			throw new Error(
+				`${label} specification incomplete. Run maintain verify.\n${formatVerification(report)}`,
+			);
+	}
+	const links = reviewDomain(
+		realpathSync(root),
+		map,
+		new Set(spec.requirements.map((r) => r.id)),
+		baseline,
+		undefined,
+		true,
+	);
+	const affected = links
+		.map(({ id, path, sha256, currentSha256, baselineSha256, status }) => ({
+			id,
+			path,
+			sha256,
+			currentSha256,
+			baselineSha256,
+			status:
+				sha256 && !baselineSha256
+					? "baseline-unavailable"
+					: sha256 && baselineSha256 !== sha256
+						? "baseline-mismatch"
+						: status,
+		}))
+		.filter((link) => link.status !== "unchanged");
+	return { targets, affected, specification };
+}
+
 export function triageDrift(
 	root: string,
 	baseline?: string,
 	input: unknown = {},
 	previous?: string,
+	domain?: DomainSelection,
 ) {
 	const { base, overrides, owners } = policy(input);
 	const rows = skillDrift(root, baseline, undefined, true);
+	const scope = domain ? impact(root, baseline, rows, domain) : undefined;
 	const prior = new Map(
 		previous
 			? skillDrift(previous, undefined, undefined, true).map((row) => [
@@ -189,6 +265,8 @@ export function triageDrift(
 	const groups = new Map<string, Row[]>();
 	const matching = new Map<string, Row[]>();
 	for (const row of rows) {
+		if (scope?.affected.length && scope.targets.has(identity(row)))
+			row.reasons.push("domain evidence requires review");
 		if (!groups.has(row.skill)) groups.set(row.skill, []);
 		if (row.reasons.length || !row.current?.specification)
 			groups.get(row.skill)?.push(row);
@@ -216,15 +294,26 @@ export function triageDrift(
 		}
 	}
 	const retire: string[] = [];
+	const outsideScope = new Set(
+		scope
+			? rows
+					.filter((row) => !scope.targets.has(identity(row)))
+					.map((row) => row.skill)
+			: [],
+	);
 	const findings = [];
 	for (const [skill, affected] of groups) {
 		const key = `drift:${skill}`;
 		if (!affected.length) {
-			retire.push(key);
+			if (!outsideScope.has(skill)) retire.push(key);
 			continue;
 		}
 		const variants = affected.map((row) =>
-			assess(row, overrides.get(skill) ?? base),
+			assess(
+				row,
+				overrides.get(skill) ?? base,
+				scope?.targets.has(identity(row)) ? scope.affected : undefined,
+			),
 		);
 		const level = highest(variants.map((v) => v.level));
 		const routes = new Set(variants.map((v) => owners.get(v.client)));
@@ -239,6 +328,17 @@ export function triageDrift(
 
 		findings.push({
 			key,
+			...(variants.some((v) => v.domain?.length)
+				? {
+						canonical: {
+							skill,
+							path: `${skill}/SKILL.md`,
+							domain: scope?.affected,
+							assessment: "pending",
+							owner: "maintainer",
+						},
+					}
+				: {}),
 			level,
 			ticket,
 			files: [...new Set(variants.flatMap((v) => v.files))],
@@ -258,6 +358,7 @@ export function triageDrift(
 	);
 	return {
 		preview: true,
+		...(scope ? { domainSpecification: scope.specification } : {}),
 		restored,
 		checked: rows.length,
 		tickets: findings.filter((f) => f.ticket).length,
@@ -271,6 +372,12 @@ export function formatTriage(report: ReturnType<typeof triageDrift>) {
 	];
 	const safe = (value: string) =>
 		value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "?");
+	if (report.domainSpecification)
+		lines.push(
+			safe(
+				`Domain coverage: ${report.domainSpecification} only. Review affected requirements before updating baselines.`,
+			),
+		);
 	for (const v of report.restored)
 		lines.push(
 			safe(
@@ -281,6 +388,12 @@ export function formatTriage(report: ReturnType<typeof triageDrift>) {
 		lines.push(
 			`[${group.level}] ${group.key} — ${group.ticket ? `create or update: ${group.ticket.title} (${group.ticket.moderator ?? "maintainer"})` : "no ticket"}`,
 		);
+		if (group.canonical)
+			lines.push(
+				safe(
+					`  Canonical review pending (maintainer): ${group.canonical.path}`,
+				),
+			);
 		const excerpts = new Map(group.excerpts.map((item) => [item.file, item]));
 		for (const file of group.files) {
 			lines.push(`  ${safe(file)}`);
@@ -305,6 +418,10 @@ export function formatTriage(report: ReturnType<typeof triageDrift>) {
 					`  ${v.client} ${v.model ?? "*"} (${v.adaptation}) [${v.level}] ${v.reasons.join(", ")}`,
 				),
 			);
+			for (const link of v.domain ?? [])
+				lines.push(
+					safe(`    Domain ${link.id} (${link.status}): ${link.path}`),
+				);
 			if (v.reasons.includes("rationale changed")) {
 				for (const [label, r] of [
 					["Reviewed", v.previousRationale],

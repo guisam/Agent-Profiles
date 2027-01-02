@@ -18,7 +18,11 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { deliveryText, verifyDelivery } from "../src/delivery.ts";
+import {
+	deliveryText,
+	receiveContext,
+	verifyDelivery,
+} from "../src/delivery.ts";
 import { formatContext } from "../src/diagnostics.ts";
 import {
 	bootstrapBlock,
@@ -303,10 +307,54 @@ test("portable #80 fixture: bound instructions stay compact while resolve delive
 	const result = await client.callTool({ name: "resolve", arguments: {} });
 	assert.ok(!result.isError, textOf(result));
 	const body = textOf(result);
-	assert.equal(body, full);
+	assert.equal(body, deliveryText(full, undefined, "context").text);
+	const receipt = result._meta["agent-profiles/delivery"];
+	assert.equal(receipt.stage, "context");
+	assert.equal(receipt.host, selection.host);
+	assert.equal(receipt.model, selection.model);
+	assert.equal(receipt.role, selection.role);
+	assert.deepEqual(receipt.packages, []);
+	assert.equal(verifyDelivery(receipt, body), "matched");
+	assert.equal(verifyDelivery(receipt, body.slice(0, -1)), "mismatched");
+	assert.equal(
+		verifyDelivery(receipt, body.replace("Scope", "scope")),
+		"mismatched",
+	);
+	assert.equal(verifyDelivery(receipt, undefined), "unobserved");
+	assert.ok(!JSON.stringify(receipt).includes(root));
+	assert.ok(!JSON.stringify(receipt).includes(finals[0]));
 	for (const line of finals) assert.ok(body.includes(line), line);
 	assert.ok(body.indexOf(finals[0]) < body.indexOf(finals[1]));
 	assert.equal(body.split("\n").at(-1), marker);
+	const replay = (text) => ({ ...result, content: [{ type: "text", text }] });
+	const page = (retrieve) =>
+		client.callTool({ name: "resolve", arguments: { retrieve } });
+	assert.deepEqual(await receiveContext(result, assert.fail), {
+		status: "verified",
+		body: full,
+		pages: 0,
+	});
+	assert.deepEqual(
+		await receiveContext({ ...result, _meta: {} }, assert.fail),
+		{ status: "unobserved" },
+	);
+	const cut = replay(body.slice(0, -1));
+	for (const [input, before] of [
+		[cut, "suspected-truncation"],
+		[replay(body.replace("Scope", "scope")), "mismatched"],
+	]) {
+		const recovered = await receiveContext(input, page);
+		assert.equal(recovered.before, before);
+		assert.equal(recovered.status, "verified");
+		assert.equal(recovered.body, full);
+	}
+	const damaged = await receiveContext(cut, async (token) => {
+		const response = await page(token);
+		response.content[0].text = textOf(response).slice(0, -1);
+		return response;
+	});
+	assert.equal(damaged.status, "suspected-truncation");
+	assert.equal(damaged.body, undefined);
 
 	// The shell fallback renders the same bodies and the same final line.
 	const shell = run(
@@ -325,7 +373,41 @@ test("portable #80 fixture: bound instructions stay compact while resolve delive
 	);
 	assert.equal(shell.status, 0, shell.stderr);
 	for (const line of finals) assert.ok(shell.stdout.includes(line), line);
-	assert.equal(shell.stdout.trimEnd().split("\n").at(-1), marker);
+	assert.equal(
+		shell.stdout,
+		`${formatContext(resolveInstructions({ ...selection, identitySource: "host-stated" }))}\n`,
+	);
+
+	// A different local revision can retain the same final marker.
+	const roleFile = path.join(root, ".agent-profiles/roles/reviewer.md");
+	writeFileSync(
+		roleFile,
+		`${readFileSync(roleFile, "utf8")}\nSecond revision.\n`,
+	);
+	const next = await client.callTool({ name: "resolve", arguments: {} });
+	const changed = next._meta["agent-profiles/delivery"];
+	assert.notEqual(changed.eventId, receipt.eventId);
+	assert.notEqual(changed.sha256, receipt.sha256);
+	assert.equal(verifyDelivery(changed, textOf(next)), "matched");
+	assert.equal(verifyDelivery(receipt, textOf(next)), "mismatched");
+	assert.ok(textOf(next).endsWith(marker));
+	const stale = await page(`${receipt.source.sha256}:1`);
+	assert.equal(stale.isError, true);
+	assert.match(textOf(stale), /Delivery changed/);
+	assert.equal((await receiveContext(cut, page)).status, "unobserved");
+	// Exercise reassembly with repeated, multibyte content across page boundaries.
+	writeFileSync(roleFile, "🌱".repeat(9100));
+	const large = await client.callTool({ name: "resolve", arguments: {} });
+	assert.ok(!large.isError);
+	const recovered = await receiveContext(
+		{
+			...large,
+			content: [{ type: "text", text: textOf(large).slice(0, 500) }],
+		},
+		page,
+	);
+	assert.ok(recovered.pages >= 3);
+	assert.equal(recovered.body, textOf(large).split("\n").slice(1).join("\n"));
 });
 
 // #80 controlled failure: in T3 an agent reported a resolver ENOENT and then reviewed
@@ -470,7 +552,10 @@ test("resolve returns the MCP rendering and never shell commands", async (t) => 
 		}),
 		{ invocation: "mcp" },
 	);
-	assert.equal(textOf(result), expected);
+	assert.equal(
+		textOf(result),
+		deliveryText(expected, undefined, "context").text,
+	);
 	assert.doesNotMatch(textOf(result), /Command \(/);
 	assert.match(textOf(result), /Call the Agent Profiles `resolve` tool again/);
 });
@@ -711,7 +796,7 @@ for (const era of ["legacy", "modern"]) {
 		});
 		assert.ok(!result.isError, textOf(result));
 		assert.equal(
-			textOf(result),
+			textOf(result).split("\n").slice(1).join("\n"),
 			formatContext(
 				resolveInstructions({
 					root: f.root,
@@ -950,6 +1035,32 @@ test("invocation exposes only approved skill bodies and denies selector override
 	);
 	assert.match(receipt.packages[0].sha256, /^[a-f0-9]{64}$/);
 	assert.equal(verifyDelivery(receipt, received), "matched");
+	const startup = await connect(
+		f,
+		["--root", signed.root, "--store", signed.store, "--host", "codex"],
+		f.root,
+		{ clientName: "codex-mcp-client" },
+	);
+	const context = await startup.callTool({
+		name: "resolve",
+		arguments: { skills: ["review"] },
+		_meta: {
+			"x-codex-turn-metadata": {
+				model: "fictional-small",
+				private: "omit-this",
+			},
+		},
+	});
+	assert.ok(!context.isError, textOf(context));
+	const contextReceipt = context._meta["agent-profiles/delivery"];
+	assert.equal(contextReceipt.model, "fictional-small");
+	assert.equal(contextReceipt.host, "codex");
+	assert.deepEqual(contextReceipt.packages, receipt.packages);
+	assert.equal(verifyDelivery(contextReceipt, textOf(context)), "matched");
+	assert.doesNotMatch(
+		JSON.stringify(contextReceipt),
+		/omit-this|END OF SAMPLE/,
+	);
 	// Simulate a client with a truncated preview and no access to MCP metadata.
 	const preview = received.split("\n", 1)[0];
 	let token = /^AP recovery token: ([a-f0-9]{64}:1)\./.exec(preview)?.[1];

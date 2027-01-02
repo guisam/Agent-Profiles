@@ -49,6 +49,7 @@ const ADAPTER_COMMANDS = [
 	"claude-invoke",
 	"claude-model",
 	"gemini-hook",
+	"delivery-hook",
 	"notice",
 	"library",
 	"source",
@@ -284,6 +285,10 @@ try {
 			implementation: { type: "string" },
 			policy: { type: "string" },
 			decision: { type: "string", multiple: true },
+			domain: { type: "string" },
+			"domain-spec": { type: "string" },
+			"domain-base": { type: "string" },
+			"expand-domain": { type: "string" },
 			context: { type: "string" },
 			history: { type: "string" },
 			"git-history": { type: "boolean" },
@@ -390,13 +395,45 @@ try {
 			"--policy requires maintain verify or review with --implementation and a policy file, or drift triage with a policy file",
 		);
 	if (
-		(values.context !== undefined || values.decision !== undefined) &&
+		values["expand-domain"] !== undefined &&
+		(!values["domain-base"] || !/^[1-9][0-9]?$/.test(values["expand-domain"]))
+	)
+		throw new Error(
+			"--expand-domain requires --domain-base and a positive link number",
+		);
+	if (
+		values["domain-base"] !== undefined &&
+		(!values.domain || !values["domain-base"].trim())
+	)
+		throw new Error(
+			"--domain-base requires --domain and a separate reviewed directory",
+		);
+	const domainTriage =
+		command === "drift" && ["triage", "reconcile"].includes(positionals[1]);
+	if (
+		(values["domain-spec"] !== undefined ||
+			(domainTriage && values.domain !== undefined)) &&
+		(!domainTriage ||
+			!values.domain ||
+			!values["domain-spec"] ||
+			!values.baseline ||
+			values["domain-base"] !== undefined)
+	)
+		throw new Error(
+			"Domain triage requires drift triage --baseline <directory> --domain <map.json> --domain-spec <specification path>. Use maintain review for excerpts.",
+		);
+	if (
+		((values.domain !== undefined && !domainTriage) ||
+			values.context !== undefined ||
+			values.decision !== undefined) &&
 		(command !== "maintain" || positionals[1] !== "review")
 	)
 		throw new Error(
 			values.decision
 				? "--decision requires maintain review"
-				: "--context requires maintain review",
+				: values.domain !== undefined
+					? "--domain requires maintain review"
+					: "--context requires maintain review",
 		);
 	if (
 		(values.history !== undefined || values.original !== undefined) &&
@@ -620,14 +657,15 @@ Commands:
   maintain contribute <observation.json|-> [--route triage|issue|personal|evidence] [--issues <file>] [--evidence <file>] [--root <directory>] [--json]  Plan a local contribution
   maintain guidance <topic> [--issues <issues.json>] [--root <directory>] [--json]  Find existing rules and related decisions
   maintain decision <decision.json|-> [--root <directory>] [--apply] [--json]  Record a maintainer decision
-  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
+  maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--domain <map.json> [--domain-base <reviewed-directory> [--expand-domain <link-number>]]] [--decision <file.md> ...] [--root <directory>] [--json]  Prepare a semantic review packet
   maintain verify [SPECIFICATION.md] [--implementation <directory> [--policy <file> | --trusted-base <directory>]] [--root <directory>] [--json]  Check mappings without running tests. Use --trusted-base for submission findings against a separate maintainer checkout
   maintain author-skill [remove] [--root <directory>] [--apply] [--json]  Preview or install the bundled authoring skill
   maintain bootstrap <path/to/SKILL.md> [--git-history] [--root <directory>] [--json]  Prepare a read-only specification interview
   maintain summary [--root <directory>] [--check | --apply --expect <digest>] [--json]  Preview or verify the README decision table
   maintain init [targets.json] [--summary] [--root <directory>] [--apply --expect <digest>] [--json]  Prepare skill drift review
   drift [--root <directory>] [--baseline <directory>] [--json]  Compare skill-drift.json with local skills (read-only)
-  drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
+  drift reconcile [decisions.json] --baseline <directory> --domain <map.json> --domain-spec <path> [--root <directory>] [--apply --expect <digest>] [--json]  Preview or record a domain review
+  drift triage [--baseline <directory> [--domain <map.json> --domain-spec <path>]] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]  Preview grouped drift tickets without posting
   drift feedback <observation.json> [--canonical] [--root <directory>]  Draft local feedback as JSON
   drift evidence <feedback.json> [--root <directory>]  Draft a requirement-level execution report as JSON
   drift review <feedback.json> [--summary [--personal-variant]] [--evidence <file.json>] [--contributor-opt-in] [--root <directory>] [--json]
@@ -635,6 +673,7 @@ Commands:
   update      Preview a version, pin:<version> or inherit for one role × model × host, then use --apply
               to another version, or (configuration v3) to @namespace/name@version
   gemini-hook --root <project> [--model <id>]  Print Gemini BeforeModel settings or check a request model
+  delivery-hook <claude|codex|gemini> [server]  Print opt-in startup verification settings
   claude-invoke   Read the Claude PreToolUse event for automatic skill routing
   claude-model    Read a Claude Code PreToolUse event on stdin for MCP model selection
   notice      The once-a-day update notice; --hook claude for the SessionStart hook
@@ -916,6 +955,13 @@ Examples:
 			invokeSkills: values["invoke-skill"],
 			skillsExtension: values["skills-extension"] === true,
 		});
+	} else if (command === "delivery-hook") {
+		const { deliveryHook } = await import("../src/delivery-hook.ts");
+		if (seen.size || positionals.length > 4)
+			throw new Error(
+				"Usage: agent-profiles delivery-hook <claude|codex|gemini> [server] [run|check]",
+			);
+		await deliveryHook(positionals.slice(1), fileURLToPath(import.meta.url));
 	} else if (command === "gemini-hook") {
 		if (
 			positionals.length !== 1 ||
@@ -1114,6 +1160,9 @@ Examples:
 						"implementation",
 						"history",
 						"context",
+						"domain",
+						"domain-base",
+						"expand-domain",
 						"decision",
 						"original",
 						"policy",
@@ -1121,7 +1170,7 @@ Examples:
 			)
 		)
 			throw new Error(
-				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--decision <file.md> ...] [--root <directory>] [--json]",
+				"Usage: agent-profiles maintain review [SPECIFICATION.md] --implementation <directory> [--original <path/to/SKILL.md>] [--policy <file>] [--history <file.json>] [--context <file.json>] [--domain <map.json> [--domain-base <reviewed-directory> [--expand-domain <link-number>]]] [--decision <file.md> ...] [--root <directory>] [--json]",
 			);
 		const { implementationReview, formatImplementationReview } = await import(
 			"../src/implementation-review.ts"
@@ -1135,6 +1184,11 @@ Examples:
 			values.policy,
 			values.context,
 			values.decision,
+			values.domain,
+			values["domain-base"],
+			values["expand-domain"] === undefined
+				? undefined
+				: Number(values["expand-domain"]),
 		);
 		console.log(
 			values.json
@@ -1243,10 +1297,44 @@ Examples:
 		console.log(
 			values.json ? JSON.stringify(result, null, 2) : formatMaintenance(result),
 		);
+	} else if (command === "drift" && positionals[1] === "reconcile") {
+		if (
+			!values.baseline ||
+			!values.domain ||
+			!values["domain-spec"] ||
+			positionals.length > 3 ||
+			[...seen].some(
+				(k) =>
+					![
+						"baseline",
+						"domain",
+						"domain-spec",
+						"root",
+						"apply",
+						"expect",
+						"json",
+					].includes(k),
+			)
+		)
+			throw new Error(
+				"Usage: drift reconcile [decisions.json] --baseline DIR --domain MAP --domain-spec SPEC [--apply --expect DIGEST]",
+			);
+		const { reconcile } = await import("../src/domain-reconcile.ts");
+		const result = reconcile(
+			values.root ?? process.cwd(),
+			values.baseline,
+			{ map: values.domain, specification: values["domain-spec"] },
+			positionals[2]
+				? readReport(positionals[2], "maintainer decisions")
+				: undefined,
+			values.apply,
+			values.expect,
+		);
+		console.log(JSON.stringify(result, null, 2));
 	} else if (command === "drift" && positionals[1] === "triage") {
 		if (positionals.length !== 2)
 			throw new Error(
-				"Usage: agent-profiles drift triage [--baseline <directory>] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]",
+				"Usage: agent-profiles drift triage [--baseline <directory> [--domain <map.json> --domain-spec <path>]] [--previous <directory>] [--policy <file.json>] [--root <directory>] [--json]",
 			);
 		const { triageDrift, formatTriage } = await import(
 			"../src/drift-triage.ts"
@@ -1256,6 +1344,9 @@ Examples:
 			values.baseline,
 			values.policy ? readReport(values.policy, "triage policy") : {},
 			values.previous,
+			values.domain && values["domain-spec"]
+				? { map: values.domain, specification: values["domain-spec"] }
+				: undefined,
 		);
 		console.log(
 			values.json ? JSON.stringify(report, null, 2) : formatTriage(report),

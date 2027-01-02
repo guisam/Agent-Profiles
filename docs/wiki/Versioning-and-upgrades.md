@@ -1,13 +1,34 @@
 # Versioning and upgrades
 
-## 0.102.2 development preview — Agent Profiles ontology
+## 0.110.1 development preview — Project terminology and skill drift
 
-The [concept map](https://github.com/guisam/Agent-Profiles/wiki/Agent-Profiles-ontology) explains how to check that a skill change preserves meaning. Documentation only. No installation, configuration changes or migration required.
+The [AP concept map](https://github.com/guisam/Agent-Profiles/wiki/Agent-Profiles-ontology) connects project rules, implementation review and startup delivery. The four-persona pilot records an earlier experiment. No installation, YAML migration or permission changes are required.
 
-## 0.102.1 development preview — Project terminology
+## 0.110.0 — Optional native delivery hooks
 
-Documentation only. No installation, YAML migration or permissions change is needed. Moderator acceptance is a recommendation to the maintainer. Check effective trust policy separately for signature requirements. The role-specific notes are optional in the development checkout.
+Upgrade the server and CLI together to `@guisam/agent-profiles@0.110.0` on Node 24. Restart MCP and start a fresh resolution. Startup recovery page headers now include a digest. Update custom page parsers before upgrading. No YAML migration is required. [Enable native startup checks](MCP-service#opt-in-to-native-startup-checks) separately for each client.
 
+Ordinary MCP resolve now starts with a recovery token. Update exact-text consumers. Clients that expose tool metadata can [verify startup instructions](MCP-service#verify-startup-instructions) and [recover incomplete responses](MCP-service#recover-incomplete-startup-instructions).
+
+## 0.107.0 development preview — Reconcile domain decisions
+
+After release, install `@guisam/agent-profiles@0.107.0` on Node 24. No YAML migration is required. Both copies of the selected specification must pass verification for domain triage. [Review the original and variants together](Maintain-init#reconcile-a-domain-review) and use the new optional `drift reconcile` command to record local decisions.
+
+## 0.106.0 development preview — Domain impact in drift triage
+
+After release, install `@guisam/agent-profiles@0.106.0` on Node 24. No migration is required. To [trace domain changes to variants](Maintain-init#trace-a-document-change-to-implementations), add `--domain` and `--domain-spec` to drift triage with a reviewed baseline. Omit both on older versions.
+
+## 0.105.0 development preview — Review evidence and recovery
+
+After release, install `@guisam/agent-profiles@0.105.0` on Node 24. No migration is required. [Recover reviewed documents and expand changed lines](Maintain-init#recover-a-baseline-and-expand-evidence) or [label evidence](Maintain-init#include-review-context). For older CLIs omit `--expand-domain` and keep only `source` and `text` in evidence records.
+
+## 0.104.0 development preview — Compare domain documents
+
+After release, install `@guisam/agent-profiles@0.104.0` on Node 24. No migration is required. Add [a reviewed directory](Maintain-init#compare-reviewed-and-proposed-documents) with `--domain-base` only when you want changed Markdown excerpts included in the review packet. On 0.103.0 omit this flag.
+
+## 0.103.0 development preview — Domain references in review
+
+After release, install `@guisam/agent-profiles@0.103.0` on Node 24. No migration is required. Optionally [link requirements to project documents](Maintain-init#check-domain-references) with `maintain review --domain domain.json`. Older versions should omit this option.
 
 ## 0.102.0 development preview — Guided ratings and portable comparisons
 
