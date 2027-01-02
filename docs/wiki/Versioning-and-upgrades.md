@@ -1,16 +1,14 @@
 # Versioning and upgrades
 
-## 0.110.0 development preview — Optional native delivery hooks
+## 0.110.1 development preview — Project terminology and skill drift
 
-After release, upgrade the server and CLI together to `@guisam/agent-profiles@0.110.0` on Node 24. Restart MCP and start a fresh resolution. Startup recovery page headers now include a digest. Update custom page parsers before upgrading. No YAML migration is required. [Enable native startup checks](MCP-service#opt-in-to-native-startup-checks) separately for each client.
+The [AP concept map](https://github.com/guisam/Agent-Profiles/wiki/Agent-Profiles-ontology) connects project rules, implementation review and startup delivery. The four-persona pilot records an earlier experiment. No installation, YAML migration or permission changes are required.
 
-## 0.109.0 development preview — Startup recovery
+## 0.110.0 — Optional native delivery hooks
 
-After release, upgrade to `@guisam/agent-profiles@0.109.0` on Node 24 and restart the MCP server. No YAML migration is required. Ordinary MCP resolve now starts with a recovery token. Update exact-text consumers and [integrate the receipt check](MCP-service#recover-incomplete-startup-instructions) to detect silent edits. Shell and hook formats are unchanged.
+Upgrade the server and CLI together to `@guisam/agent-profiles@0.110.0` on Node 24. Restart MCP and start a fresh resolution. Startup recovery page headers now include a digest. Update custom page parsers before upgrading. No YAML migration is required. [Enable native startup checks](MCP-service#opt-in-to-native-startup-checks) separately for each client.
 
-## 0.108.0 development preview — Check startup delivery
-
-After release, install `@guisam/agent-profiles@0.108.0` on Node 24 and restart the AP MCP server. No YAML migration is required. Clients that expose tool metadata can [verify startup instructions](MCP-service#verify-startup-instructions-01080-preview). Existing clients can continue reading the same response text.
+Ordinary MCP resolve now starts with a recovery token. Update exact-text consumers. Clients that expose tool metadata can [verify startup instructions](MCP-service#verify-startup-instructions) and [recover incomplete responses](MCP-service#recover-incomplete-startup-instructions).
 
 ## 0.107.0 development preview — Reconcile domain decisions
 

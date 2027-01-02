@@ -4,6 +4,8 @@ This pilot belongs to the Agent Profiles repository. It uses four project roles
 and small local instruction files. The default remains `implementer`. Existing
 `reviewer` and `researcher` roles keep their current behavior.
 
+See the [domain notes and paired exercise](domain/README.md) for role-specific examples.
+
 ## Try a role in T3 Code
 
 Start a fresh thread in the AP project with one of these prompts. Ask the

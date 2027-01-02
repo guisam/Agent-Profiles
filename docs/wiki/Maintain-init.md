@@ -838,6 +838,8 @@ Optionally pass `--policy ./triage.json` from a trusted location. Entries under 
 
 The highest level wins. A moderator is suggested only when every affected variant routes to the same person. Otherwise the maintainer handles the group. Nothing is posted, assigned, approved or blocked automatically.
 
+When a moderator accepts an adaptation, that is a recommendation to the maintainer only. The maintainer makes the final decision. Record it as “moderator recommended” until the maintainer decides. The recommendation grants no package approval, merge permission or permission to activate the skill.
+
 Use `--json` to compare reviewed and current fingerprints and see the files for each variant. Match the stable drift key within this library to an existing ticket. Replace its findings on each run, including any independent edits to the same original. Only skills with no remaining drift across tracked variants appear in the retire list. Keep existing tickets open when the only remaining change is informational. If the original is restored but one variant now waives a required test in its changelog, keep the same ticket and narrow its scope to that variant. Check the retire list against open tickets before closing resolved items. Removing a mapping entirely removes it from the preview, so check deletions separately.
 
 ## Publish a consumer decision table

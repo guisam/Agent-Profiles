@@ -78,7 +78,7 @@ observations do not establish support for every model or delegation path.
 See the [mixed-model reviewer case study](Mixed-model-reviewer-case-study) for
 the later bounded Sonnet/Opus observations, with fixture and contamination limits.
 
-## Verify startup instructions (0.108.0 preview)
+## Verify startup instructions
 
 The MCP initialization message only prompts the client to call the resolver. When a rule appears to be missing, inspect a successful ordinary MCP `resolve` response at the client. Its `_meta["agent-profiles/delivery"]` receipt has `stage: "context"`. Compare the UTF-8 byte count and SHA-256 of the first decoded text block against `bytes` and `sha256` before trimming or rendering. Both equal means **matched**. A difference means **mismatched**. Missing text or a missing or invalid receipt means **unobserved**.
 
@@ -93,7 +93,7 @@ These tests do not observe the live model request or prove compliance. Receipts 
 
 ## Recover incomplete startup instructions
 
-In the 0.109.0 preview, ordinary MCP `resolve` starts with an AP recovery token. A client seeing a saved preview or missing final context marker should discard the partial result. Repeat the original call with `retrieve` set to the token, then use each `Next retrieve` in order until `Retrieval complete`. Keep the original project, host, model, role and skills. Each page resolves again under current policy. Stop on an error, missing page or changed source. Start a fresh resolution for a changed selection.
+In 0.110.0, ordinary MCP `resolve` starts with an AP recovery token. A client seeing a saved preview or missing final context marker should discard the partial result. Repeat the original call with `retrieve` set to the token, then use each `Next retrieve` in order until `Retrieval complete`. Keep the original project, host, model, role and skills. Each page resolves again under current policy. Stop on an error, missing page or changed source. Start a fresh resolution for a changed selection.
 
 A marker alone cannot detect a same-length edit. Node 24 integrations with access to the original MCP result can check it **before** giving text to the agent. Use the same client and turn metadata for each request.
 
